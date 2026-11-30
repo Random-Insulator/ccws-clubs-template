@@ -503,7 +503,7 @@ body.v2-page {
 
 .v2-activities {
   background: #ffffff;
-  padding: 120px 0 90px;
+  padding: 120px 0 160px;
   position: relative;
   overflow: hidden;
 }
@@ -755,7 +755,7 @@ body.v2-page {
 
 .v2-perfect-for {
   position: relative;
-  padding: 130px 0 110px;
+  padding: 140px 0 180px;
   background: var(--club-color-pale, #fff5f5);
   overflow: hidden;
 }
@@ -1032,7 +1032,7 @@ body.v2-page {
 .v2-details {
   position: relative;
   background: var(--club-color, #e8504a);
-  padding: 130px 0 100px;
+  padding: 140px 0 160px;
   overflow: hidden;
 }
 
@@ -1356,7 +1356,7 @@ body.v2-page {
   overflow: visible;
   --trans-theme: var(--club-color, #1a1a1a);
   transform: translateY(115%);
-  transition: transform 0.44s cubic-bezier(0.76, 0, 0.24, 1);
+  transition: transform 0.62s cubic-bezier(0.76, 0, 0.24, 1);
 }
 
 .v2-page-transition.v2-trans-active {
@@ -1367,7 +1367,7 @@ body.v2-page {
 .v2-page-transition.v2-trans-reveal {
   pointer-events: none;
   transform: translateY(-115%);
-  transition: transform 0.55s cubic-bezier(0.76, 0, 0.24, 1);
+  transition: transform 0.72s cubic-bezier(0.76, 0, 0.24, 1);
 }
 
 .v2-trans-fill {
@@ -1432,7 +1432,7 @@ body.v2-page {
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(255, 255, 255, 0.3);
-  animation: transSpin 1.8s ease-in-out infinite alternate;
+  animation: transSpin 3.5s ease-in-out infinite alternate;
 }
 
 .v2-trans-spinner svg {
@@ -1442,8 +1442,8 @@ body.v2-page {
 }
 
 @keyframes transSpin {
-  0% { transform: scale(0.9) rotate(-14deg); }
-  100% { transform: scale(1.1) rotate(14deg); }
+  0% { transform: scale(0.95) rotate(-8deg); }
+  100% { transform: scale(1.05) rotate(8deg); }
 }
 
 .v2-trans-title {
