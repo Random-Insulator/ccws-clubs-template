@@ -529,15 +529,8 @@
     const errText = document.getElementById('errorText');
 
     function syncLoginClubWaves() {
-      const cid = clubSelectEl ? clubSelectEl.value : '';
-      if (window.ccwsApplyClubTheme) {
-        window.ccwsApplyClubTheme(cid || 'mentor');
-      }
-      const lp = document.querySelector('.left-panel');
-      if (lp && cid && window.ccwsResolveClubColor) {
-        const hex = window.ccwsResolveClubColor(cid);
-        lp.style.setProperty('background', `linear-gradient(155deg, #162535 12%, ${hex} 115%)`, 'important');
-      }
+      // Don't change wave colors or background on club select —
+      // keep the mentor login consistent like the student login page
     }
     if (clubSelectEl) {
       clubSelectEl.addEventListener('change', syncLoginClubWaves);

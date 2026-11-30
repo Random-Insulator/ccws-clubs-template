@@ -1353,7 +1353,8 @@
       if (!tok || !wrap) return;
       try {
         const res = await fetch('/api/club-space/tasks', { headers: { 'Authorization': `Bearer ${tok}` } });
-        const d = await res.json();
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d.error || 'Could not load tasks');
         const tasks = d.tasks || [];
         studentTasksCache = tasks;
         const myEnroll = currentStudentSession?.enrollmentNo;
@@ -1570,7 +1571,8 @@
         const res = await fetch(`/api/club-space/messages?${qs}`, {
           headers: { 'Authorization': `Bearer ${tok}` }
         });
-        const d = await res.json();
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d.error || 'Could not load messages');
         const msgs = d.messages || [];
 
         const pinnedMsg = studentChatChannel === 'group' ? [...msgs].reverse().find(m => m.pinned) : null;
@@ -1695,6 +1697,7 @@
       }
 
       if (clubSelect) {
+        if (window.__syncStudentClubSelect) window.__syncStudentClubSelect();
         clubSelect.addEventListener('change', () => applyStudentClubWaves(clubSelect.value));
         if (clubSelect.value) applyStudentClubWaves(clubSelect.value);
       }
@@ -1789,6 +1792,7 @@
         trigger.querySelector('.cc-select-label').textContent = opt ? opt.textContent : 'Select your club';
         trigger.classList.toggle('is-placeholder', !selectEl.value);
       }
+      window.__syncStudentClubSelect = sync;
       function closeMenu() {
         menu.classList.remove('open');
         trigger.classList.remove('is-open');

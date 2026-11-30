@@ -196,6 +196,30 @@
   height: 100%;
 }
 
+/* Single unified color-split wave across start.html curtain slices */
+.cc-stage-wave {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 36%;
+  pointer-events: none;
+  z-index: 12;
+  overflow: hidden;
+}
+
+.cc-stage-wave svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+@media (max-width: 900px) {
+  .cc-stage-wave {
+    height: 180px;
+  }
+}
+
 .dash-tabs-bar,
 .dash-section-anim,
 .student-workspace-wrap,

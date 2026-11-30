@@ -310,9 +310,22 @@
 
   let activeClubHex = null;
   let waveSystems = [];
+  let stageWaveSystems = [];
   let waveLoopStarted = false;
   let waveRunning = !document.hidden;
+  let waveLastTime = null; // use real elapsed time for consistent speed
   let waveTime = 0;
+  let waveRafId = null;
+
+  function scheduleWaveTick(tickFn) {
+    if (waveRafId !== null) {
+      cancelAnimationFrame(waveRafId);
+      waveRafId = null;
+    }
+    if (waveRunning) {
+      waveRafId = requestAnimationFrame(tickFn);
+    }
+  }
 
   function applyFillToWaveHost(host, hex) {
     const wrap = host.querySelector(':scope > .cc-para-waves');
@@ -339,11 +352,86 @@
     });
   };
 
-  function initParabolicWaves() {
-    const containers = Array.from(document.querySelectorAll('[data-para-waves]'));
-    if (!containers.length) return;
+  function initStageSingleWave(reduceMotion) {
+    const stages = Array.from(document.querySelectorAll('[data-para-stage-wave]'));
+    stages.forEach((stage) => {
+      if (stage.querySelector(':scope > .cc-stage-wave')) return;
+      const slices = Array.from(stage.querySelectorAll(':scope > .c2-slice'));
+      if (slices.length < 3) return;
 
+      const wrap = document.createElement('div');
+      wrap.className = 'cc-stage-wave';
+      wrap.setAttribute('aria-hidden', 'true');
+      wrap.innerHTML = `
+        <svg viewBox="0 0 1440 420" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="ccStageSplitGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop class="sw-s1-a" offset="0%" stop-color="rgba(27, 42, 58, 0.10)" />
+              <stop class="sw-s1-b" offset="33.33%" stop-color="rgba(27, 42, 58, 0.10)" />
+              <stop class="sw-s2-a" offset="33.33%" stop-color="rgba(64, 9, 18, 0.44)" />
+              <stop class="sw-s2-b" offset="66.66%" stop-color="rgba(64, 9, 18, 0.44)" />
+              <stop class="sw-s3-a" offset="66.66%" stop-color="rgba(8, 16, 26, 0.52)" />
+              <stop class="sw-s3-b" offset="100%" stop-color="rgba(8, 16, 26, 0.52)" />
+            </linearGradient>
+          </defs>
+          <path class="pw-stage-single" fill="url(#ccStageSplitGrad)" d="M0,210 C360,130 720,290 1080,180 C1260,125 1380,170 1440,160 L1440,420 L0,420 Z"></path>
+        </svg>
+      `;
+      stage.appendChild(wrap);
+
+      stageWaveSystems.push({
+        stage,
+        slices,
+        path: wrap.querySelector('.pw-stage-single'),
+        stops: {
+          s1b: wrap.querySelector('.sw-s1-b'),
+          s2a: wrap.querySelector('.sw-s2-a'),
+          s2b: wrap.querySelector('.sw-s2-b'),
+          s3a: wrap.querySelector('.sw-s3-a'),
+          s1a: wrap.querySelector('.sw-s1-a'),
+          s3b: wrap.querySelector('.sw-s3-b')
+        }
+      });
+    });
+  }
+
+  function syncStageSplitColors(sys) {
+    const isStacked = window.innerWidth <= 900;
+    if (isStacked) {
+      sys.stops.s1a.setAttribute('stop-color', 'rgba(8, 16, 26, 0.48)');
+      sys.stops.s1b.setAttribute('stop-color', 'rgba(8, 16, 26, 0.48)');
+      sys.stops.s2a.setAttribute('stop-color', 'rgba(8, 16, 26, 0.48)');
+      sys.stops.s2b.setAttribute('stop-color', 'rgba(8, 16, 26, 0.48)');
+      sys.stops.s3a.setAttribute('stop-color', 'rgba(8, 16, 26, 0.48)');
+      sys.stops.s3b.setAttribute('stop-color', 'rgba(8, 16, 26, 0.48)');
+      return;
+    }
+
+    const totalW = sys.stage.offsetWidth || 1;
+    const p1 = Math.max(0, Math.min(100, ((sys.slices[0].offsetLeft + sys.slices[0].offsetWidth) / totalW) * 100));
+    const p2 = Math.max(p1, Math.min(100, ((sys.slices[1].offsetLeft + sys.slices[1].offsetWidth) / totalW) * 100));
+
+    sys.stops.s1a.setAttribute('stop-color', 'rgba(27, 42, 58, 0.10)');
+    sys.stops.s1b.setAttribute('stop-color', 'rgba(27, 42, 58, 0.10)');
+    sys.stops.s2a.setAttribute('stop-color', 'rgba(64, 9, 18, 0.44)');
+    sys.stops.s2b.setAttribute('stop-color', 'rgba(64, 9, 18, 0.44)');
+    sys.stops.s3a.setAttribute('stop-color', 'rgba(8, 16, 26, 0.52)');
+    sys.stops.s3b.setAttribute('stop-color', 'rgba(8, 16, 26, 0.52)');
+
+    const off1 = `${p1.toFixed(3)}%`;
+    const off2 = `${p2.toFixed(3)}%`;
+    sys.stops.s1b.setAttribute('offset', off1);
+    sys.stops.s2a.setAttribute('offset', off1);
+    sys.stops.s2b.setAttribute('offset', off2);
+    sys.stops.s3a.setAttribute('offset', off2);
+  }
+
+  function initParabolicWaves() {
     const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    initStageSingleWave(reduceMotion);
+
+    const containers = Array.from(document.querySelectorAll('[data-para-waves]'));
+    if (!containers.length && !stageWaveSystems.length) return;
 
     containers.forEach((host, idx) => {
       if (host.querySelector(':scope > .cc-para-waves')) return;
@@ -358,11 +446,13 @@
       const wrap = document.createElement('div');
       wrap.className = `cc-para-waves cc-para-waves--${size}`;
       wrap.setAttribute('aria-hidden', 'true');
+      // Single unified wave surface: pw-1 is the main crest, pw-2 and pw-3 are
+      // very close beneath it (depth layers, not separate distant waves)
       wrap.innerHTML = `
         <svg viewBox="0 0 1440 420" preserveAspectRatio="none">
-          <path class="pw-1" fill="${fills[0]}" d="M0,180 C360,90 720,250 1080,150 C1260,100 1380,150 1440,140 L1440,420 L0,420 Z"></path>
-          <path class="pw-2" fill="${fills[1]}" d="M0,245 C380,165 760,315 1120,215 C1290,170 1385,220 1440,210 L1440,420 L0,420 Z"></path>
-          <path class="pw-3" fill="${fills[2]}" d="M0,315 C420,255 840,365 1200,285 C1340,255 1400,295 1440,290 L1440,420 L0,420 Z"></path>
+          <path class="pw-1" fill="${fills[0]}" d="M0,210 C360,130 720,290 1080,180 C1260,125 1380,170 1440,160 L1440,420 L0,420 Z"></path>
+          <path class="pw-2" fill="${fills[1]}" d="M0,230 C360,155 720,305 1080,205 C1260,155 1380,195 1440,185 L1440,420 L0,420 Z"></path>
+          <path class="pw-3" fill="${fills[2]}" d="M0,250 C360,178 720,322 1080,228 C1260,183 1380,218 1440,210 L1440,420 L0,420 Z"></path>
         </svg>
       `;
       host.prepend(wrap);
@@ -375,55 +465,66 @@
       });
     });
 
-    if (reduceMotion || waveLoopStarted || !waveSystems.length) return;
+    if (reduceMotion || waveLoopStarted || (!waveSystems.length && !stageWaveSystems.length)) return;
     waveLoopStarted = true;
 
-    function tick() {
+    function tick(now) {
+      waveRafId = null;
       if (!waveRunning) return;
-      waveTime += 0.022;
+      // Delta-based time capped at 50ms: consistent slow speed across 60Hz/120Hz/144Hz & reloads
+      const delta = waveLastTime !== null ? Math.min(Math.max((now - waveLastTime) / 1000, 0), 0.05) : 0;
+      waveLastTime = now;
+      waveTime += delta * 0.16;
+
+      for (const ssys of stageWaveSystems) {
+        const t = waveTime;
+        const baseY = 212 + Math.sin(t * 0.55) * 20;
+        const cx1   = 320 + Math.cos(t * 0.42) * 34;
+        const cy1   = 136 + Math.sin(t * 0.65) * 26;
+        const cx2   = 720 + Math.sin(t * 0.48) * 38;
+        const cy2   = 288 + Math.cos(t * 0.58) * 20;
+        const mx    = 1050 + Math.cos(t * 0.38) * 30;
+        const my    = 182 + Math.sin(t * 0.52) * 22;
+        const ey    = 164 + Math.cos(t * 0.48) * 16;
+        ssys.path.setAttribute('d', `M0,${baseY.toFixed(1)} C${cx1.toFixed(1)},${cy1.toFixed(1)} ${cx2.toFixed(1)},${cy2.toFixed(1)} ${mx.toFixed(1)},${my.toFixed(1)} C1245,${(my - 32).toFixed(1)} 1368,${(ey + 16).toFixed(1)} 1440,${ey.toFixed(1)} L1440,420 L0,420 Z`);
+        syncStageSplitColors(ssys);
+      }
 
       for (const sys of waveSystems) {
         const t = waveTime + sys.phase;
 
-        const y1_0 = 175 + Math.sin(t * 0.72) * 26;
-        const c1_x1 = 310 + Math.cos(t * 0.55) * 44;
-        const c1_y1 = 92 + Math.sin(t * 0.85) * 34;
-        const c1_x2 = 710 + Math.sin(t * 0.62) * 52;
-        const c1_y2 = 250 + Math.cos(t * 0.78) * 28;
-        const m1_x = 1040 + Math.cos(t * 0.48) * 38;
-        const m1_y = 148 + Math.sin(t * 0.7) * 32;
-        const e1_y = 145 + Math.cos(t * 0.65) * 24;
-        sys.p1.setAttribute('d', `M0,${y1_0.toFixed(1)} C${c1_x1.toFixed(1)},${c1_y1.toFixed(1)} ${c1_x2.toFixed(1)},${c1_y2.toFixed(1)} ${m1_x.toFixed(1)},${m1_y.toFixed(1)} C1240,${(m1_y - 42).toFixed(1)} 1365,${(e1_y + 22).toFixed(1)} 1440,${e1_y.toFixed(1)} L1440,420 L0,420 Z`);
+        // Single unified wave surface — all 3 paths ride the SAME wave, offset by ~20px each
+        const baseY   = 210 + Math.sin(t * 0.55) * 22;
+        const cx1     = 310 + Math.cos(t * 0.42) * 36;
+        const cy1     = 130 + Math.sin(t * 0.68) * 28;
+        const cx2     = 720 + Math.sin(t * 0.50) * 42;
+        const cy2     = 290 + Math.cos(t * 0.60) * 22;
+        const mx      = 1040 + Math.cos(t * 0.38) * 32;
+        const my      = 180 + Math.sin(t * 0.55) * 24;
+        const ey      = 160 + Math.cos(t * 0.50) * 18;
 
-        const y2_0 = 245 + Math.cos(t * 0.9) * 22;
-        const c2_x1 = 360 + Math.sin(t * 0.74) * 46;
-        const c2_y1 = 165 + Math.cos(t * 1.0) * 28;
-        const c2_x2 = 770 + Math.cos(t * 0.68) * 44;
-        const c2_y2 = 310 + Math.sin(t * 0.88) * 30;
-        const m2_x = 1100 + Math.sin(t * 0.58) * 46;
-        const m2_y = 212 + Math.cos(t * 0.72) * 26;
-        const e2_y = 225 + Math.sin(t * 0.82) * 20;
-        sys.p2.setAttribute('d', `M0,${y2_0.toFixed(1)} C${c2_x1.toFixed(1)},${c2_y1.toFixed(1)} ${c2_x2.toFixed(1)},${c2_y2.toFixed(1)} ${m2_x.toFixed(1)},${m2_y.toFixed(1)} C1260,${(m2_y - 32).toFixed(1)} 1375,${(e2_y + 18).toFixed(1)} 1440,${e2_y.toFixed(1)} L1440,420 L0,420 Z`);
-
-        const y3_0 = 315 + Math.sin(t * 1.15) * 18;
-        const c3_x1 = 410 + Math.cos(t * 0.95) * 36;
-        const c3_y1 = 258 + Math.sin(t * 1.15) * 22;
-        const c3_x2 = 840 + Math.sin(t * 0.86) * 40;
-        const c3_y2 = 358 + Math.cos(t * 1.02) * 22;
-        const m3_x = 1180 + Math.cos(t * 0.7) * 36;
-        const m3_y = 285 + Math.sin(t * 0.9) * 20;
-        const e3_y = 296 + Math.cos(t * 1.05) * 16;
-        sys.p3.setAttribute('d', `M0,${y3_0.toFixed(1)} C${c3_x1.toFixed(1)},${c3_y1.toFixed(1)} ${c3_x2.toFixed(1)},${c3_y2.toFixed(1)} ${m3_x.toFixed(1)},${m3_y.toFixed(1)} C1310,${(m3_y - 18).toFixed(1)} 1390,${(e3_y + 14).toFixed(1)} 1440,${e3_y.toFixed(1)} L1440,420 L0,420 Z`);
+        // pw-1: crest
+        sys.p1.setAttribute('d', `M0,${baseY.toFixed(1)} C${cx1.toFixed(1)},${cy1.toFixed(1)} ${cx2.toFixed(1)},${cy2.toFixed(1)} ${mx.toFixed(1)},${my.toFixed(1)} C1240,${(my - 34).toFixed(1)} 1365,${(ey + 18).toFixed(1)} 1440,${ey.toFixed(1)} L1440,420 L0,420 Z`);
+        // pw-2: same wave, 20px lower
+        sys.p2.setAttribute('d', `M0,${(baseY + 20).toFixed(1)} C${cx1.toFixed(1)},${(cy1 + 22).toFixed(1)} ${cx2.toFixed(1)},${(cy2 + 16).toFixed(1)} ${mx.toFixed(1)},${(my + 22).toFixed(1)} C1240,${(my - 12).toFixed(1)} 1365,${(ey + 36).toFixed(1)} 1440,${(ey + 22).toFixed(1)} L1440,420 L0,420 Z`);
+        // pw-3: same wave, 40px lower
+        sys.p3.setAttribute('d', `M0,${(baseY + 40).toFixed(1)} C${cx1.toFixed(1)},${(cy1 + 44).toFixed(1)} ${cx2.toFixed(1)},${(cy2 + 32).toFixed(1)} ${mx.toFixed(1)},${(my + 44).toFixed(1)} C1240,${(my + 10).toFixed(1)} 1365,${(ey + 54).toFixed(1)} 1440,${(ey + 44).toFixed(1)} L1440,420 L0,420 Z`);
       }
 
-      requestAnimationFrame(tick);
+      scheduleWaveTick(tick);
     }
 
-    requestAnimationFrame(tick);
+    scheduleWaveTick(tick);
 
     document.addEventListener('visibilitychange', () => {
       waveRunning = !document.hidden;
-      if (waveRunning) requestAnimationFrame(tick);
+      if (waveRunning) {
+        waveLastTime = null;
+        scheduleWaveTick(tick);
+      } else if (waveRafId !== null) {
+        cancelAnimationFrame(waveRafId);
+        waveRafId = null;
+      }
     });
   }
 

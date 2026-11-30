@@ -140,11 +140,13 @@
 
     /* ─── KINETIC CURTAINS (WHITE / CRIMSON / NAVY) ─── */
     .c2-curtains-stage {
+      position: relative;
       display: flex;
       width: 100%;
       height: 100vh;
       flex: 1;
       padding-top: 88px;
+      overflow: hidden;
     }
 
     .c2-slice {
@@ -316,10 +318,10 @@
   </header>
 
   <!-- 3 Kinetic Slices: White / Crimson / Navy -->
-  <main class="c2-curtains-stage">
+  <main class="c2-curtains-stage" data-para-stage-wave="true">
 
     <!-- Slice 1: WHITE (GUEST / EXPLORER) -->
-    <a href="explore.html" class="c2-slice slice-white js-explore-trigger" data-para-waves="light" data-para-size="compact" data-trans-color="#1b2a3a" data-trans-label="Exploring Clubs...">
+    <a href="explore.html" class="c2-slice slice-white js-explore-trigger" data-trans-color="#1b2a3a" data-trans-label="Exploring Clubs...">
       <div class="slice-body">
         <h1 class="slice-title">EXPLORE</h1>
         <span class="slice-subtitle">Just Visiting</span>
@@ -327,7 +329,7 @@
     </a>
 
     <!-- Slice 2: CRIMSON (STUDENT / BELONG) -->
-    <a href="student.html" class="c2-slice slice-crimson js-student-trigger" data-para-waves="crimson" data-para-size="compact" data-trans-color="#8b1d2c" data-trans-label="Entering Student Portal...">
+    <a href="student.html" class="c2-slice slice-crimson js-student-trigger" data-trans-color="#8b1d2c" data-trans-label="Entering Student Portal...">
       <div class="slice-body">
         <h2 class="slice-title">BELONG</h2>
         <span class="slice-subtitle">Enrolled Student</span>
@@ -335,7 +337,7 @@
     </a>
 
     <!-- Slice 3: NAVY (FACULTY / LEAD) -->
-    <a href="portal/mentor.html" class="c2-slice slice-navy js-mentor-trigger" data-para-waves="navy" data-para-size="compact" data-trans-color="#1b2a3a" data-trans-label="Entering Mentor Portal...">
+    <a href="portal/mentor.html" class="c2-slice slice-navy js-mentor-trigger" data-trans-color="#1b2a3a" data-trans-label="Entering Mentor Portal...">
       <div class="slice-body">
         <h2 class="slice-title">LEAD</h2>
         <span class="slice-subtitle">Club Mentor</span>

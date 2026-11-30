@@ -3429,8 +3429,8 @@
         const res = await fetch(`${API}/api/mentor/members`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
-        if (!res.ok) throw new Error('Failed to load members');
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Failed to load members');
         allMembers = data.members || [];
         const activeCount = allMembers.filter(m => m.status !== 'revoked').length;
         document.getElementById('memberCountBadge').textContent = `${activeCount} active`;
@@ -4009,7 +4009,8 @@
       const body = document.getElementById('taskListBody');
       try {
         const res = await fetch(`${API}/api/club-space/tasks`, { headers: { 'Authorization': `Bearer ${token}` } });
-        const d = await res.json();
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d.error || 'Failed to load tasks');
         const tasks = d.tasks || [];
         allTasksCache = tasks;
         if (typeof renderMentorOverview === 'function') renderMentorOverview();
@@ -4120,7 +4121,8 @@
       const body = document.getElementById('pollListBody');
       try {
         const res = await fetch(`${API}/api/club-space/polls`, { headers: { 'Authorization': `Bearer ${token}` } });
-        const d = await res.json();
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d.error || 'Failed to load polls');
         const polls = d.polls || [];
         allPollsCache = polls;
         if (typeof renderMentorOverview === 'function') renderMentorOverview();
@@ -4455,7 +4457,8 @@
           ? `channel=peer&threadId=${encodeURIComponent(activePeerThreadId)}`
           : 'channel=peer';
         const res = await fetch(`${API}/api/club-space/messages?${qs}`, { headers: { 'Authorization': `Bearer ${token}` } });
-        const d = await res.json();
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d.error || 'Failed to load messages');
         const msgs = d.messages || [];
         if (!msgs.length) {
           const emptySig = `peer|${activePeerThreadId}|empty`;
@@ -4505,7 +4508,8 @@
           ? `channel=direct&enrollmentNo=${encodeURIComponent(activeChatEnrollment)}`
           : 'channel=group';
         const res = await fetch(`${API}/api/club-space/messages?${qs}`, { headers: { 'Authorization': `Bearer ${token}` } });
-        const d = await res.json();
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d.error || 'Failed to load messages');
         const msgs = d.messages || [];
 
         const pinnedMsg = activeChatChannel === 'group' ? [...msgs].reverse().find(m => m.pinned) : null;

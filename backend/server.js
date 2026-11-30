@@ -117,41 +117,59 @@ if (!process.env.VERCEL) {
 const mongoose = require("mongoose");
 let mongoServer;
 let dbConnectionPromise = null;
+let _lastAtlasFailureAt = 0;
+let _lastDbError = "";
+const ATLAS_RETRY_COOLDOWN_MS = 15000;
 
 async function connectDB() {
-  if (mongoose.connection.readyState === 1) return;
+  if (mongoose.connection.readyState === 1) {
+    await seedSampleMembersIfEmpty();
+    return;
+  }
   if (dbConnectionPromise) return dbConnectionPromise;
 
   dbConnectionPromise = (async () => {
-    if (process.env.MONGODB_URI) {
+    const canRetryAtlas = !mongoServer && (Date.now() - _lastAtlasFailureAt > ATLAS_RETRY_COOLDOWN_MS);
+    if (process.env.MONGODB_URI && canRetryAtlas) {
       try {
         await mongoose.connect(process.env.MONGODB_URI, {
-          serverSelectionTimeoutMS: 5000
+          serverSelectionTimeoutMS: 8000
         });
+        _lastDbError = "";
         console.log('✅ Connected to MongoDB Atlas');
-        return;
       } catch (err) {
+        _lastAtlasFailureAt = Date.now();
+        _lastDbError = err.message || "MongoDB Atlas connection failed";
         console.error('MongoDB Atlas connection error:', err.message);
       }
+    } else if (!process.env.MONGODB_URI) {
+      _lastDbError = "MONGODB_URI is not configured";
     }
-    if (!process.env.VERCEL) {
+
+    if (mongoose.connection.readyState !== 1 && !process.env.VERCEL) {
       try {
-        const { MongoMemoryServer } = require("mongodb-memory-server");
-        mongoServer = await MongoMemoryServer.create();
+        if (!mongoServer) {
+          const { MongoMemoryServer } = require("mongodb-memory-server");
+          mongoServer = await MongoMemoryServer.create();
+          console.log('✅ Connected to MongoDB Memory Server');
+        }
         await mongoose.connect(mongoServer.getUri());
-        console.log('✅ Connected to MongoDB Memory Server');
+        _lastDbError = "";
       } catch (err) {
+        _lastDbError = err.message || "MongoDB Memory Server failed";
         console.error('MongoDB Memory Server error:', err.message);
       }
     }
+
+    if (mongoose.connection.readyState !== 1) {
+      const reason = _lastDbError ? ` (${_lastDbError})` : "";
+      throw new Error(`Database unavailable: could not connect to MongoDB${reason}.`);
+    }
+    await seedSampleMembersIfEmpty();
   })();
 
   try {
     await dbConnectionPromise;
-    if (mongoose.connection.readyState !== 1) {
-      throw new Error("Database unavailable: could not connect to MongoDB.");
-    }
-    await seedSampleMembersIfEmpty();
   } finally {
     dbConnectionPromise = null;
   }
@@ -253,35 +271,42 @@ function generateReadableStudentPassword(clubId) {
 }
 
 let _sampleSeeded = false;
+let _seedPromise = null;
 async function seedSampleMembersIfEmpty() {
   if (_sampleSeeded || mongoose.connection.readyState !== 1) return;
-  _sampleSeeded = true;
-  try {
+  if (_seedPromise) return _seedPromise;
+
+  _seedPromise = (async () => {
     const samplePath = path.join(DATA_DIR, "sample_members.json");
-    if (!fs.existsSync(samplePath)) return;
+    if (!fs.existsSync(samplePath)) {
+      _sampleSeeded = true;
+      return;
+    }
     const sample = JSON.parse(fs.readFileSync(samplePath, "utf8"));
     const now = new Date().toISOString();
-
     const allClubIds = Array.from(new Set((sample.members || []).map(m => m.clubId.toLowerCase())));
 
     for (const cid of allClubIds) {
       const existingCount = await ClubMember.countDocuments({ clubId: cid });
       if (existingCount === 0) {
         const clubMembers = (sample.members || []).filter(m => m.clubId.toLowerCase() === cid);
-        for (const m of clubMembers) {
-          const pwd = m.password || generateReadableStudentPassword(cid);
-          await ClubMember.create({
-            clubId: cid,
-            enrollmentNo: m.enrollmentNo.toUpperCase(),
-            name: m.name || "",
-            grade: m.grade || "",
-            section: m.section || "",
-            passwordHash: bcrypt.hashSync(pwd, 10),
-            role: m.role || "member",
-            status: "active",
-            addedBy: "seed",
-            addedAt: now
+        if (clubMembers.length) {
+          const docs = clubMembers.map(m => {
+            const pwd = m.password || generateReadableStudentPassword(cid);
+            return {
+              clubId: cid,
+              enrollmentNo: m.enrollmentNo.toUpperCase(),
+              name: m.name || "",
+              grade: m.grade || "",
+              section: m.section || "",
+              passwordHash: bcrypt.hashSync(pwd, 10),
+              role: m.role || "member",
+              status: "active",
+              addedBy: "seed",
+              addedAt: now
+            };
           });
+          await ClubMember.insertMany(docs);
         }
       }
 
@@ -317,10 +342,15 @@ async function seedSampleMembersIfEmpty() {
         });
       }
     }
+    _sampleSeeded = true;
     console.log("✅ Sample student IDs & individual passwords seeded (where empty)");
-  } catch (err) {
+  })().catch(err => {
     console.warn("Sample member seed warning:", err.message);
-  }
+  }).finally(() => {
+    _seedPromise = null;
+  });
+
+  return _seedPromise;
 }
 
 // ─── Auth Middleware ──────────────────────────────────────────────────────────
@@ -1879,7 +1909,7 @@ app.get("/api/student/peers", requireStudentAuth, async (req, res) => {
         name: m.name || m.enrollmentNo,
         grade: m.grade || "",
         section: m.section || "",
-        memberRole: m.memberRole || "member"
+        memberRole: m.role || "member"
       }));
     res.json({ peers });
   } catch (err) {
@@ -2198,6 +2228,20 @@ app.delete("/api/mentor/polls/:id", requireAuth, async (req, res) => {
   }
 });
 
+// GET /api/health — database & service health check
+app.get("/api/health", async (_req, res) => {
+  try {
+    await connectDB();
+  } catch {}
+  const ready = mongoose.connection.readyState === 1;
+  res.status(ready ? 200 : 503).json({
+    ok: ready,
+    readyState: mongoose.connection.readyState,
+    mode: mongoServer ? "memory" : (process.env.MONGODB_URI ? "atlas" : "unconfigured"),
+    error: ready ? null : (_lastDbError || "Database unavailable")
+  });
+});
+
 // ─── 404 Fallback ──────────────────────────────────────────────────────────────
 app.use((_req, res) => {
   res.status(404).sendFile(path.join(__dirname, "..", "404.html"));
@@ -2212,14 +2256,13 @@ app.use((err, _req, res, _next) => {
 // ─── Start ────────────────────────────────────────────────────────────────────
 module.exports = app;
 
-if (process.env.NODE_ENV !== "production" && !process.env.VERCEL) {
-  connectDB().then(() => {
+if (!process.env.VERCEL) {
+  connectDB().catch(err => {
+    console.error('Initial DB connection error:', err.message);
+  }).finally(() => {
     app.listen(PORT, () => {
       console.log(`\n✅ Cambridge Clubs backend running on http://localhost:${PORT}`);
     });
-  }).catch(err => {
-    console.error('Failed to start server:', err);
-    process.exit(1);
   });
 } else {
   connectDB().catch(console.error);
