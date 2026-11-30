@@ -8,6 +8,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/portal/portal-theme.css" />
   <link rel="stylesheet" href="/parabolic-motion.css" />
+  <script src="/cc-calendar.js"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -1284,191 +1285,7 @@
     }
     .cc-select-option.is-selected .cc-select-check { opacity: 1; }
 
-    /* ── Custom Date Picker Trigger & Modal (Cambridge Colors) ── */
-    .cc-date-trigger {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 9px 12px;
-      background: #FFFFFF;
-      border: 1px solid #E2E8F0;
-      border-radius: 8px;
-      color: #0F172A;
-      font-family: inherit;
-      font-size: 0.875rem;
-      font-weight: 400;
-      cursor: pointer;
-      transition: border-color 0.14s ease, box-shadow 0.14s ease;
-    }
-    .cc-date-trigger:hover { border-color: #CBD5E1; }
-    .cc-date-trigger:focus-visible {
-      outline: none;
-      border-color: #1B2A3A !important;
-      box-shadow: 0 0 0 3px rgba(27, 42, 58, 0.14) !important;
-    }
-    .cc-date-trigger svg { color: #1B2A3A; flex-shrink: 0; }
-
-    #ccDateModalBackdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 1350;
-      background: rgba(15, 23, 42, 0.35);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-    }
-    #ccDateModalBackdrop.open {
-      display: flex;
-      animation: menuPop 0.14s ease both;
-    }
-    .cc-cal-card {
-      width: min(370px, 100%);
-      background: #FFFFFF;
-      border: 1px solid #E2E8F0;
-      border-radius: 20px;
-      padding: 24px 24px 22px;
-      box-shadow: 0 20px 50px rgba(27, 42, 58, 0.18);
-    }
-    .cc-cal-top {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 14px;
-    }
-    .cc-cal-heading {
-      font-size: 1.45rem;
-      font-weight: 700;
-      color: #1B2A3A;
-      letter-spacing: -0.025em;
-      line-height: 1.15;
-    }
-    .cc-cal-controls {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-top: 14px;
-    }
-    .cc-cal-badge {
-      position: relative;
-      width: 56px;
-      height: 54px;
-      flex-shrink: 0;
-      margin-top: 4px;
-      border-radius: 11px;
-      background: #1B2A3A;
-      overflow: visible;
-      display: flex;
-      flex-direction: column;
-      box-shadow: 0 6px 14px rgba(27, 42, 58, 0.18);
-    }
-    .cc-cal-badge::before,
-    .cc-cal-badge::after {
-      content: '';
-      position: absolute;
-      top: -5px;
-      width: 6px;
-      height: 10px;
-      border-radius: 4px;
-      background: #8B1D2C;
-    }
-    .cc-cal-badge::before { left: 12px; }
-    .cc-cal-badge::after { right: 12px; }
-    .cc-cal-badge-bar {
-      height: 14px;
-      background: #8B1D2C;
-      border-radius: 11px 11px 0 0;
-    }
-    .cc-cal-badge-num {
-      flex: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #FFFFFF;
-      font-size: 1.35rem;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      font-variant-numeric: tabular-nums;
-      line-height: 1;
-    }
-    .cc-cal-weekdays {
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      text-align: center;
-      margin-top: 20px;
-      margin-bottom: 8px;
-    }
-    .cc-cal-weekdays span {
-      font-size: 0.72rem;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-      color: #1B2A3A;
-    }
-    .cc-cal-weekdays span:first-child { color: #8B1D2C; }
-    .cc-cal-days {
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      gap: 4px 2px;
-      text-align: center;
-    }
-    .cc-cal-day {
-      position: relative;
-      height: 36px;
-      border: none;
-      border-radius: 8px;
-      background: transparent;
-      color: #1B2A3A;
-      font-family: inherit;
-      font-size: 0.86rem;
-      font-weight: 500;
-      font-variant-numeric: tabular-nums;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      transition: background 0.12s ease, color 0.12s ease;
-    }
-    .cc-cal-day:hover { background: #EEF3F8; }
-    .cc-cal-day.is-sun { color: #8B1D2C; }
-    .cc-cal-day.is-muted { color: #CBD5E1; }
-    .cc-cal-day.is-muted.is-sun { color: #E5B8BF; }
-    .cc-cal-day.is-selected {
-      background: #FDF2F4;
-      color: #8B1D2C;
-      font-weight: 700;
-    }
-    .cc-cal-day.is-selected::after {
-      content: '';
-      position: absolute;
-      bottom: 5px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 18px;
-      height: 2.5px;
-      border-radius: 2px;
-      background: #8B1D2C;
-    }
-    .cc-cal-footer {
-      margin-top: 20px;
-      display: flex;
-      justify-content: center;
-    }
-    .cc-cal-confirm-btn {
-      min-width: 165px;
-      padding: 11px 28px;
-      border: none;
-      border-radius: 12px;
-      background: #1B2A3A;
-      color: #FFFFFF;
-      font-family: inherit;
-      font-size: 0.92rem;
-      font-weight: 600;
-      cursor: pointer;
-      box-shadow: 0 6px 16px rgba(27, 42, 58, 0.22);
-      transition: background 0.14s ease, transform 0.12s ease;
-    }
-    .cc-cal-confirm-btn:hover { background: #263B50; transform: translateY(-1px); }
+    /* ── Custom Date Picker & Calendar unified in /parabolic-motion.css ── */
 
     /* Toast Notification */
     #saasToastContainer {
@@ -1545,13 +1362,37 @@
     }
     .saas-toast-close:hover { color: #0f172a; }
 
-    /* ── Tasks, Polls & Club Messages Workspace ── */
-    #tasksMain, #messagesMain {
+    /* ── Tasks, Polls, Calendar, Resources & Club Messages Workspace ── */
+    #tasksMain, #messagesMain, #calendarMain, #resourcesMain {
       max-width: 1150px;
       margin: 0 auto;
       padding: 24px;
       display: none;
     }
+    .cc-att-mark-btn {
+      padding: 4px 10px;
+      border-radius: 7px;
+      border: 1px solid #CBD5E1;
+      background: #F8FAFC;
+      color: #334155;
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .cc-att-mark-btn.is-present { background: #166534; border-color: #166534; color: #FFFFFF; }
+    .cc-att-mark-btn.is-absent { background: #DC2626; border-color: #DC2626; color: #FFFFFF; }
+    .cc-att-mark-btn.is-excused { background: #D97706; border-color: #D97706; color: #FFFFFF; }
+    .cc-join-req-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 15px 22px;
+      border-bottom: 1px solid #F1F5F9;
+      flex-wrap: wrap;
+    }
+    .cc-join-req-row:last-child { border-bottom: none; }
     .task-row {
       display: flex;
       align-items: flex-start;
@@ -1939,8 +1780,10 @@
   <div class="dash-tabs-bar">
     <button type="button" class="dash-tab-btn is-active" id="dashTabOverview" onclick="switchDashSection('overview')">Overview</button>
     <button type="button" class="dash-tab-btn" id="dashTabActivities" onclick="switchDashSection('activities')">Activities &amp; Gallery</button>
-    <button type="button" class="dash-tab-btn" id="dashTabMembers" onclick="switchDashSection('members')">Members &amp; Leadership</button>
+    <button type="button" class="dash-tab-btn" id="dashTabMembers" onclick="switchDashSection('members')">Members &amp; Leadership <span id="mMembersPendingBadge" class="cc-unread-pill" style="display:none;margin-left:5px;">0</span></button>
     <button type="button" class="dash-tab-btn" id="dashTabTasks" onclick="switchDashSection('tasks')">Tasks &amp; Polls</button>
+    <button type="button" class="dash-tab-btn" id="dashTabCalendar" onclick="switchDashSection('calendar')">Calendar &amp; Attendance</button>
+    <button type="button" class="dash-tab-btn" id="dashTabResources" onclick="switchDashSection('resources')">Resources</button>
     <button type="button" class="dash-tab-btn" id="dashTabMessages" onclick="switchDashSection('messages')">Messages</button>
   </div>
 
@@ -2142,6 +1985,35 @@
         </table>
       </div>
     </div>
+
+    <div class="saas-panel" style="margin-top: 20px;" id="joinRequestsPanel">
+      <div class="saas-panel-header">
+        <div class="saas-title-group">
+          <div class="saas-title-row">
+            <h2 class="saas-title">Pending Join Applications</h2>
+            <span class="saas-count-badge" id="joinReqCountBadge">0</span>
+          </div>
+          <p class="saas-subtitle">Approve students applying from the club page to auto-enroll them &amp; generate credentials</p>
+        </div>
+      </div>
+      <div id="joinRequestsList"><div class="loading">Loading applications…</div></div>
+    </div>
+
+    <div class="saas-panel" style="margin-top: 20px;" id="clubBadgesPanel">
+      <div class="saas-panel-header">
+        <div class="saas-title-group">
+          <div class="saas-title-row">
+            <h2 class="saas-title">Achievement Badges</h2>
+            <span class="saas-count-badge" id="badgeCountBadge">0</span>
+          </div>
+          <p class="saas-subtitle">Recognize standout members — badges appear on student profiles &amp; printable certificates</p>
+        </div>
+        <div class="saas-toolbar">
+          <button type="button" class="saas-btn-primary" id="openAwardBadgeBtn">+ Award Badge</button>
+        </div>
+      </div>
+      <div id="clubBadgesList" style="padding:18px 22px;"><div class="loading">Loading badges…</div></div>
+    </div>
   </section>
 
   <!-- ── Tasks & Polls Workspace ────────────────────────────── -->
@@ -2261,8 +2133,12 @@
           <option value="all">All Club Members</option>
         </select>
 
-        <label for="taskDueInput">Due Date</label>
-        <input type="date" id="taskDueInput" />
+        <label for="taskDueTrigger">Due Date</label>
+        <input type="hidden" id="taskDueInput" />
+        <button type="button" id="taskDueTrigger" class="cc-date-trigger" aria-haspopup="dialog">
+          <span id="taskDueDisplay">Select date...</span>
+          <span class="cc-date-trigger-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+        </button>
 
         <label for="taskPrioritySelect">Priority</label>
         <select id="taskPrioritySelect">
@@ -2365,36 +2241,208 @@
     </div>
   </div>
 
+  <!-- ── Calendar, Events & Attendance Workspace ────────────── -->
+  <section id="calendarMain" class="dash-section-anim">
+    <div class="saas-panel" style="margin-bottom:20px;">
+      <div class="saas-panel-header">
+        <div class="saas-title-group">
+          <h2 class="saas-title">Uniform Club Calendar &amp; Events</h2>
+          <p class="saas-subtitle">Schedule workshops, meetings, &amp; competitions — track student RSVPs</p>
+        </div>
+        <div class="saas-toolbar">
+          <button type="button" class="saas-btn-secondary" id="openCreateAttDrawerBtn">+ New Attendance Session</button>
+          <button type="button" class="saas-btn-primary" id="openCreateEventDrawerBtn">+ New Event</button>
+        </div>
+      </div>
+      <div id="mentorCalendarBoard" style="padding:18px 22px;"></div>
+    </div>
+
+    <div class="saas-panel">
+      <div class="saas-panel-header">
+        <div class="saas-title-group">
+          <div class="saas-title-row">
+            <h2 class="saas-title">Attendance Sessions &amp; Roll Call</h2>
+            <span class="saas-count-badge" id="attCountBadge">0</span>
+          </div>
+          <p class="saas-subtitle">Share a 4-digit check-in code (valid 2 hours) or mark members Present / Absent / Excused directly</p>
+        </div>
+      </div>
+      <div id="mentorAttendanceList"><div class="loading">Loading attendance sessions…</div></div>
+    </div>
+  </section>
+
+  <!-- ── Shared Resources & Files Library ───────────────────── -->
+  <section id="resourcesMain" class="dash-section-anim">
+    <div class="saas-panel" style="margin-bottom:20px;">
+      <div class="saas-panel-header">
+        <div class="saas-title-group">
+          <div class="saas-title-row">
+            <h2 class="saas-title">Pinned Club Resources &amp; Guides</h2>
+            <span class="saas-count-badge" id="resCountBadge">0</span>
+          </div>
+          <p class="saas-subtitle">Rules, templates, slides, &amp; reference links shared with every member</p>
+        </div>
+        <div class="saas-toolbar">
+          <button type="button" class="saas-btn-primary" id="openCreateResDrawerBtn">+ Add Resource</button>
+        </div>
+      </div>
+      <div id="mentorResourcesList"><div class="loading">Loading resources…</div></div>
+    </div>
+
+    <div class="saas-panel">
+      <div class="saas-panel-header">
+        <div class="saas-title-group">
+          <h2 class="saas-title">Shared Chat Files Library</h2>
+          <p class="saas-subtitle">Attachments automatically indexed from the Club Group Chat</p>
+        </div>
+      </div>
+      <div id="mentorChatFilesList"><div class="loading">Checking chat attachments…</div></div>
+    </div>
+  </section>
+
+  <!-- ── Create Event Slide-over Drawer ─────────────────────── -->
+  <div class="saas-drawer-backdrop" id="createEventDrawerBackdrop"></div>
+  <aside class="saas-drawer" id="createEventDrawer" role="dialog" aria-modal="true" aria-labelledby="createEventTitle">
+    <div class="saas-drawer-header">
+      <h3 class="saas-drawer-title" id="createEventTitle">Create Club Event</h3>
+      <button type="button" class="saas-drawer-close" id="closeEventDrawerBtn" aria-label="Close drawer">✕</button>
+    </div>
+    <form id="createEventForm" autocomplete="off" style="display:flex; flex-direction:column; flex:1; min-height:0;">
+      <div class="saas-drawer-body">
+        <label for="eventTitleInput">Event Title *</label>
+        <input type="text" id="eventTitleInput" placeholder="e.g., Inter-School Pitch Showcase" required />
+
+        <label for="eventDateTrigger">Date *</label>
+        <input type="hidden" id="eventDateInput" />
+        <button type="button" id="eventDateTrigger" class="cc-date-trigger" aria-haspopup="dialog">
+          <span id="eventDateDisplay">Select date...</span>
+          <span class="cc-date-trigger-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+        </button>
+
+        <label for="eventTimeInput">Time</label>
+        <input type="text" id="eventTimeInput" placeholder="e.g., 3:30 PM – 4:45 PM" />
+
+        <label for="eventLocationInput">Location</label>
+        <input type="text" id="eventLocationInput" placeholder="e.g., Robotics Lab / Auditorium" />
+
+        <label for="eventDescInput">Details</label>
+        <textarea id="eventDescInput" placeholder="Agenda, what to bring, or preparation notes…"></textarea>
+        <div class="status-msg" id="eventDrawerError" style="margin-top:12px;"></div>
+      </div>
+      <div class="saas-drawer-footer">
+        <button type="button" class="saas-btn-secondary" id="cancelEventDrawerBtn">Cancel</button>
+        <button type="submit" class="saas-btn-primary" id="submitEventBtn">Publish Event</button>
+      </div>
+    </form>
+  </aside>
+
+  <!-- ── Create Attendance Session Drawer ───────────────────── -->
+  <div class="saas-drawer-backdrop" id="createAttDrawerBackdrop"></div>
+  <aside class="saas-drawer" id="createAttDrawer" role="dialog" aria-modal="true" aria-labelledby="createAttTitle">
+    <div class="saas-drawer-header">
+      <h3 class="saas-drawer-title" id="createAttTitle">New Attendance Session</h3>
+      <button type="button" class="saas-drawer-close" id="closeAttDrawerBtn" aria-label="Close drawer">✕</button>
+    </div>
+    <form id="createAttForm" autocomplete="off" style="display:flex; flex-direction:column; flex:1; min-height:0;">
+      <div class="saas-drawer-body">
+        <label for="attTitleInput">Session Title *</label>
+        <input type="text" id="attTitleInput" placeholder="e.g., Weekly Build Meet #6" required />
+
+        <label for="attDateTrigger">Session Date *</label>
+        <input type="hidden" id="attDateInput" />
+        <button type="button" id="attDateTrigger" class="cc-date-trigger" aria-haspopup="dialog">
+          <span id="attDateDisplay">Select date...</span>
+          <span class="cc-date-trigger-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+        </button>
+
+        <label for="attTimeInput">Session Time</label>
+        <input type="text" id="attTimeInput" placeholder="e.g., 3:30 PM" />
+
+        <label style="display:flex;align-items:center;gap:8px;margin-top:16px;text-transform:none;font-size:0.86rem;cursor:pointer;">
+          <input type="checkbox" id="attGenCodeCheck" checked style="width:auto;margin:0;" />
+          <span>Generate 4-digit Student Self Check-In Code (expires in 2 hours)</span>
+        </label>
+        <div class="status-msg" id="attDrawerError" style="margin-top:12px;"></div>
+      </div>
+      <div class="saas-drawer-footer">
+        <button type="button" class="saas-btn-secondary" id="cancelAttDrawerBtn">Cancel</button>
+        <button type="submit" class="saas-btn-primary" id="submitAttBtn">Create Session</button>
+      </div>
+    </form>
+  </aside>
+
+  <!-- ── Add Resource Slide-over Drawer ─────────────────────── -->
+  <div class="saas-drawer-backdrop" id="createResDrawerBackdrop"></div>
+  <aside class="saas-drawer" id="createResDrawer" role="dialog" aria-modal="true" aria-labelledby="createResTitle">
+    <div class="saas-drawer-header">
+      <h3 class="saas-drawer-title" id="createResTitle">Add Club Resource</h3>
+      <button type="button" class="saas-drawer-close" id="closeResDrawerBtn" aria-label="Close drawer">✕</button>
+    </div>
+    <form id="createResForm" autocomplete="off" style="display:flex; flex-direction:column; flex:1; min-height:0;">
+      <div class="saas-drawer-body">
+        <label for="resTitleInput">Resource Title *</label>
+        <input type="text" id="resTitleInput" placeholder="e.g., Competition Handbook PDF" required />
+
+        <label for="resCategorySelect">Category</label>
+        <select id="resCategorySelect">
+          <option value="Guide">Guide / Handbook</option>
+          <option value="Slides">Slides / Presentation</option>
+          <option value="Template">Template / Worksheet</option>
+          <option value="Rules">Rules &amp; Rubric</option>
+          <option value="Reference">Reference Link</option>
+        </select>
+
+        <label for="resFileInput">Upload File (max 15MB) OR Paste URL below</label>
+        <input type="file" id="resFileInput" style="padding:8px;" />
+
+        <label for="resUrlInput">External Link URL (if no file uploaded)</label>
+        <input type="url" id="resUrlInput" placeholder="https://..." />
+
+        <label for="resDescInput">Short Description</label>
+        <textarea id="resDescInput" placeholder="What students will learn or use this for…"></textarea>
+        <div class="status-msg" id="resDrawerError" style="margin-top:12px;"></div>
+      </div>
+      <div class="saas-drawer-footer">
+        <button type="button" class="saas-btn-secondary" id="cancelResDrawerBtn">Cancel</button>
+        <button type="submit" class="saas-btn-primary" id="submitResBtn">Save Resource</button>
+      </div>
+    </form>
+  </aside>
+
+  <!-- ── Award Badge Slide-over Drawer ──────────────────────── -->
+  <div class="saas-drawer-backdrop" id="awardBadgeDrawerBackdrop"></div>
+  <aside class="saas-drawer" id="awardBadgeDrawer" role="dialog" aria-modal="true" aria-labelledby="awardBadgeTitle">
+    <div class="saas-drawer-header">
+      <h3 class="saas-drawer-title" id="awardBadgeTitle">Award Achievement Badge</h3>
+      <button type="button" class="saas-drawer-close" id="closeBadgeDrawerBtn" aria-label="Close drawer">✕</button>
+    </div>
+    <form id="awardBadgeForm" autocomplete="off" style="display:flex; flex-direction:column; flex:1; min-height:0;">
+      <div class="saas-drawer-body">
+        <label for="badgeMemberSelect">Select Member *</label>
+        <select id="badgeMemberSelect" required></select>
+
+        <label for="badgeTitleInput">Badge Title *</label>
+        <input type="text" id="badgeTitleInput" placeholder="e.g., Best Project, 100% Attendance, Leadership" required />
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
+          <button type="button" class="cc-brief-link" onclick="document.getElementById('badgeTitleInput').value='Best Project'">Best Project</button>
+          <button type="button" class="cc-brief-link" onclick="document.getElementById('badgeTitleInput').value='100% Attendance'">100% Attendance</button>
+          <button type="button" class="cc-brief-link" onclick="document.getElementById('badgeTitleInput').value='Leadership Distinction'">Leadership</button>
+          <button type="button" class="cc-brief-link" onclick="document.getElementById('badgeTitleInput').value='Top Contributor'">Top Contributor</button>
+        </div>
+
+        <label for="badgeNoteInput">Citation Note</label>
+        <textarea id="badgeNoteInput" placeholder="Optional note appearing beside the badge…"></textarea>
+        <div class="status-msg" id="badgeDrawerError" style="margin-top:12px;"></div>
+      </div>
+      <div class="saas-drawer-footer">
+        <button type="button" class="saas-btn-secondary" id="cancelBadgeDrawerBtn">Cancel</button>
+        <button type="submit" class="saas-btn-primary" id="submitBadgeBtn">Award Badge</button>
+      </div>
+    </form>
+  </aside>
+
   <!-- ── Custom Floating Dropdown Menu ───────────────────── -->
   <div id="ccSelectMenu" role="listbox" aria-hidden="true"></div>
-
-  <!-- ── Custom Date Picker Modal ────────────────────────── -->
-  <div id="ccDateModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="ccCalHeading">
-    <div class="cc-cal-card">
-      <div class="cc-cal-top">
-        <div>
-          <h3 class="cc-cal-heading" id="ccCalHeading">Select Date</h3>
-          <div class="cc-cal-controls">
-            <select id="calMonthSelect" aria-label="Month"></select>
-            <select id="calYearSelect" aria-label="Year"></select>
-          </div>
-        </div>
-        <div class="cc-cal-badge" aria-hidden="true">
-          <div class="cc-cal-badge-bar"></div>
-          <div class="cc-cal-badge-num" id="ccCalBadgeNum">27</div>
-        </div>
-      </div>
-
-      <div class="cc-cal-weekdays">
-        <span>SUN</span><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span>
-      </div>
-      <div class="cc-cal-days" id="ccCalDaysGrid"></div>
-
-      <div class="cc-cal-footer">
-        <button type="button" class="cc-cal-confirm-btn" id="ccCalConfirmBtn">Confirm</button>
-      </div>
-    </div>
-  </div>
 
   <!-- ── Toast Notifications ─────────────────────────────── -->
   <div id="saasToastContainer" aria-live="polite"></div>
@@ -3053,6 +3101,7 @@
     loadActivities().then(() => { if (typeof renderMentorOverview === 'function') renderMentorOverview(); });
     loadMembers().then(() => { if (typeof renderMentorOverview === 'function') renderMentorOverview(); });
     if (typeof loadMentorOverviewData === 'function') loadMentorOverviewData();
+    setTimeout(() => { if (typeof loadJoinRequests === 'function') loadJoinRequests(); }, 0);
 
     // ── Dash Section Switcher & Members / Leadership API ─────────────
     let allMembers = [];
@@ -3069,6 +3118,8 @@
       document.getElementById('dashTabActivities').classList.toggle('is-active', tab === 'activities');
       document.getElementById('dashTabMembers').classList.toggle('is-active', tab === 'members');
       document.getElementById('dashTabTasks').classList.toggle('is-active', tab === 'tasks');
+      document.getElementById('dashTabCalendar').classList.toggle('is-active', tab === 'calendar');
+      document.getElementById('dashTabResources').classList.toggle('is-active', tab === 'resources');
       document.getElementById('dashTabMessages').classList.toggle('is-active', tab === 'messages');
 
       const panes = {
@@ -3076,6 +3127,8 @@
         activities: document.getElementById('activitiesMain'),
         members: document.getElementById('membersMain'),
         tasks: document.getElementById('tasksMain'),
+        calendar: document.getElementById('calendarMain'),
+        resources: document.getElementById('resourcesMain'),
         messages: document.getElementById('messagesMain')
       };
       Object.entries(panes).forEach(([key, el]) => {
@@ -3095,6 +3148,10 @@
       closeUploadDrawer();
       closeTaskDrawer();
       closePollDrawer();
+      if (typeof closeEventDrawer === 'function') closeEventDrawer();
+      if (typeof closeAttDrawer === 'function') closeAttDrawer();
+      if (typeof closeResDrawer === 'function') closeResDrawer();
+      if (typeof closeBadgeDrawer === 'function') closeBadgeDrawer();
 
       if (window.ccwsRefreshParaWaves) window.ccwsRefreshParaWaves();
       if (window.ccwsApplyClubTheme) window.ccwsApplyClubTheme(clubId);
@@ -3104,9 +3161,16 @@
         loadActivities();
         loadMembers();
         loadMentorOverviewData();
+        if (typeof loadJoinRequests === 'function') loadJoinRequests();
       }
-      if (tab === 'members') loadMembers();
+      if (tab === 'members') {
+        loadMembers();
+        if (typeof loadJoinRequests === 'function') loadJoinRequests();
+        if (typeof loadClubBadges === 'function') loadClubBadges();
+      }
       if (tab === 'tasks') { loadMembers(); loadTasks(); loadPolls(); }
+      if (tab === 'calendar' && typeof loadCalendarWorkspace === 'function') { loadCalendarWorkspace(); }
+      if (tab === 'resources' && typeof loadResourcesWorkspace === 'function') { loadResourcesWorkspace(); }
       if (tab === 'messages') {
         loadMembers().then(() => loadMessagesInbox());
         msgPollTimer = setInterval(() => loadActiveMessages(true), 5000);
@@ -3359,6 +3423,12 @@
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
           Reset Password
         </button>
+        ${member.status !== 'revoked' ? `
+          <button type="button" class="row-menu-item" id="menuAwardBadgeBtn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/></svg>
+            Award Badge
+          </button>
+        ` : ''}
         ${member.status === 'revoked' ? `
           <button type="button" class="row-menu-item" id="menuRestoreBtn">Restore Member</button>
         ` : ''}
@@ -3373,6 +3443,13 @@
         closeRowMenu();
         resetMemberPassword(encId, member);
       });
+      const awardBtn = menu.querySelector('#menuAwardBadgeBtn');
+      if (awardBtn) {
+        awardBtn.addEventListener('click', () => {
+          closeRowMenu();
+          if (typeof openBadgeDrawer === 'function') openBadgeDrawer(member.enrollmentNo);
+        });
+      }
       const restoreBtn = menu.querySelector('#menuRestoreBtn');
       if (restoreBtn) {
         restoreBtn.addEventListener('click', () => {
@@ -3814,155 +3891,67 @@
     });
 
     // ── Custom "Select Date" Calendar Picker (Cambridge Colors) ────────
-    const CAL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    let calViewYear = 2026;
-    let calViewMonth = 10;
-    let calDraftIso = getTodayIso();
-
-    function parseIsoDateParts(iso) {
-      const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
-      if (!m) {
-        const now = new Date();
-        return { y: now.getFullYear(), m: now.getMonth(), d: now.getDate() };
-      }
-      return { y: Number(m[1]), m: Number(m[2]) - 1, d: Number(m[3]) };
-    }
-
-    function toIsoDate(y, m, d) {
-      return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    }
+    let activityDatePickerCtrl = null;
+    let taskDuePickerCtrl = null;
+    let eventDatePickerCtrl = null;
+    let attDatePickerCtrl = null;
 
     function setActivityDateValue(iso) {
-      const input = document.getElementById('dateInput');
-      const disp = document.getElementById('datePickerDisplay');
-      const parts = parseIsoDateParts(iso);
-      const normIso = toIsoDate(parts.y, parts.m, parts.d);
-      input.value = normIso;
-      const dt = new Date(parts.y, parts.m, parts.d);
-      disp.textContent = dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-    }
-
-    function renderCalendarGrid() {
-      const grid = document.getElementById('ccCalDaysGrid');
-      const badgeNum = document.getElementById('ccCalBadgeNum');
-      const monthSel = document.getElementById('calMonthSelect');
-      const yearSel = document.getElementById('calYearSelect');
-
-      monthSel.value = String(calViewMonth);
-      yearSel.value = String(calViewYear);
-      syncCustomSelect(monthSel);
-      syncCustomSelect(yearSel);
-
-      const draftParts = parseIsoDateParts(calDraftIso);
-      badgeNum.textContent = String(draftParts.d).padStart(2, '0');
-
-      const firstDow = new Date(calViewYear, calViewMonth, 1).getDay();
-      const daysInMonth = new Date(calViewYear, calViewMonth + 1, 0).getDate();
-      const prevMonthDays = new Date(calViewYear, calViewMonth, 0).getDate();
-      const totalCells = firstDow + daysInMonth > 35 ? 42 : 35;
-
-      const cells = [];
-      for (let i = 0; i < totalCells; i++) {
-        let cellYear = calViewYear;
-        let cellMonth = calViewMonth;
-        let cellDay;
-        let isMuted = false;
-
-        if (i < firstDow) {
-          cellDay = prevMonthDays - firstDow + 1 + i;
-          cellMonth -= 1;
-          if (cellMonth < 0) { cellMonth = 11; cellYear -= 1; }
-          isMuted = true;
-        } else if (i >= firstDow + daysInMonth) {
-          cellDay = i - (firstDow + daysInMonth) + 1;
-          cellMonth += 1;
-          if (cellMonth > 11) { cellMonth = 0; cellYear += 1; }
-          isMuted = true;
-        } else {
-          cellDay = i - firstDow + 1;
-        }
-
-        const iso = toIsoDate(cellYear, cellMonth, cellDay);
-        const isSun = (i % 7) === 0;
-        const isSelected = iso === calDraftIso;
-        cells.push(`
-          <button
-            type="button"
-            class="cc-cal-day ${isSun ? 'is-sun' : ''} ${isMuted ? 'is-muted' : ''} ${isSelected ? 'is-selected' : ''}"
-            data-iso="${iso}"
-          >${String(cellDay).padStart(2, '0')}</button>
-        `);
+      const val = iso || getTodayIso();
+      if (activityDatePickerCtrl) {
+        activityDatePickerCtrl.setValue(val);
+      } else {
+        document.getElementById('dateInput').value = val;
+        document.getElementById('datePickerDisplay').textContent = window.CCWSCalendar
+          ? window.CCWSCalendar.formatDisplayDate(val)
+          : val;
       }
-
-      grid.innerHTML = cells.join('');
-      grid.querySelectorAll('.cc-cal-day').forEach(btn => {
-        btn.addEventListener('click', () => {
-          calDraftIso = btn.getAttribute('data-iso');
-          const p = parseIsoDateParts(calDraftIso);
-          calViewYear = p.y;
-          calViewMonth = p.m;
-          renderCalendarGrid();
-        });
-      });
-    }
-
-    function openDateModal() {
-      const current = document.getElementById('dateInput').value || getTodayIso();
-      calDraftIso = current;
-      const p = parseIsoDateParts(calDraftIso);
-      calViewYear = p.y;
-      calViewMonth = p.m;
-      renderCalendarGrid();
-      document.getElementById('ccDateModalBackdrop').classList.add('open');
-    }
-
-    function closeDateModal() {
-      closeCustomSelectMenu();
-      document.getElementById('ccDateModalBackdrop').classList.remove('open');
     }
 
     (function initCustomControls() {
-      const monthSel = document.getElementById('calMonthSelect');
-      const yearSel = document.getElementById('calYearSelect');
-      monthSel.innerHTML = CAL_MONTHS.map((name, idx) => `<option value="${idx}">${name}</option>`).join('');
-      const thisYear = new Date().getFullYear();
-      const years = [];
-      for (let y = thisYear - 5; y <= thisYear + 5; y++) years.push(y);
-      yearSel.innerHTML = years.map(y => `<option value="${y}">${y}</option>`).join('');
-
-      monthSel.addEventListener('change', () => {
-        calViewMonth = Number(monthSel.value);
-        const p = parseIsoDateParts(calDraftIso);
-        const maxD = new Date(calViewYear, calViewMonth + 1, 0).getDate();
-        calDraftIso = toIsoDate(calViewYear, calViewMonth, Math.min(p.d, maxD));
-        renderCalendarGrid();
+      activityDatePickerCtrl = window.CCWSCalendar.bindDatePicker({
+        triggerEl: document.getElementById('datePickerTrigger'),
+        displayEl: document.getElementById('datePickerDisplay'),
+        inputEl: document.getElementById('dateInput'),
+        title: 'Activity Date',
+        subtitle: clubName || 'Club Activity',
+        allowClear: false
       });
-      yearSel.addEventListener('change', () => {
-        calViewYear = Number(yearSel.value);
-        const p = parseIsoDateParts(calDraftIso);
-        const maxD = new Date(calViewYear, calViewMonth + 1, 0).getDate();
-        calDraftIso = toIsoDate(calViewYear, calViewMonth, Math.min(p.d, maxD));
-        renderCalendarGrid();
-      });
-
-      document.getElementById('datePickerTrigger').addEventListener('click', openDateModal);
-      document.getElementById('ccCalConfirmBtn').addEventListener('click', () => {
-        setActivityDateValue(calDraftIso);
-        closeDateModal();
-      });
-      document.getElementById('ccDateModalBackdrop').addEventListener('click', (e) => {
-        if (e.target.id === 'ccDateModalBackdrop') closeDateModal();
-      });
-
       setActivityDateValue(getTodayIso());
+
+      taskDuePickerCtrl = window.CCWSCalendar.bindDatePicker({
+        triggerEl: document.getElementById('taskDueTrigger'),
+        displayEl: document.getElementById('taskDueDisplay'),
+        inputEl: document.getElementById('taskDueInput'),
+        title: 'Task Due Date',
+        subtitle: 'Optional deadline',
+        allowClear: true
+      });
+
+      eventDatePickerCtrl = window.CCWSCalendar.bindDatePicker({
+        triggerEl: document.getElementById('eventDateTrigger'),
+        displayEl: document.getElementById('eventDateDisplay'),
+        inputEl: document.getElementById('eventDateInput'),
+        title: 'Event Date',
+        subtitle: clubName || 'Club Event',
+        allowClear: false
+      });
+
+      attDatePickerCtrl = window.CCWSCalendar.bindDatePicker({
+        triggerEl: document.getElementById('attDateTrigger'),
+        displayEl: document.getElementById('attDateDisplay'),
+        inputEl: document.getElementById('attDateInput'),
+        title: 'Attendance Session Date',
+        subtitle: clubName || 'Roll Call Date',
+        allowClear: false
+      });
 
       enhanceCustomSelect(document.getElementById('actTagFilter'), { variant: 'filter' });
       enhanceCustomSelect(document.getElementById('tagInput'), { variant: 'default' });
       enhanceCustomSelect(document.getElementById('memberRoleFilter'), { variant: 'filter' });
       enhanceCustomSelect(document.getElementById('addRoleSelect'), { variant: 'default' });
-      enhanceCustomSelect(monthSel, { variant: 'cal-pill' });
-      enhanceCustomSelect(yearSel, { variant: 'cal-pill' });
       enhanceCustomSelect(document.getElementById('taskPrioritySelect'), { variant: 'default' });
+      enhanceCustomSelect(document.getElementById('resCategorySelect'), { variant: 'default' });
     })();
 
     // ── Tasks, Polls & Messaging Workspace JS ──────────────────────────
@@ -4082,6 +4071,7 @@
         const d = await res.json();
         if (!res.ok) throw new Error(d.error || 'Could not assign task');
         e.target.reset();
+        if (taskDuePickerCtrl) taskDuePickerCtrl.setValue('');
         syncCustomSelect(document.getElementById('taskPrioritySelect'));
         closeTaskDrawer();
         loadTasks();
@@ -4631,6 +4621,534 @@
       });
       loadMessagesInbox();
     }
+
+    // ── Shared Slide-over Drawer Helper ─────────────────────────────
+    function bindDashDrawer(drawerId, backdropId, closeBtnIds, onOpen) {
+      const drawer = document.getElementById(drawerId);
+      const backdrop = document.getElementById(backdropId);
+      const close = () => {
+        if (backdrop) backdrop.classList.remove('open');
+        if (drawer) drawer.classList.remove('open');
+      };
+      const open = (...args) => {
+        if (typeof onOpen === 'function') onOpen(...args);
+        if (backdrop) backdrop.classList.add('open');
+        if (drawer) drawer.classList.add('open');
+      };
+      if (backdrop) backdrop.addEventListener('click', close);
+      (closeBtnIds || []).forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('click', close);
+      });
+      return { open, close };
+    }
+
+    const eventDrawerCtrl = bindDashDrawer(
+      'createEventDrawer', 'createEventDrawerBackdrop',
+      ['closeEventDrawerBtn', 'cancelEventDrawerBtn'],
+      () => {
+        document.getElementById('eventDrawerError').className = 'status-msg';
+        if (eventDatePickerCtrl) eventDatePickerCtrl.setValue(window.CCWSCalendar.todayIso());
+      }
+    );
+    const attDrawerCtrl = bindDashDrawer(
+      'createAttDrawer', 'createAttDrawerBackdrop',
+      ['closeAttDrawerBtn', 'cancelAttDrawerBtn'],
+      () => {
+        document.getElementById('attDrawerError').className = 'status-msg';
+        if (attDatePickerCtrl) attDatePickerCtrl.setValue(window.CCWSCalendar.todayIso());
+      }
+    );
+    const resDrawerCtrl = bindDashDrawer(
+      'createResDrawer', 'createResDrawerBackdrop',
+      ['closeResDrawerBtn', 'cancelResDrawerBtn'],
+      () => { document.getElementById('resDrawerError').className = 'status-msg'; }
+    );
+    const badgeDrawerCtrl = bindDashDrawer(
+      'awardBadgeDrawer', 'awardBadgeDrawerBackdrop',
+      ['closeBadgeDrawerBtn', 'cancelBadgeDrawerBtn'],
+      (preselectEnr) => {
+        document.getElementById('badgeDrawerError').className = 'status-msg';
+        const sel = document.getElementById('badgeMemberSelect');
+        const active = (allMembers || []).filter(m => m.status !== 'revoked');
+        sel.innerHTML = active.length
+          ? active.map(m => `<option value="${escHtml(m.enrollmentNo)}">${escHtml(m.name ? `${m.name} (${m.enrollmentNo})` : m.enrollmentNo)}</option>`).join('')
+          : '<option value="">No active members found</option>';
+        if (preselectEnr) sel.value = preselectEnr;
+        if (!sel._ccEnhanced) enhanceCustomSelect(sel, { variant: 'default' });
+        else syncCustomSelect(sel);
+      }
+    );
+
+    function closeEventDrawer() { eventDrawerCtrl.close(); }
+    function closeAttDrawer() { attDrawerCtrl.close(); }
+    function closeResDrawer() { resDrawerCtrl.close(); }
+    function openBadgeDrawer(preselectEnr) { badgeDrawerCtrl.open(preselectEnr); }
+    function closeBadgeDrawer() { badgeDrawerCtrl.close(); }
+
+    document.getElementById('openCreateEventDrawerBtn').addEventListener('click', () => eventDrawerCtrl.open());
+    document.getElementById('openCreateAttDrawerBtn').addEventListener('click', () => attDrawerCtrl.open());
+    document.getElementById('openCreateResDrawerBtn').addEventListener('click', () => resDrawerCtrl.open());
+    document.getElementById('openAwardBadgeBtn').addEventListener('click', () => openBadgeDrawer());
+
+    // ── Join Requests Queue ─────────────────────────────────────────
+    async function loadJoinRequests() {
+      const box = document.getElementById('joinRequestsList');
+      const countBadge = document.getElementById('joinReqCountBadge');
+      const tabBadge = document.getElementById('mMembersPendingBadge');
+      if (!box) return;
+      try {
+        const res = await fetch(`${API}/api/mentor/join-requests`, { headers: { 'Authorization': `Bearer ${token}` } });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d.error || 'Could not load join applications');
+        const all = d.requests || [];
+        const pending = all.filter(r => r.status === 'pending');
+        if (countBadge) countBadge.textContent = String(pending.length);
+        if (tabBadge) {
+          tabBadge.textContent = String(pending.length);
+          tabBadge.style.display = pending.length > 0 ? 'inline-flex' : 'none';
+        }
+        if (!all.length) {
+          box.innerHTML = '<div class="empty-state">No join applications yet. Students applying on the website appear here.</div>';
+          return;
+        }
+        box.innerHTML = all.map(r => `
+          <div class="cc-join-req-row">
+            <div style="min-width:0;flex:1;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong style="font-size:0.94rem;color:#0F172A;">${escHtml(r.studentName)}</strong>
+                <span class="task-chip">${escHtml(r.enrollmentNo)}</span>
+                ${r.gradeSection ? `<span class="task-chip">Grade ${escHtml(r.gradeSection)}</span>` : ''}
+                <span class="task-chip ${r.status === 'approved' ? 'done' : r.status === 'rejected' ? 'high' : ''}">${escHtml(r.status)}</span>
+              </div>
+              ${r.email ? `<div style="font-size:0.78rem;color:#64748B;margin-top:3px;">${escHtml(r.email)}</div>` : ''}
+              ${r.interestNote ? `<div class="cc-brief-note" style="margin-top:6px;">${escHtml(r.interestNote)}</div>` : ''}
+            </div>
+            ${r.status === 'pending' ? `
+              <div style="display:flex;gap:8px;align-items:center;">
+                <button type="button" class="saas-btn-primary" style="padding:6px 12px;font-size:0.78rem;" data-join-id="${escHtml(r._id)}" data-decision="approved">Approve &amp; Enroll</button>
+                <button type="button" class="saas-btn-secondary" style="padding:6px 12px;font-size:0.78rem;color:#991B1B;border-color:#FECACA;" data-join-id="${escHtml(r._id)}" data-decision="rejected">Reject</button>
+              </div>
+            ` : `<span style="font-size:0.75rem;color:#64748B;">Reviewed by ${escHtml(r.reviewedBy || 'Mentor')}</span>`}
+          </div>
+        `).join('');
+
+        box.querySelectorAll('button[data-join-id]').forEach(btn => {
+          btn.addEventListener('click', () => decideJoinRequest(btn.getAttribute('data-join-id'), btn.getAttribute('data-decision')));
+        });
+      } catch (err) {
+        box.innerHTML = `<div class="empty-state">${escHtml(err.message)}</div>`;
+      }
+    }
+
+    async function decideJoinRequest(id, decision) {
+      try {
+        const res = await fetch(`${API}/api/mentor/join-requests/${encodeURIComponent(id)}/decision`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+          body: JSON.stringify({ decision })
+        });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d.error || 'Action failed');
+        if (decision === 'approved') {
+          showSaasToast({
+            title: `${d.member?.name || d.member?.enrollmentNo} enrolled`,
+            subtitle: 'Share this generated login password with the student.',
+            copyText: d.generatedPassword || ''
+          });
+          await loadMembers();
+        } else {
+          showSaasToast({ title: 'Application declined', subtitle: 'The request has been marked rejected.' });
+        }
+        await loadJoinRequests();
+      } catch (err) {
+        showSaasToast({ title: 'Could not process request', subtitle: err.message, isError: true });
+      }
+    }
+
+    // ── Achievement Badges ──────────────────────────────────────────
+    async function loadClubBadges() {
+      const box = document.getElementById('clubBadgesList');
+      const countBadge = document.getElementById('badgeCountBadge');
+      if (!box) return;
+      try {
+        const res = await fetch(`${API}/api/club-space/badges`, { headers: { 'Authorization': `Bearer ${token}` } });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d.error || 'Could not load badges');
+        const list = d.badges || [];
+        if (countBadge) countBadge.textContent = String(list.length);
+        if (!list.length) {
+          box.innerHTML = '<div class="empty-state">No achievement badges awarded yet. Click "+ Award Badge" to recognize top contributors.</div>';
+          return;
+        }
+        box.innerHTML = `<div class="cc-badge-grid">${list.map(b => `
+          <div class="cc-badge-card">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+              <div>
+                <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#8B1D2C;">Achievement Badge</div>
+                <div style="font-size:0.96rem;font-weight:700;color:#1B2A3A;margin-top:2px;">${escHtml(b.title)}</div>
+              </div>
+              <button type="button" class="delete-btn" title="Revoke badge" data-del-badge="${escHtml(b._id)}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+              </button>
+            </div>
+            <div style="font-size:0.84rem;font-weight:600;color:#0F172A;">${escHtml(b.studentName || b.enrollmentNo)} <span style="color:#64748B;font-weight:500;">(${escHtml(b.enrollmentNo)})</span></div>
+            ${b.note ? `<div style="font-size:0.78rem;color:#475569;line-height:1.4;">${escHtml(b.note)}</div>` : ''}
+          </div>
+        `).join('')}</div>`;
+        box.querySelectorAll('button[data-del-badge]').forEach(btn => {
+          btn.addEventListener('click', () => deleteClubBadge(btn.getAttribute('data-del-badge')));
+        });
+      } catch (err) {
+        box.innerHTML = `<div class="empty-state">${escHtml(err.message)}</div>`;
+      }
+    }
+
+    async function deleteClubBadge(id) {
+      try {
+        const res = await fetch(`${API}/api/mentor/badges/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!res.ok) throw new Error('Could not remove badge');
+        await loadClubBadges();
+      } catch (err) {
+        showSaasToast({ title: 'Error', subtitle: err.message, isError: true });
+      }
+    }
+
+    document.getElementById('awardBadgeForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const errBox = document.getElementById('badgeDrawerError');
+      errBox.className = 'status-msg';
+      try {
+        const res = await fetch(`${API}/api/mentor/badges`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+          body: JSON.stringify({
+            enrollmentNo: document.getElementById('badgeMemberSelect').value,
+            title: document.getElementById('badgeTitleInput').value.trim(),
+            note: document.getElementById('badgeNoteInput').value.trim()
+          })
+        });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d.error || 'Could not award badge');
+        e.target.reset();
+        closeBadgeDrawer();
+        showSaasToast({ title: 'Badge awarded!', subtitle: `${d.badge?.title} granted to ${d.badge?.studentName || d.badge?.enrollmentNo}` });
+        await loadClubBadges();
+      } catch (ex) {
+        errBox.textContent = ex.message;
+        errBox.className = 'status-msg error';
+      }
+    });
+
+    // ── Uniform Calendar, Events & Attendance Sessions ──────────────
+    let calBoardState = {
+      selectedIso: window.CCWSCalendar.todayIso(),
+      viewYear: new Date().getFullYear(),
+      viewMonth: new Date().getMonth(),
+      events: [],
+      sessions: [],
+      tasks: [],
+      roster: []
+    };
+
+    function renderMentorCalendarBoard() {
+      const el = document.getElementById('mentorCalendarBoard');
+      if (!el || !window.CCWSCalendar) return;
+      window.CCWSCalendar.renderBoard({
+        containerEl: el,
+        selectedIso: calBoardState.selectedIso,
+        viewYear: calBoardState.viewYear,
+        viewMonth: calBoardState.viewMonth,
+        events: calBoardState.events,
+        sessions: calBoardState.sessions,
+        tasks: calBoardState.tasks,
+        role: 'mentor',
+        onSelectDate: iso => { calBoardState.selectedIso = iso; renderMentorCalendarBoard(); },
+        onMonthChange: (y, m) => { calBoardState.viewYear = y; calBoardState.viewMonth = m; renderMentorCalendarBoard(); },
+        onDeleteEvent: async id => {
+          const ok = await openConfirmModal({ title: 'Delete event?', description: 'Remove this event from the club calendar?', confirmLabel: 'Delete', danger: true });
+          if (!ok) return;
+          await fetch(`${API}/api/mentor/events/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { 'Authorization': `Bearer ${token}` } });
+          loadCalendarWorkspace();
+        }
+      });
+    }
+
+    async function loadCalendarWorkspace() {
+      const attBox = document.getElementById('mentorAttendanceList');
+      const attBadge = document.getElementById('attCountBadge');
+      try {
+        const [evRes, attRes, tkRes] = await Promise.all([
+          fetch(`${API}/api/club-space/events`, { headers: { 'Authorization': `Bearer ${token}` } }),
+          fetch(`${API}/api/club-space/attendance`, { headers: { 'Authorization': `Bearer ${token}` } }),
+          fetch(`${API}/api/club-space/tasks`, { headers: { 'Authorization': `Bearer ${token}` } })
+        ]);
+        const evData = evRes.ok ? await evRes.json() : { events: [] };
+        const attData = attRes.ok ? await attRes.json() : { sessions: [], roster: [] };
+        const tkData = tkRes.ok ? await tkRes.json() : { tasks: [] };
+
+        calBoardState.events = evData.events || [];
+        calBoardState.sessions = attData.sessions || [];
+        calBoardState.roster = attData.roster || [];
+        calBoardState.tasks = tkData.tasks || [];
+
+        renderMentorCalendarBoard();
+
+        if (attBadge) attBadge.textContent = String(calBoardState.sessions.length);
+        if (!attBox) return;
+        if (!calBoardState.sessions.length) {
+          attBox.innerHTML = '<div class="empty-state">No attendance sessions yet. Click "+ New Attendance Session" to take roll call or generate a 4-digit check-in code.</div>';
+          return;
+        }
+        attBox.innerHTML = calBoardState.sessions.map((ss, idx) => {
+          const recMap = new Map((ss.records || []).map(r => [r.enrollmentNo, r.status]));
+          const presentCount = (ss.records || []).filter(r => r.status === 'present').length;
+          const absentCount = (ss.records || []).filter(r => r.status === 'absent').length;
+          const rosterRows = calBoardState.roster.map(m => {
+            const st = recMap.get(m.enrollmentNo) || 'unmarked';
+            return `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #F1F5F9;flex-wrap:wrap;">
+                <div>
+                  <span style="font-size:0.86rem;font-weight:600;color:#0F172A;">${escHtml(m.name || m.enrollmentNo)}</span>
+                  <span style="font-size:0.75rem;color:#64748B;margin-left:6px;">${escHtml(m.enrollmentNo)}</span>
+                </div>
+                <div style="display:flex;gap:6px;">
+                  <button type="button" class="cc-att-mark-btn ${st === 'present' ? 'is-present' : ''}" data-att-session="${escHtml(ss._id)}" data-att-enr="${escHtml(m.enrollmentNo)}" data-att-status="present">Present</button>
+                  <button type="button" class="cc-att-mark-btn ${st === 'absent' ? 'is-absent' : ''}" data-att-session="${escHtml(ss._id)}" data-att-enr="${escHtml(m.enrollmentNo)}" data-att-status="absent">Absent</button>
+                  <button type="button" class="cc-att-mark-btn ${st === 'excused' ? 'is-excused' : ''}" data-att-session="${escHtml(ss._id)}" data-att-enr="${escHtml(m.enrollmentNo)}" data-att-status="excused">Excused</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+          return `
+            <div class="task-row" style="flex-direction:column;align-items:stretch;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                <div>
+                  <div class="task-title">${escHtml(ss.title)}</div>
+                  <div class="task-meta-row">
+                    <span class="task-chip">${escHtml(window.CCWSCalendar.formatDisplayDate(ss.sessionDate))}${ss.startTime ? ` &middot; ${escHtml(ss.startTime)}` : ''}</span>
+                    <span class="task-chip done">Present: ${presentCount}</span>
+                    ${absentCount ? `<span class="task-chip high">Absent: ${absentCount}</span>` : ''}
+                    ${ss.checkInCode ? `<span class="task-chip" style="background:#FDF2F4;color:#8B1D2C;border-color:#F5C6CE;font-weight:700;">Check-in Code: ${escHtml(ss.checkInCode)}${ss.codeActive ? '' : ' (Expired)'}</span>` : ''}
+                  </div>
+                </div>
+                <div style="display:flex;gap:8px;align-items:center;">
+                  <button type="button" class="saas-btn-secondary" style="padding:5px 11px;font-size:0.78rem;" data-toggle-roll="${escHtml(ss._id)}">${idx === 0 ? 'Hide Roll Call' : 'Take Roll Call'}</button>
+                  <button type="button" class="delete-btn" title="Delete session" data-del-att="${escHtml(ss._id)}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div id="rollCall_${escHtml(ss._id)}" style="margin-top:12px;padding:10px 14px;background:#FAFBFD;border:1px solid #E2E8F0;border-radius:10px;display:${idx === 0 ? 'block' : 'none'};">
+                ${rosterRows || '<div style="font-size:0.82rem;color:#64748B;">No active club members yet.</div>'}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        attBox.querySelectorAll('button[data-toggle-roll]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const pane = document.getElementById(`rollCall_${btn.getAttribute('data-toggle-roll')}`);
+            if (!pane) return;
+            const showing = pane.style.display !== 'none';
+            pane.style.display = showing ? 'none' : 'block';
+            btn.textContent = showing ? 'Take Roll Call' : 'Hide Roll Call';
+          });
+        });
+
+        attBox.querySelectorAll('button[data-del-att]').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const id = btn.getAttribute('data-del-att');
+            await fetch(`${API}/api/mentor/attendance/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { 'Authorization': `Bearer ${token}` } });
+            loadCalendarWorkspace();
+          });
+        });
+
+        attBox.querySelectorAll('button[data-att-session]').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const sid = btn.getAttribute('data-att-session');
+            const enr = btn.getAttribute('data-att-enr');
+            const st = btn.getAttribute('data-att-status');
+            const res = await fetch(`${API}/api/mentor/attendance/${encodeURIComponent(sid)}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+              body: JSON.stringify({ enrollmentNo: enr, status: st })
+            });
+            if (res.ok) loadCalendarWorkspace();
+          });
+        });
+      } catch (err) {
+        if (attBox) attBox.innerHTML = `<div class="empty-state">${escHtml(err.message)}</div>`;
+      }
+    }
+
+    document.getElementById('createEventForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const errBox = document.getElementById('eventDrawerError');
+      errBox.className = 'status-msg';
+      try {
+        const res = await fetch(`${API}/api/mentor/events`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+          body: JSON.stringify({
+            title: document.getElementById('eventTitleInput').value.trim(),
+            eventDate: document.getElementById('eventDateInput').value,
+            startTime: document.getElementById('eventTimeInput').value.trim(),
+            location: document.getElementById('eventLocationInput').value.trim(),
+            description: document.getElementById('eventDescInput').value.trim()
+          })
+        });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d.error || 'Could not create event');
+        e.target.reset();
+        closeEventDrawer();
+        showSaasToast({ title: 'Event published', subtitle: d.event?.title || '' });
+        if (d.event?.eventDate) calBoardState.selectedIso = d.event.eventDate;
+        await loadCalendarWorkspace();
+      } catch (ex) {
+        errBox.textContent = ex.message;
+        errBox.className = 'status-msg error';
+      }
+    });
+
+    document.getElementById('createAttForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const errBox = document.getElementById('attDrawerError');
+      errBox.className = 'status-msg';
+      try {
+        const res = await fetch(`${API}/api/mentor/attendance`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+          body: JSON.stringify({
+            title: document.getElementById('attTitleInput').value.trim(),
+            sessionDate: document.getElementById('attDateInput').value,
+            startTime: document.getElementById('attTimeInput').value.trim(),
+            generateCode: document.getElementById('attGenCodeCheck').checked
+          })
+        });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d.error || 'Could not create session');
+        e.target.reset();
+        closeAttDrawer();
+        showSaasToast({
+          title: 'Attendance session started',
+          subtitle: d.session?.checkInCode ? 'Share this 4-digit check-in code with students in room.' : d.session?.title,
+          copyText: d.session?.checkInCode || ''
+        });
+        await loadCalendarWorkspace();
+      } catch (ex) {
+        errBox.textContent = ex.message;
+        errBox.className = 'status-msg error';
+      }
+    });
+
+    // ── Shared Resources & Chat Files Library ───────────────────────
+    async function loadResourcesWorkspace() {
+      const resBox = document.getElementById('mentorResourcesList');
+      const filesBox = document.getElementById('mentorChatFilesList');
+      const countBadge = document.getElementById('resCountBadge');
+      try {
+        const res = await fetch(`${API}/api/club-space/resources`, { headers: { 'Authorization': `Bearer ${token}` } });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d.error || 'Could not load resources');
+        const list = d.resources || [];
+        const chatFiles = d.chatFiles || [];
+        if (countBadge) countBadge.textContent = String(list.length);
+
+        resBox.innerHTML = list.length
+          ? list.map(r => `
+            <div class="task-row">
+              <div style="min-width:0;flex:1;">
+                <div class="task-title">${escHtml(r.title)}</div>
+                ${r.description ? `<div class="task-desc">${escHtml(r.description)}</div>` : ''}
+                <div class="task-meta-row">
+                  <span class="task-chip">${escHtml(r.category || 'Guide')}</span>
+                  <span class="task-chip">${r.kind === 'file' ? escHtml(r.fileName || 'File') : 'External Link'}</span>
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <a href="${escHtml(r.url)}" target="_blank" rel="noopener noreferrer" class="saas-btn-secondary" style="padding:5px 12px;font-size:0.78rem;text-decoration:none;">Open</a>
+                <button type="button" class="delete-btn" title="Delete resource" data-del-res="${escHtml(r._id)}">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                </button>
+              </div>
+            </div>
+          `).join('')
+          : '<div class="empty-state">No pinned resources yet. Click "+ Add Resource" to upload handbooks, slides, or links.</div>';
+
+        resBox.querySelectorAll('button[data-del-res]').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            await fetch(`${API}/api/mentor/resources/${encodeURIComponent(btn.getAttribute('data-del-res'))}`, {
+              method: 'DELETE',
+              headers: { 'Authorization': `Bearer ${token}` }
+            });
+            loadResourcesWorkspace();
+          });
+        });
+
+        filesBox.innerHTML = chatFiles.length
+          ? chatFiles.map(f => `
+            <div class="task-row">
+              <div style="min-width:0;flex:1;">
+                <div class="task-title">${escHtml(f.name)}</div>
+                <div class="task-meta-row">
+                  <span class="task-chip">Shared by ${escHtml(f.sharedBy)}</span>
+                  <span class="task-chip">${Math.max(1, Math.round((f.size || 0) / 1024))} KB</span>
+                </div>
+              </div>
+              <a href="${escHtml(f.url)}" target="_blank" rel="noopener noreferrer" class="saas-btn-secondary" style="padding:5px 12px;font-size:0.78rem;text-decoration:none;">Download</a>
+            </div>
+          `).join('')
+          : '<div class="empty-state">No files shared in Club Group Chat yet.</div>';
+      } catch (err) {
+        if (resBox) resBox.innerHTML = `<div class="empty-state">${escHtml(err.message)}</div>`;
+      }
+    }
+
+    document.getElementById('createResForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const errBox = document.getElementById('resDrawerError');
+      errBox.className = 'status-msg';
+      const fileEl = document.getElementById('resFileInput');
+      const title = document.getElementById('resTitleInput').value.trim();
+      const category = document.getElementById('resCategorySelect').value;
+      const description = document.getElementById('resDescInput').value.trim();
+      const url = document.getElementById('resUrlInput').value.trim();
+
+      try {
+        let res;
+        if (fileEl.files && fileEl.files[0]) {
+          const fd = new FormData();
+          fd.append('file', fileEl.files[0]);
+          fd.append('title', title);
+          fd.append('category', category);
+          fd.append('description', description);
+          res = await fetch(`${API}/api/mentor/resources`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}` },
+            body: fd
+          });
+        } else {
+          res = await fetch(`${API}/api/mentor/resources`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({ title, category, description, url })
+          });
+        }
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d.error || 'Could not save resource');
+        e.target.reset();
+        closeResDrawer();
+        showSaasToast({ title: 'Resource saved', subtitle: d.resource?.title || title });
+        await loadResourcesWorkspace();
+      } catch (ex) {
+        errBox.textContent = ex.message;
+        errBox.className = 'status-msg error';
+      }
+    });
 
   </script>
   <div class="cc-bottom-waves" id="mentorBottomWaves" data-para-waves="club-bottom" data-para-size="bottom"></div>

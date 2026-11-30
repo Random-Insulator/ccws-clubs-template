@@ -141,7 +141,7 @@
           const clubLink = c.link ? (_prefix + c.link) : '#';
           row.style.cursor = 'pointer';
           row.addEventListener('click', (e) => {
-            if (!e.target.closest('a')) {
+            if (!e.target.closest('a, button')) {
               window.location.href = clubLink;
             }
           });
@@ -160,11 +160,23 @@
               <div class="club-category">${c.category || 'General'}</div>
               <div class="club-name">${c.formattedName || c.name}</div>
               <div class="club-desc">${c.desc || ''}</div>
-              <div class="club-footer">
+              <div class="club-footer" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                 <a href="${clubLink}" class="learn-btn">Learn more</a>
+                <button type="button" class="learn-btn js-apply-club-btn" style="background:var(--cc, #1b2a3a);color:#fff;border-color:var(--cc, #1b2a3a);cursor:pointer;">Apply to Join</button>
               </div>
             </div>
           `;
+          const applyBtn = row.querySelector('.js-apply-club-btn');
+          if (applyBtn) {
+            applyBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              if (typeof window.ccwsOpenJoinModal === 'function') {
+                window.ccwsOpenJoinModal(c.clubId, c.formattedName || c.name, c.joinLink || '');
+              } else {
+                window.location.href = clubLink;
+              }
+            });
+          }
           list.appendChild(row);
         });
       }
@@ -230,12 +242,17 @@
 
     if (!club) return;
 
-    // 1. Join button destination URL
-    if (club.joinLink) {
-      document.querySelectorAll('.join-btn').forEach(btn => {
-        btn.onclick = () => window.open(club.joinLink, '_blank');
-      });
-    }
+    // 1. Join button destination URL / In-App Application Modal
+    document.querySelectorAll('.join-btn').forEach(btn => {
+      btn.onclick = (e) => {
+        if (typeof window.ccwsOpenJoinModal === 'function') {
+          e.preventDefault();
+          window.ccwsOpenJoinModal(club.clubId, club.formattedName || club.name, club.joinLink || '');
+        } else if (club.joinLink) {
+          window.open(club.joinLink, '_blank');
+        }
+      };
+    });
 
     // 2. Mentor name
     if (club.mentorName) {

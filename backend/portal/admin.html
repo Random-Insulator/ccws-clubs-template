@@ -806,6 +806,7 @@
           Pending <span class="count-badge" id="pendingCount" style="display:none">0</span>
         </button>
         <button class="tab-btn" id="tabAll" onclick="switchTab('all')">All Uploads</button>
+        <button class="tab-btn" id="tabAnalytics" onclick="switchTab('analytics')">Analytics &amp; Overview</button>
         <button class="tab-btn" id="tabClubs" onclick="switchTab('clubs')">
           Clubs Manager <span class="count-badge" id="clubsCount" style="display:none; background:#5A390C;">0</span>
         </button>
@@ -819,6 +820,38 @@
         </div>
 
         <div id="pendingList"><div class="loading">Loading…</div></div>
+      </div>
+
+      <!-- ── Cross-Club Analytics Overview Section ── -->
+      <div id="analyticsSection" style="display:none">
+        <div class="page-header" style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:16px;">
+          <div>
+            <h2>Cross-Club Analytics</h2>
+            <p>Live membership, task completion, attendance sessions, events, &amp; pending queue across all clubs.</p>
+          </div>
+          <button class="add-club-top-btn" type="button" onclick="loadAdminOverview()">Refresh Stats</button>
+        </div>
+        <div id="analyticsKpiGrid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:14px; margin-bottom:22px;"></div>
+        <div style="background:rgba(255,255,255,0.94); border-radius:18px; border:1px solid rgba(90,57,12,0.14); box-shadow:0 6px 24px rgba(90,57,12,0.08); overflow-x:auto;">
+          <table style="width:100%; border-collapse:collapse; font-size:0.88rem; min-width:780px;">
+            <thead>
+              <tr style="background:rgba(90,57,12,0.06); text-align:left; font-size:0.74rem; text-transform:uppercase; letter-spacing:0.05em; color:#5A390C;">
+                <th style="padding:14px 16px;">Club</th>
+                <th style="padding:14px 12px;">Mentor</th>
+                <th style="padding:14px 12px;">Members</th>
+                <th style="padding:14px 12px;">Tasks</th>
+                <th style="padding:14px 12px;">Sessions</th>
+                <th style="padding:14px 12px;">Events</th>
+                <th style="padding:14px 12px;">Pending Joins</th>
+                <th style="padding:14px 12px;">Pending Posts</th>
+                <th style="padding:14px 12px;">Badges</th>
+              </tr>
+            </thead>
+            <tbody id="analyticsTableBody">
+              <tr><td colspan="9"><div class="loading">Loading analytics…</div></td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <!-- ── Clubs Manager Section ── -->
@@ -1070,19 +1103,100 @@
       currentTab = tab;
       document.getElementById('tabPending').classList.toggle('active', tab === 'pending');
       document.getElementById('tabAll').classList.toggle('active', tab === 'all');
+      document.getElementById('tabAnalytics').classList.toggle('active', tab === 'analytics');
       document.getElementById('tabClubs').classList.toggle('active', tab === 'clubs');
 
       const approvalSec = document.getElementById('approvalSection');
+      const analyticsSec = document.getElementById('analyticsSection');
       const clubsSec = document.getElementById('clubsSection');
 
+      if (approvalSec) approvalSec.style.display = (tab === 'pending' || tab === 'all') ? 'block' : 'none';
+      if (analyticsSec) analyticsSec.style.display = tab === 'analytics' ? 'block' : 'none';
+      if (clubsSec) clubsSec.style.display = tab === 'clubs' ? 'block' : 'none';
+
       if (tab === 'clubs') {
-        if (approvalSec) approvalSec.style.display = 'none';
-        if (clubsSec) clubsSec.style.display = 'block';
         loadAdminClubs();
+      } else if (tab === 'analytics') {
+        loadAdminOverview();
       } else {
-        if (approvalSec) approvalSec.style.display = 'block';
-        if (clubsSec) clubsSec.style.display = 'none';
         renderList();
+      }
+    }
+
+    function escAdminHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    async function loadAdminOverview() {
+      const kpiGrid = document.getElementById('analyticsKpiGrid');
+      const tbody = document.getElementById('analyticsTableBody');
+      if (!kpiGrid || !tbody) return;
+      try {
+        const res = await fetch(`${API}/api/admin/overview`, { headers: { 'Authorization': `Bearer ${token}` } });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d.error || 'Could not load overview');
+        const t = d.totals || {};
+        const taskPct = t.tasksTotal ? Math.round((t.tasksDone / t.tasksTotal) * 100) : 0;
+
+        const cards = [
+          { label: 'Active Members', val: t.activeMembers ?? 0, sub: 'Enrolled across all clubs' },
+          { label: 'Task Completion', val: `${taskPct}%`, sub: `${t.tasksDone ?? 0} of ${t.tasksTotal ?? 0} completed` },
+          { label: 'Attendance Sessions', val: t.attendanceSessions ?? 0, sub: 'Logged club meets' },
+          { label: 'Scheduled Events', val: t.eventsCount ?? 0, sub: 'Calendar events & RSVPs' },
+          { label: 'Pending Join Apps', val: t.pendingJoinRequests ?? 0, sub: 'Awaiting mentor review' },
+          { label: 'Pending Uploads', val: t.pendingActivities ?? 0, sub: `${t.approvedActivities ?? 0} approved live` },
+          { label: 'Resources & Badges', val: `${t.resourcesCount ?? 0} / ${t.badgesCount ?? 0}`, sub: 'Guides / Honors awarded' }
+        ];
+
+        kpiGrid.innerHTML = cards.map(c => `
+          <div style="background:rgba(255,255,255,0.94); border:1px solid rgba(90,57,12,0.14); border-radius:16px; padding:16px 18px; box-shadow:0 4px 16px rgba(90,57,12,0.06);">
+            <div style="font-size:0.72rem; font-weight:800; text-transform:uppercase; letter-spacing:0.05em; color:#8F5B27;">${escAdminHtml(c.label)}</div>
+            <div style="font-size:1.75rem; font-weight:800; color:#2D1D05; margin:4px 0 2px;">${escAdminHtml(String(c.val))}</div>
+            <div style="font-size:0.75rem; color:#6B4219;">${escAdminHtml(c.sub)}</div>
+          </div>
+        `).join('');
+
+        const rows = d.clubs || [];
+        tbody.innerHTML = rows.length ? rows.map(c => {
+          const pct = c.tasksTotal ? Math.round((c.tasksDone / c.tasksTotal) * 100) : 0;
+          return `
+            <tr style="border-top:1px solid rgba(90,57,12,0.08);">
+              <td style="padding:13px 16px;">
+                <div style="display:flex; align-items:center; gap:9px;">
+                  <span style="width:10px; height:10px; border-radius:50%; background:${escAdminHtml(c.color || '#1B2A3A')}; flex-shrink:0;"></span>
+                  <div>
+                    <div style="font-weight:700; color:#2D1D05;">${escAdminHtml(c.name || c.clubId)}</div>
+                    <div style="font-size:0.74rem; color:#8F5B27;">${escAdminHtml(c.category || '')}</div>
+                  </div>
+                </div>
+              </td>
+              <td style="padding:13px 12px; color:#5A390C; font-weight:600;">${escAdminHtml(c.mentorName || '—')}</td>
+              <td style="padding:13px 12px; font-weight:700; color:#1B2A3A;">${c.activeMembers}</td>
+              <td style="padding:13px 12px;">
+                <div style="font-weight:700; color:#2D1D05;">${c.tasksDone} / ${c.tasksTotal} (${pct}%)</div>
+                <div style="height:5px; width:90px; background:#F1E8DD; border-radius:999px; margin-top:4px; overflow:hidden;">
+                  <div style="height:100%; width:${pct}%; background:#166534;"></div>
+                </div>
+              </td>
+              <td style="padding:13px 12px; font-weight:600;">${c.attendanceSessions}</td>
+              <td style="padding:13px 12px; font-weight:600;">${c.eventsCount}</td>
+              <td style="padding:13px 12px;">
+                <span style="display:inline-block; padding:2px 9px; border-radius:999px; font-size:0.75rem; font-weight:700; background:${c.pendingJoinRequests > 0 ? '#FEF3C7' : '#F1F5F9'}; color:${c.pendingJoinRequests > 0 ? '#92400E' : '#64748B'};">${c.pendingJoinRequests}</span>
+              </td>
+              <td style="padding:13px 12px;">
+                <span style="display:inline-block; padding:2px 9px; border-radius:999px; font-size:0.75rem; font-weight:700; background:${c.pendingActivities > 0 ? '#FEE2E2' : '#DCFCE7'}; color:${c.pendingActivities > 0 ? '#991B1B' : '#166534'};">${c.pendingActivities}</span>
+              </td>
+              <td style="padding:13px 12px; font-weight:600;">${c.badgesCount}</td>
+            </tr>
+          `;
+        }).join('') : '<tr><td colspan="9"><div class="empty-state">No club records available.</div></td></tr>';
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="9"><div class="empty-state">${escAdminHtml(err.message)}</div></td></tr>`;
       }
     }
 

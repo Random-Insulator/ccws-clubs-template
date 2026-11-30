@@ -107,6 +107,86 @@ const ClubChatFileModel = mongoose.models.ClubChatFile || mongoose.model("ClubCh
   createdAt: String
 }));
 
+const ClubAttendanceModel = mongoose.models.ClubAttendance || mongoose.model("ClubAttendance", new mongoose.Schema({
+  clubId: { type: String, required: true, index: true },
+  title: { type: String, required: true },
+  sessionDate: { type: String, required: true },
+  startTime: { type: String, default: "" },
+  checkInCode: { type: String, default: "" },
+  codeExpiresAt: { type: String, default: "" },
+  records: {
+    type: [{
+      enrollmentNo: String,
+      studentName: String,
+      status: String,
+      checkedInAt: String,
+      markedBy: String
+    }],
+    default: []
+  },
+  createdBy: { type: String, default: "" },
+  createdAt: String
+}));
+
+const ClubJoinRequestModel = mongoose.models.ClubJoinRequest || mongoose.model("ClubJoinRequest", new mongoose.Schema({
+  clubId: { type: String, required: true, index: true },
+  enrollmentNo: { type: String, required: true },
+  studentName: { type: String, required: true },
+  gradeSection: { type: String, default: "" },
+  email: { type: String, default: "" },
+  interestNote: { type: String, default: "" },
+  status: { type: String, default: "pending" },
+  reviewedBy: { type: String, default: "" },
+  reviewedAt: { type: String, default: "" },
+  createdAt: String
+}));
+
+const ClubResourceModel = mongoose.models.ClubResource || mongoose.model("ClubResource", new mongoose.Schema({
+  clubId: { type: String, required: true, index: true },
+  title: { type: String, required: true },
+  description: { type: String, default: "" },
+  category: { type: String, default: "Guide" },
+  kind: { type: String, default: "link" },
+  url: { type: String, default: "" },
+  fileId: { type: String, default: "" },
+  fileName: { type: String, default: "" },
+  mimeType: { type: String, default: "" },
+  size: { type: Number, default: 0 },
+  createdBy: { type: String, default: "" },
+  createdAt: String
+}));
+
+const ClubEventModel = mongoose.models.ClubEvent || mongoose.model("ClubEvent", new mongoose.Schema({
+  clubId: { type: String, required: true, index: true },
+  title: { type: String, required: true },
+  description: { type: String, default: "" },
+  eventDate: { type: String, required: true },
+  startTime: { type: String, default: "" },
+  location: { type: String, default: "" },
+  rsvps: {
+    type: [{
+      enrollmentNo: String,
+      studentName: String,
+      status: String,
+      updatedAt: String
+    }],
+    default: []
+  },
+  createdBy: { type: String, default: "" },
+  createdAt: String
+}));
+
+const ClubBadgeModel = mongoose.models.ClubBadge || mongoose.model("ClubBadge", new mongoose.Schema({
+  clubId: { type: String, required: true, index: true },
+  enrollmentNo: { type: String, required: true },
+  studentName: { type: String, default: "" },
+  title: { type: String, required: true },
+  icon: { type: String, default: "award" },
+  note: { type: String, default: "" },
+  awardedBy: { type: String, default: "" },
+  awardedAt: String
+}));
+
 // ─── Connection State ─────────────────────────────────────────────────────────
 let _sql = null;
 let _pgReady = false;
@@ -238,6 +318,89 @@ async function ensurePostgresSchema(sql) {
       created_at TEXT NOT NULL
     )
   `;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS club_attendance_sessions (
+      id TEXT PRIMARY KEY,
+      club_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      session_date TEXT NOT NULL,
+      start_time TEXT NOT NULL DEFAULT '',
+      check_in_code TEXT NOT NULL DEFAULT '',
+      code_expires_at TEXT NOT NULL DEFAULT '',
+      records_json TEXT NOT NULL DEFAULT '[]',
+      created_by TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    )
+  `;
+  await sql`CREATE INDEX IF NOT EXISTS idx_att_club ON club_attendance_sessions (club_id, session_date DESC)`;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS club_join_requests (
+      id TEXT PRIMARY KEY,
+      club_id TEXT NOT NULL,
+      enrollment_no TEXT NOT NULL,
+      student_name TEXT NOT NULL,
+      grade_section TEXT NOT NULL DEFAULT '',
+      email TEXT NOT NULL DEFAULT '',
+      interest_note TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending',
+      reviewed_by TEXT NOT NULL DEFAULT '',
+      reviewed_at TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    )
+  `;
+  await sql`CREATE INDEX IF NOT EXISTS idx_join_club ON club_join_requests (club_id, status, created_at DESC)`;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS club_resources (
+      id TEXT PRIMARY KEY,
+      club_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      category TEXT NOT NULL DEFAULT 'Guide',
+      kind TEXT NOT NULL DEFAULT 'link',
+      url TEXT NOT NULL DEFAULT '',
+      file_id TEXT NOT NULL DEFAULT '',
+      file_name TEXT NOT NULL DEFAULT '',
+      mime_type TEXT NOT NULL DEFAULT '',
+      size INTEGER NOT NULL DEFAULT 0,
+      created_by TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    )
+  `;
+  await sql`CREATE INDEX IF NOT EXISTS idx_res_club ON club_resources (club_id, created_at DESC)`;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS club_events (
+      id TEXT PRIMARY KEY,
+      club_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      event_date TEXT NOT NULL,
+      start_time TEXT NOT NULL DEFAULT '',
+      location TEXT NOT NULL DEFAULT '',
+      rsvps_json TEXT NOT NULL DEFAULT '[]',
+      created_by TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    )
+  `;
+  await sql`CREATE INDEX IF NOT EXISTS idx_events_club ON club_events (club_id, event_date ASC)`;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS club_badges (
+      id TEXT PRIMARY KEY,
+      club_id TEXT NOT NULL,
+      enrollment_no TEXT NOT NULL,
+      student_name TEXT NOT NULL DEFAULT '',
+      title TEXT NOT NULL,
+      icon TEXT NOT NULL DEFAULT 'award',
+      note TEXT NOT NULL DEFAULT '',
+      awarded_by TEXT NOT NULL DEFAULT '',
+      awarded_at TEXT NOT NULL
+    )
+  `;
+  await sql`CREATE INDEX IF NOT EXISTS idx_badges_club ON club_badges (club_id, enrollment_no, awarded_at DESC)`;
 
   _pgSchemaInitialized = true;
 }
@@ -489,6 +652,100 @@ function mapPollRow(r) {
     createdBy: r.created_by || "Mentor",
     closed: Boolean(r.closed),
     createdAt: r.created_at
+  };
+}
+
+function parseJsonArray(val) {
+  if (Array.isArray(val)) return val;
+  if (typeof val !== "string" || !val.trim()) return [];
+  try {
+    const parsed = JSON.parse(val);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function mapAttendanceRow(r) {
+  if (!r) return null;
+  return {
+    _id: r.id,
+    clubId: r.club_id,
+    title: r.title,
+    sessionDate: r.session_date,
+    startTime: r.start_time || "",
+    checkInCode: r.check_in_code || "",
+    codeExpiresAt: r.code_expires_at || "",
+    records: parseJsonArray(r.records_json),
+    createdBy: r.created_by || "",
+    createdAt: r.created_at
+  };
+}
+
+function mapJoinRequestRow(r) {
+  if (!r) return null;
+  return {
+    _id: r.id,
+    clubId: r.club_id,
+    enrollmentNo: r.enrollment_no,
+    studentName: r.student_name,
+    gradeSection: r.grade_section || "",
+    email: r.email || "",
+    interestNote: r.interest_note || "",
+    status: r.status || "pending",
+    reviewedBy: r.reviewed_by || "",
+    reviewedAt: r.reviewed_at || "",
+    createdAt: r.created_at
+  };
+}
+
+function mapResourceRow(r) {
+  if (!r) return null;
+  return {
+    _id: r.id,
+    clubId: r.club_id,
+    title: r.title,
+    description: r.description || "",
+    category: r.category || "Guide",
+    kind: r.kind || "link",
+    url: r.url || "",
+    fileId: r.file_id || "",
+    fileName: r.file_name || "",
+    mimeType: r.mime_type || "",
+    size: Number(r.size || 0),
+    createdBy: r.created_by || "",
+    createdAt: r.created_at
+  };
+}
+
+function mapEventRow(r) {
+  if (!r) return null;
+  return {
+    _id: r.id,
+    clubId: r.club_id,
+    title: r.title,
+    description: r.description || "",
+    eventDate: r.event_date,
+    startTime: r.start_time || "",
+    location: r.location || "",
+    rsvps: parseJsonArray(r.rsvps_json),
+    createdBy: r.created_by || "",
+    createdAt: r.created_at
+  };
+}
+
+function mapBadgeRow(r) {
+  if (!r) return null;
+  return {
+    _id: r.id,
+    clubId: r.club_id,
+    enrollmentNo: r.enrollment_no,
+    studentName: r.student_name || "",
+    title: r.title,
+    icon: r.icon || "award",
+    note: r.note || "",
+    awardedBy: r.awarded_by || "",
+    awardedAt: r.awarded_at
   };
 }
 
@@ -812,6 +1069,23 @@ const members = {
     ).lean();
   },
 
+  async updatePassword(clubId, enrollmentNo, passwordHash) {
+    if (usingPostgres()) {
+      const sql = getSql();
+      const rows = await sql`
+        UPDATE club_members SET password_hash = ${passwordHash}
+        WHERE club_id = ${clubId} AND enrollment_no = ${enrollmentNo}
+        RETURNING *
+      `;
+      return mapMemberRow(rows[0]);
+    }
+    return ClubMemberModel.findOneAndUpdate(
+      { clubId, enrollmentNo },
+      { $set: { passwordHash } },
+      { new: true }
+    ).lean();
+  },
+
   async updateRole(clubId, enrollmentNo, role) {
     if (usingPostgres()) {
       const sql = getSql();
@@ -1027,6 +1301,25 @@ const messages = {
     }
     const res = await ClubMessageModel.deleteOne({ _id: id, clubId });
     return res.deletedCount > 0;
+  },
+
+  async findGroupAttachments(clubId) {
+    if (usingPostgres()) {
+      const sql = getSql();
+      const rows = await sql`
+        SELECT * FROM club_messages
+        WHERE club_id = ${clubId} AND channel = 'group' AND attachment IS NOT NULL
+        ORDER BY created_at DESC
+        LIMIT 120
+      `;
+      return rows.map(mapMessageRow).filter(m => m && m.attachment && (m.attachment.url || m.attachment.name));
+    }
+    const docs = await ClubMessageModel.find({
+      clubId,
+      channel: "group",
+      "attachment.url": { $exists: true, $ne: "" }
+    }).sort({ createdAt: -1 }).limit(120).lean();
+    return docs.filter(m => m && m.attachment && (m.attachment.url || m.attachment.name));
   }
 };
 
@@ -1150,6 +1443,459 @@ const chatFiles = {
   }
 };
 
+function isValidMongoId(id) {
+  return mongoose.Types.ObjectId.isValid(id);
+}
+
+const attendance = {
+  async listByClub(clubId) {
+    if (usingPostgres()) {
+      const sql = getSql();
+      const rows = await sql`
+        SELECT * FROM club_attendance_sessions
+        WHERE club_id = ${clubId}
+        ORDER BY session_date DESC, created_at DESC
+      `;
+      return rows.map(mapAttendanceRow);
+    }
+    return ClubAttendanceModel.find({ clubId }).sort({ sessionDate: -1, createdAt: -1 }).lean();
+  },
+
+  async findById(id, clubId) {
+    if (usingPostgres()) {
+      const sql = getSql();
+      const rows = await sql`
+        SELECT * FROM club_attendance_sessions
+        WHERE id = ${id} AND club_id = ${clubId}
+        LIMIT 1
+      `;
+      return mapAttendanceRow(rows[0]);
+    }
+    if (!isValidMongoId(id)) return null;
+    return ClubAttendanceModel.findOne({ _id: id, clubId }).lean();
+  },
+
+  async create(obj) {
+    if (usingPostgres()) {
+      const sql = getSql();
+      const id = uuidv4();
+      const rows = await sql`
+        INSERT INTO club_attendance_sessions (
+          id, club_id, title, session_date, start_time, check_in_code, code_expires_at, records_json, created_by, created_at
+        ) VALUES (
+          ${id}, ${obj.clubId}, ${obj.title}, ${obj.sessionDate}, ${obj.startTime || ""},
+          ${obj.checkInCode || ""}, ${obj.codeExpiresAt || ""}, ${JSON.stringify(obj.records || [])},
+          ${obj.createdBy || "Mentor"}, ${obj.createdAt}
+        )
+        RETURNING *
+      `;
+      return mapAttendanceRow(rows[0]);
+    }
+    const created = await ClubAttendanceModel.create(obj);
+    return created.toObject();
+  },
+
+  async updateRecords(id, clubId, records) {
+    if (usingPostgres()) {
+      const sql = getSql();
+      const rows = await sql`
+        UPDATE club_attendance_sessions
+        SET records_json = ${JSON.stringify(records || [])}
+        WHERE id = ${id} AND club_id = ${clubId}
+        RETURNING *
+      `;
+      return mapAttendanceRow(rows[0]);
+    }
+    if (!isValidMongoId(id)) return null;
+    return ClubAttendanceModel.findOneAndUpdate(
+      { _id: id, clubId },
+      { $set: { records: records || [] } },
+      { new: true }
+    ).lean();
+  },
+
+  async deleteOne(id, clubId) {
+    if (usingPostgres()) {
+      const sql = getSql();
+      const rows = await sql`
+        DELETE FROM club_attendance_sessions WHERE id = ${id} AND club_id = ${clubId} RETURNING id
+      `;
+      return rows.length > 0;
+    }
+    if (!isValidMongoId(id)) return false;
+    const res = await ClubAttendanceModel.deleteOne({ _id: id, clubId });
+    return res.deletedCount > 0;
+  }
+};
+
+const joinRequests = {
+  async listByClub(clubId) {
+    if (usingPostgres()) {
+      const sql = getSql();
+      const rows = await sql`
+        SELECT * FROM club_join_requests
+        WHERE club_id = ${clubId}
+        ORDER BY created_at DESC
+      `;
+      return rows.map(mapJoinRequestRow);
+    }
+    return ClubJoinRequestModel.find({ clubId }).sort({ createdAt: -1 }).lean();
+  },
+
+  async findById(id, clubId) {
+    if (usingPostgres()) {
+      const sql = getSql();
+      const rows = await sql`
+        SELECT * FROM club_join_requests WHERE id = ${id} AND club_id = ${clubId} LIMIT 1
+      `;
+      return mapJoinRequestRow(rows[0]);
+    }
+    if (!isValidMongoId(id)) return null;
+    return ClubJoinRequestModel.findOne({ _id: id, clubId }).lean();
+  },
+
+  async findPendingByEnrollment(clubId, enrollmentNo) {
+    if (usingPostgres()) {
+      const sql = getSql();
+      const rows = await sql`
+        SELECT * FROM club_join_requests
+        WHERE club_id = ${clubId} AND enrollment_no = ${enrollmentNo} AND status = 'pending'
+        LIMIT 1
+      `;
+      return mapJoinRequestRow(rows[0]);
+    }
+    return ClubJoinRequestModel.findOne({ clubId, enrollmentNo, status: "pending" }).lean();
+  },
+
+  async create(obj) {
+    if (usingPostgres()) {
+      const sql = getSql();
+      const id = uuidv4();
+      const rows = await sql`
+        INSERT INTO club_join_requests (
+          id, club_id, enrollment_no, student_name, grade_section, email, interest_note, status, reviewed_by, reviewed_at, created_at
+        ) VALUES (
+          ${id}, ${obj.clubId}, ${obj.enrollmentNo}, ${obj.studentName},
+          ${obj.gradeSection || ""}, ${obj.email || ""}, ${obj.interestNote || ""},
+          ${obj.status || "pending"}, ${obj.reviewedBy || ""}, ${obj.reviewedAt || ""}, ${obj.createdAt}
+        )
+        RETURNING *
+      `;
+      return mapJoinRequestRow(rows[0]);
+    }
+    const created = await ClubJoinRequestModel.create(obj);
+    return created.toObject();
+  },
+
+  async updateDecision(id, clubId, { status, reviewedBy, reviewedAt }) {
+    if (usingPostgres()) {
+      const sql = getSql();
+      const rows = await sql`
+        UPDATE club_join_requests
+        SET status = ${status}, reviewed_by = ${reviewedBy || ""}, reviewed_at = ${reviewedAt || ""}
+        WHERE id = ${id} AND club_id = ${clubId}
+        RETURNING *
+      `;
+      return mapJoinRequestRow(rows[0]);
+    }
+    if (!isValidMongoId(id)) return null;
+    return ClubJoinRequestModel.findOneAndUpdate(
+      { _id: id, clubId },
+      { $set: { status, reviewedBy: reviewedBy || "", reviewedAt: reviewedAt || "" } },
+      { new: true }
+    ).lean();
+  }
+};
+
+const resources = {
+  async listByClub(clubId) {
+    if (usingPostgres()) {
+      const sql = getSql();
+      const rows = await sql`
+        SELECT * FROM club_resources WHERE club_id = ${clubId} ORDER BY created_at DESC
+      `;
+      return rows.map(mapResourceRow);
+    }
+    return ClubResourceModel.find({ clubId }).sort({ createdAt: -1 }).lean();
+  },
+
+  async findById(id, clubId) {
+    if (usingPostgres()) {
+      const sql = getSql();
+      const rows = await sql`
+        SELECT * FROM club_resources WHERE id = ${id} AND club_id = ${clubId} LIMIT 1
+      `;
+      return mapResourceRow(rows[0]);
+    }
+    if (!isValidMongoId(id)) return null;
+    return ClubResourceModel.findOne({ _id: id, clubId }).lean();
+  },
+
+  async create(obj) {
+    if (usingPostgres()) {
+      const sql = getSql();
+      const id = uuidv4();
+      const rows = await sql`
+        INSERT INTO club_resources (
+          id, club_id, title, description, category, kind, url, file_id, file_name, mime_type, size, created_by, created_at
+        ) VALUES (
+          ${id}, ${obj.clubId}, ${obj.title}, ${obj.description || ""}, ${obj.category || "Guide"},
+          ${obj.kind || "link"}, ${obj.url || ""}, ${obj.fileId || ""}, ${obj.fileName || ""},
+          ${obj.mimeType || ""}, ${Number(obj.size || 0)}, ${obj.createdBy || "Mentor"}, ${obj.createdAt}
+        )
+        RETURNING *
+      `;
+      return mapResourceRow(rows[0]);
+    }
+    const created = await ClubResourceModel.create(obj);
+    return created.toObject();
+  },
+
+  async deleteOne(id, clubId) {
+    if (usingPostgres()) {
+      const sql = getSql();
+      const rows = await sql`DELETE FROM club_resources WHERE id = ${id} AND club_id = ${clubId} RETURNING id`;
+      return rows.length > 0;
+    }
+    if (!isValidMongoId(id)) return false;
+    const res = await ClubResourceModel.deleteOne({ _id: id, clubId });
+    return res.deletedCount > 0;
+  }
+};
+
+const events = {
+  async listByClub(clubId) {
+    if (usingPostgres()) {
+      const sql = getSql();
+      const rows = await sql`
+        SELECT * FROM club_events WHERE club_id = ${clubId} ORDER BY event_date ASC, created_at DESC
+      `;
+      return rows.map(mapEventRow);
+    }
+    return ClubEventModel.find({ clubId }).sort({ eventDate: 1, createdAt: -1 }).lean();
+  },
+
+  async findById(id, clubId) {
+    if (usingPostgres()) {
+      const sql = getSql();
+      const rows = await sql`
+        SELECT * FROM club_events WHERE id = ${id} AND club_id = ${clubId} LIMIT 1
+      `;
+      return mapEventRow(rows[0]);
+    }
+    if (!isValidMongoId(id)) return null;
+    return ClubEventModel.findOne({ _id: id, clubId }).lean();
+  },
+
+  async create(obj) {
+    if (usingPostgres()) {
+      const sql = getSql();
+      const id = uuidv4();
+      const rows = await sql`
+        INSERT INTO club_events (
+          id, club_id, title, description, event_date, start_time, location, rsvps_json, created_by, created_at
+        ) VALUES (
+          ${id}, ${obj.clubId}, ${obj.title}, ${obj.description || ""}, ${obj.eventDate},
+          ${obj.startTime || ""}, ${obj.location || ""}, ${JSON.stringify(obj.rsvps || [])},
+          ${obj.createdBy || "Mentor"}, ${obj.createdAt}
+        )
+        RETURNING *
+      `;
+      return mapEventRow(rows[0]);
+    }
+    const created = await ClubEventModel.create(obj);
+    return created.toObject();
+  },
+
+  async upsertRsvp(id, clubId, { enrollmentNo, studentName, status, updatedAt }) {
+    if (usingPostgres()) {
+      const sql = getSql();
+      const rows = await sql`SELECT * FROM club_events WHERE id = ${id} AND club_id = ${clubId} LIMIT 1`;
+      const ev = mapEventRow(rows[0]);
+      if (!ev) return null;
+      const next = (ev.rsvps || []).filter(r => r.enrollmentNo !== enrollmentNo);
+      next.push({ enrollmentNo, studentName: studentName || enrollmentNo, status, updatedAt });
+      const updated = await sql`
+        UPDATE club_events SET rsvps_json = ${JSON.stringify(next)}
+        WHERE id = ${id} AND club_id = ${clubId}
+        RETURNING *
+      `;
+      return mapEventRow(updated[0]);
+    }
+    if (!isValidMongoId(id)) return null;
+    const ev = await ClubEventModel.findOne({ _id: id, clubId });
+    if (!ev) return null;
+    const next = (ev.rsvps || []).filter(r => r.enrollmentNo !== enrollmentNo);
+    next.push({ enrollmentNo, studentName: studentName || enrollmentNo, status, updatedAt });
+    ev.rsvps = next;
+    await ev.save();
+    return ev.toObject();
+  },
+
+  async deleteOne(id, clubId) {
+    if (usingPostgres()) {
+      const sql = getSql();
+      const rows = await sql`DELETE FROM club_events WHERE id = ${id} AND club_id = ${clubId} RETURNING id`;
+      return rows.length > 0;
+    }
+    if (!isValidMongoId(id)) return false;
+    const res = await ClubEventModel.deleteOne({ _id: id, clubId });
+    return res.deletedCount > 0;
+  }
+};
+
+const badges = {
+  async listByClub(clubId, enrollmentNo) {
+    if (usingPostgres()) {
+      const sql = getSql();
+      const rows = enrollmentNo
+        ? await sql`
+            SELECT * FROM club_badges WHERE club_id = ${clubId} AND enrollment_no = ${enrollmentNo}
+            ORDER BY awarded_at DESC
+          `
+        : await sql`
+            SELECT * FROM club_badges WHERE club_id = ${clubId}
+            ORDER BY awarded_at DESC
+          `;
+      return rows.map(mapBadgeRow);
+    }
+    const query = enrollmentNo ? { clubId, enrollmentNo } : { clubId };
+    return ClubBadgeModel.find(query).sort({ awardedAt: -1 }).lean();
+  },
+
+  async create(obj) {
+    if (usingPostgres()) {
+      const sql = getSql();
+      const id = uuidv4();
+      const rows = await sql`
+        INSERT INTO club_badges (
+          id, club_id, enrollment_no, student_name, title, icon, note, awarded_by, awarded_at
+        ) VALUES (
+          ${id}, ${obj.clubId}, ${obj.enrollmentNo}, ${obj.studentName || ""},
+          ${obj.title}, ${obj.icon || "award"}, ${obj.note || ""}, ${obj.awardedBy || "Mentor"}, ${obj.awardedAt}
+        )
+        RETURNING *
+      `;
+      return mapBadgeRow(rows[0]);
+    }
+    const created = await ClubBadgeModel.create(obj);
+    return created.toObject();
+  },
+
+  async deleteOne(id, clubId) {
+    if (usingPostgres()) {
+      const sql = getSql();
+      const rows = await sql`DELETE FROM club_badges WHERE id = ${id} AND club_id = ${clubId} RETURNING id`;
+      return rows.length > 0;
+    }
+    if (!isValidMongoId(id)) return false;
+    const res = await ClubBadgeModel.deleteOne({ _id: id, clubId });
+    return res.deletedCount > 0;
+  }
+};
+
+async function getAdminStats(clubIds) {
+  const perClub = {};
+  const ensureBucket = cid => {
+    const k = String(cid || "").toLowerCase();
+    if (!k) return null;
+    if (!perClub[k]) {
+      perClub[k] = {
+        clubId: k,
+        activeMembers: 0,
+        totalMembers: 0,
+        tasksTotal: 0,
+        tasksDone: 0,
+        attendanceSessions: 0,
+        eventsCount: 0,
+        pendingJoinRequests: 0,
+        pendingActivities: 0,
+        approvedActivities: 0,
+        resourcesCount: 0,
+        badgesCount: 0
+      };
+    }
+    return perClub[k];
+  };
+
+  (clubIds || []).forEach(ensureBucket);
+
+  const isPg = usingPostgres();
+  const [memberRows, taskRows, attRows, eventRows, joinRows, actRows, resRows, badgeRows] = isPg
+    ? await (() => {
+        const sql = getSql();
+        return Promise.all([
+          sql`SELECT club_id, status FROM club_members`,
+          sql`SELECT club_id, status FROM club_tasks`,
+          sql`SELECT club_id FROM club_attendance_sessions`,
+          sql`SELECT club_id FROM club_events`,
+          sql`SELECT club_id, status FROM club_join_requests`,
+          sql`SELECT club_id, data FROM activities`,
+          sql`SELECT club_id FROM club_resources`,
+          sql`SELECT club_id FROM club_badges`
+        ]);
+      })()
+    : await Promise.all([
+        ClubMemberModel.find({}, { clubId: 1, status: 1 }).lean(),
+        ClubTaskModel.find({}, { clubId: 1, status: 1 }).lean(),
+        ClubAttendanceModel.find({}, { clubId: 1 }).lean(),
+        ClubEventModel.find({}, { clubId: 1 }).lean(),
+        ClubJoinRequestModel.find({}, { clubId: 1, status: 1 }).lean(),
+        ActivityModel.find({}, { clubId: 1, approved: 1, deleteRequested: 1 }).lean(),
+        ClubResourceModel.find({}, { clubId: 1 }).lean(),
+        ClubBadgeModel.find({}, { clubId: 1 }).lean()
+      ]);
+
+  const cidOf = r => r.club_id || r.clubId;
+  memberRows.forEach(r => {
+    const b = ensureBucket(cidOf(r));
+    if (!b) return;
+    b.totalMembers += 1;
+    if (r.status !== "revoked") b.activeMembers += 1;
+  });
+  taskRows.forEach(r => {
+    const b = ensureBucket(cidOf(r));
+    if (!b) return;
+    b.tasksTotal += 1;
+    if (r.status === "done") b.tasksDone += 1;
+  });
+  attRows.forEach(r => { const b = ensureBucket(cidOf(r)); if (b) b.attendanceSessions += 1; });
+  eventRows.forEach(r => { const b = ensureBucket(cidOf(r)); if (b) b.eventsCount += 1; });
+  joinRows.forEach(r => {
+    if (r.status !== "pending") return;
+    const b = ensureBucket(cidOf(r));
+    if (b) b.pendingJoinRequests += 1;
+  });
+  actRows.forEach(r => {
+    const d = r.data || r;
+    const b = ensureBucket(cidOf(r) || d.clubId);
+    if (!b) return;
+    if (d.approved && !d.deleteRequested) b.approvedActivities += 1;
+    else if (!d.approved || d.deleteRequested) b.pendingActivities += 1;
+  });
+  resRows.forEach(r => { const b = ensureBucket(cidOf(r)); if (b) b.resourcesCount += 1; });
+  badgeRows.forEach(r => { const b = ensureBucket(cidOf(r)); if (b) b.badgesCount += 1; });
+
+  const clubs = Object.values(perClub);
+  const totals = clubs.reduce((acc, c) => {
+    Object.keys(acc).forEach(k => { acc[k] += c[k]; });
+    return acc;
+  }, {
+    activeMembers: 0,
+    tasksTotal: 0,
+    tasksDone: 0,
+    attendanceSessions: 0,
+    eventsCount: 0,
+    pendingJoinRequests: 0,
+    pendingActivities: 0,
+    approvedActivities: 0,
+    resourcesCount: 0,
+    badgesCount: 0
+  });
+
+  return { totals, clubs };
+}
+
 module.exports = {
   connect,
   isReady,
@@ -1160,5 +1906,11 @@ module.exports = {
   tasks,
   messages,
   polls,
-  chatFiles
+  chatFiles,
+  attendance,
+  joinRequests,
+  resources,
+  events,
+  badges,
+  getAdminStats
 };

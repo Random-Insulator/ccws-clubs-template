@@ -9,6 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
   <link rel="icon" href="images/favicon.jpg" type="image/jpeg" />
   <link rel="stylesheet" href="parabolic-motion.css" />
+  <script src="cc-calendar.js"></script>
 
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -953,6 +954,8 @@
             <div>Cambridge<span>Clubs</span></div>
           </a>
           <div class="s-header-actions">
+            <button type="button" class="s-head-action-btn" id="openCertModalBtn">Certificate</button>
+            <button type="button" class="s-head-action-btn" id="openChangePwBtn">Password</button>
             <a href="start.html" class="s-head-action-btn">Home</a>
             <button type="button" class="s-head-action-btn s-signout-btn" id="studentLogoutBtn">Sign out</button>
           </div>
@@ -962,8 +965,11 @@
       <div class="dash-tabs-bar">
         <button type="button" class="dash-tab-btn is-active" id="sTabOverview" onclick="switchStudentTab('overview')">Overview</button>
         <button type="button" class="dash-tab-btn" id="sTabTasks" onclick="switchStudentTab('tasks')">Tasks &amp; Polls</button>
-        <button type="button" class="dash-tab-btn" id="sTabChat" onclick="switchStudentTab('chat')">Group &amp; Mentor Chat</button>
+        <button type="button" class="dash-tab-btn" id="sTabCalendar" onclick="switchStudentTab('calendar')">Calendar &amp; Attendance</button>
+        <button type="button" class="dash-tab-btn" id="sTabResources" onclick="switchStudentTab('resources')">Resources</button>
+        <button type="button" class="dash-tab-btn" id="sTabChat" onclick="switchStudentTab('chat')">Group &amp; Mentor Chat <span id="sChatTabBadge" class="cc-unread-pill" style="display:none;margin-left:5px;">0</span></button>
         <button type="button" class="dash-tab-btn" id="sTabActivities" onclick="switchStudentTab('activities')">Club Activities</button>
+        <button type="button" class="dash-tab-btn" id="sTabBadges" onclick="switchStudentTab('badges')">Badges</button>
       </div>
 
       <div class="student-workspace-wrap">
@@ -988,6 +994,11 @@
               <div class="cc-ov-stat-label">Your Submissions</div>
               <div class="cc-ov-stat-val" id="sStatSubmitted">—</div>
               <div class="cc-ov-stat-hint">Completed items →</div>
+            </div>
+            <div class="cc-ov-stat" onclick="switchStudentTab('calendar')">
+              <div class="cc-ov-stat-label">Attendance</div>
+              <div class="cc-ov-stat-val" id="sStatAttendance">—</div>
+              <div class="cc-ov-stat-hint">Sessions &amp; check-in →</div>
             </div>
             <div class="cc-ov-stat" onclick="switchStudentTab('tasks')">
               <div class="cc-ov-stat-label">Live Club Polls</div>
@@ -1041,12 +1052,12 @@
             <aside class="s-inbox-sidebar">
               <div class="s-inbox-side-label">Club Channels</div>
               <button type="button" class="s-inbox-chan-btn is-active" id="sChanGroup" onclick="selectStudentChatChannel('group', '')">
-                <span class="s-inbox-chan-name"># Club Group Chat</span>
+                <span class="s-inbox-chan-name" style="display:flex;align-items:center;justify-content:space-between;gap:6px;"># Club Group Chat <span id="sChanGroupUnread" class="cc-unread-pill" style="display:none;">0</span></span>
                 <span class="s-inbox-chan-preview">Announcements &amp; member chat</span>
               </button>
               <div class="s-inbox-side-label">Club Mentor</div>
               <button type="button" class="s-inbox-chan-btn" id="sChanDirect" onclick="selectStudentChatChannel('direct', '')">
-                <span class="s-inbox-chan-name">Message Mentor</span>
+                <span class="s-inbox-chan-name" style="display:flex;align-items:center;justify-content:space-between;gap:6px;">Message Mentor <span id="sChanDirectUnread" class="cc-unread-pill" style="display:none;">0</span></span>
                 <span class="s-inbox-chan-preview">Private 1-on-1 with your mentor</span>
               </button>
               <div class="s-inbox-side-label">Club Members</div>
@@ -1082,7 +1093,125 @@
             <p style="color:#64748b; font-size:13.5px;">Loading club activities…</p>
           </div>
         </div>
+
+        <!-- Tab 5: Uniform Calendar & Attendance Check-In -->
+        <div id="sViewCalendar" style="display:none;">
+          <div class="s-panel-card" style="margin-bottom:20px;">
+            <div class="s-panel-head" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+              <div>
+                <h3 class="s-panel-title">Attendance Check-In</h3>
+                <p style="font-size:0.82rem;color:#64748B;margin-top:2px;" id="sAttSummarySub">Enter the 4-digit session code shared by your mentor.</p>
+              </div>
+              <form id="sAttCheckinForm" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;" autocomplete="off">
+                <input type="text" id="sAttCodeInput" maxlength="4" pattern="[0-9]{4}" placeholder="4-digit code" style="width:126px;padding:8px 11px;border:1px solid #CBD5E1;border-radius:9px;font-size:0.9rem;font-weight:700;letter-spacing:0.16em;text-align:center;" required />
+                <button type="submit" class="s-chat-send-btn" id="sAttCheckinBtn">Check In</button>
+              </form>
+            </div>
+            <div id="sAttStatusMsg" style="font-size:0.82rem;font-weight:600;margin-top:8px;display:none;"></div>
+            <div id="sAttHistoryList" style="margin-top:12px;"><p style="color:#64748b;font-size:13px;">Loading sessions…</p></div>
+          </div>
+
+          <div class="s-panel-card">
+            <div class="s-panel-head">
+              <h3 class="s-panel-title">Club Schedule &amp; Events</h3>
+            </div>
+            <div id="studentCalendarBoard"></div>
+          </div>
+        </div>
+
+        <!-- Tab 6: Shared Resources & Files Library -->
+        <div id="sViewResources" style="display:none;">
+          <div class="s-panel-card" style="margin-bottom:20px;">
+            <div class="s-panel-head">
+              <h3 class="s-panel-title">Pinned Club Resources &amp; Handbooks</h3>
+            </div>
+            <div id="studentResourcesList"><p style="color:#64748b;font-size:13.5px;">Loading resources…</p></div>
+          </div>
+
+          <div class="s-panel-card">
+            <div class="s-panel-head">
+              <h3 class="s-panel-title">Shared Chat Files Library</h3>
+            </div>
+            <div id="studentChatFilesList"><p style="color:#64748b;font-size:13.5px;">Checking shared files…</p></div>
+          </div>
+        </div>
+
+        <!-- Tab 7: Badges & Certificate -->
+        <div id="sViewBadges" style="display:none;">
+          <div class="s-panel-card" style="margin-bottom:20px;">
+            <div class="s-panel-head" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+              <div>
+                <h3 class="s-panel-title">Your Achievement Badges</h3>
+                <p style="font-size:0.82rem;color:#64748B;margin-top:2px;">Awarded by your club mentor for contributions and milestones</p>
+              </div>
+              <button type="button" class="s-chat-send-btn" id="openCertBtnFromBadges">View Official Certificate</button>
+            </div>
+            <div id="studentMyBadgesGrid"><p style="color:#64748b;font-size:13.5px;">Loading badges…</p></div>
+          </div>
+
+          <div class="s-panel-card">
+            <div class="s-panel-head">
+              <h3 class="s-panel-title">Club Honor Roll</h3>
+            </div>
+            <div id="studentClubBadgesGrid"><p style="color:#64748b;font-size:13.5px;">Loading club honors…</p></div>
+          </div>
+        </div>
       </div>
+
+      <!-- Change Password Modal -->
+      <div class="cc-join-backdrop" id="sChangePwBackdrop">
+        <div class="cc-join-card" onclick="event.stopPropagation()">
+          <div class="cc-join-head">
+            <div>
+              <h3 class="cc-join-title">Change Personal Password</h3>
+              <p style="margin:4px 0 0;font-size:0.8rem;opacity:0.86;">Update the sign-in password for your club account.</p>
+            </div>
+            <button type="button" class="cc-join-close" id="closeChangePwBtn" aria-label="Close">&times;</button>
+          </div>
+          <form class="cc-join-body" id="sChangePwForm" autocomplete="off">
+            <div id="sChangePwStatus" class="cc-join-status"></div>
+            <div class="cc-join-field">
+              <label for="sCurrentPwInput">Current Password</label>
+              <input type="password" id="sCurrentPwInput" required />
+            </div>
+            <div class="cc-join-field">
+              <label for="sNewPwInput">New Password (min 4 characters)</label>
+              <input type="password" id="sNewPwInput" minlength="4" maxlength="64" required />
+            </div>
+            <div class="cc-join-field">
+              <label for="sConfirmPwInput">Confirm New Password</label>
+              <input type="password" id="sConfirmPwInput" minlength="4" maxlength="64" required />
+            </div>
+            <button type="submit" class="cc-join-submit" id="sChangePwSubmitBtn">Update Password</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Printable Official CCWS Certificate Modal -->
+      <div class="cc-cert-backdrop" id="ccCertBackdrop">
+        <div class="cc-cert-sheet" onclick="event.stopPropagation()">
+          <span class="cc-cert-ribbon">Cambridge School Whitefield &middot; Co-Curricular Recognition</span>
+          <h2 style="font-family:'Playfair Display',Georgia,serif;font-size:2rem;margin:16px 0 6px;color:#1B2A3A;">Certificate of Participation</h2>
+          <p style="font-size:0.9rem;color:#64748B;margin-bottom:20px;">This officially certifies that</p>
+          <div id="certStudentName" style="font-family:'Playfair Display',Georgia,serif;font-size:1.75rem;font-weight:700;color:#8B1D2C;margin-bottom:4px;">Student Name</div>
+          <div id="certStudentMeta" style="font-size:0.85rem;color:#475569;margin-bottom:20px;">Enrollment No.</div>
+          <p style="font-size:0.95rem;color:#334155;line-height:1.6;max-width:540px;margin:0 auto 20px;">
+            has been an active, contributing member of <strong id="certClubName">Cambridge Club</strong>,
+            demonstrating commitment across club sessions, collaborative tasks, and community showcases.
+          </p>
+          <div id="certStatsRow" style="display:flex;justify-content:center;gap:24px;flex-wrap:wrap;margin:16px 0 22px;padding:12px 16px;background:#F8FAFC;border-radius:12px;border:1px solid #E2E8F0;font-size:0.84rem;color:#1B2A3A;"></div>
+          <div id="certBadgesRow" style="margin-bottom:24px;font-size:0.82rem;color:#475569;"></div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:26px;padding-top:16px;border-top:1px solid #CBD5E1;font-size:0.82rem;color:#475569;">
+            <div style="text-align:left;"><div style="font-weight:700;color:#1B2A3A;" id="certMentorName">Club Mentor</div><div>Faculty Mentor</div></div>
+            <div style="text-align:right;"><div style="font-weight:700;color:#1B2A3A;" id="certIssuedDate">Date</div><div>Issued Date</div></div>
+          </div>
+          <div class="cc-cert-no-print" style="display:flex;justify-content:center;gap:12px;margin-top:26px;">
+            <button type="button" class="cc-cal-foot-btn" id="closeCertModalBtn">Close</button>
+            <button type="button" class="cc-join-submit" id="printCertBtn">Print / Save PDF</button>
+          </div>
+        </div>
+      </div>
+
       <div class="cc-bottom-waves" id="studentBottomWaves" data-para-waves="club-bottom" data-para-size="bottom"></div>
     </div>
   </main>
@@ -1168,18 +1297,26 @@
       loadStudentTasks();
       loadStudentActivities();
       loadStudentOverviewChat();
+      if (typeof loadStudentAttendance === 'function') loadStudentAttendance();
+      if (typeof refreshStudentChatUnreads === 'function') refreshStudentChatUnreads();
     }
 
     function switchStudentTab(tab) {
       document.getElementById('sTabOverview').classList.toggle('is-active', tab === 'overview');
       document.getElementById('sTabTasks').classList.toggle('is-active', tab === 'tasks');
+      document.getElementById('sTabCalendar').classList.toggle('is-active', tab === 'calendar');
+      document.getElementById('sTabResources').classList.toggle('is-active', tab === 'resources');
       document.getElementById('sTabChat').classList.toggle('is-active', tab === 'chat');
       document.getElementById('sTabActivities').classList.toggle('is-active', tab === 'activities');
+      document.getElementById('sTabBadges').classList.toggle('is-active', tab === 'badges');
       const views = {
         overview: document.getElementById('sViewOverview'),
         tasks: document.getElementById('sViewTasks'),
+        calendar: document.getElementById('sViewCalendar'),
+        resources: document.getElementById('sViewResources'),
         chat: document.getElementById('sViewChat'),
-        activities: document.getElementById('sViewActivities')
+        activities: document.getElementById('sViewActivities'),
+        badges: document.getElementById('sViewBadges')
       };
       Object.entries(views).forEach(([k, el]) => {
         if (!el) return;
@@ -1201,10 +1338,18 @@
         loadStudentTasks();
         loadStudentActivities();
         loadStudentOverviewChat();
+        if (typeof loadStudentAttendance === 'function') loadStudentAttendance();
+        if (typeof refreshStudentChatUnreads === 'function') refreshStudentChatUnreads();
       }
       if (tab === 'tasks') {
         loadStudentTasks();
         loadStudentPolls();
+      }
+      if (tab === 'calendar' && typeof loadStudentCalendarWorkspace === 'function') {
+        loadStudentCalendarWorkspace();
+      }
+      if (tab === 'resources' && typeof loadStudentResources === 'function') {
+        loadStudentResources();
       }
       if (tab === 'chat') {
         loadStudentPeers().then(() => loadStudentMessages());
@@ -1212,6 +1357,9 @@
       }
       if (tab === 'activities') {
         loadStudentActivities();
+      }
+      if (tab === 'badges' && typeof loadStudentBadges === 'function') {
+        loadStudentBadges();
       }
     }
 
@@ -1472,9 +1620,10 @@
       peerList.innerHTML = studentPeersCache.map(p => {
         const isAct = studentChatChannel === 'peer' && selectedPeerEnrollment === p.enrollmentNo;
         const roleLbl = p.memberRole && p.memberRole !== 'member' ? formatRole(p.memberRole) : (p.enrollmentNo || 'Member');
+        const unreadN = typeof getThreadUnreadCount === 'function' ? getThreadUnreadCount(`peer|${p.enrollmentNo}`) : 0;
         return `
           <button type="button" class="s-inbox-chan-btn ${isAct ? 'is-active' : ''}" onclick="selectStudentChatChannel('peer', '${escStudentHtml(p.enrollmentNo)}')">
-            <span class="s-inbox-chan-name">${escStudentHtml(p.name)}</span>
+            <span class="s-inbox-chan-name" style="display:flex;align-items:center;justify-content:space-between;gap:6px;">${escStudentHtml(p.name)}${unreadN > 0 ? `<span class="cc-unread-pill">${unreadN}</span>` : ''}</span>
             <span class="s-inbox-chan-preview">${escStudentHtml(roleLbl)}</span>
           </button>
         `;
@@ -1574,6 +1723,11 @@
         const d = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(d.error || 'Could not load messages');
         const msgs = d.messages || [];
+        if (typeof markStudentThreadSeen === 'function') {
+          const threadKey = studentChatChannel === 'peer' ? `peer|${selectedPeerEnrollment}` : studentChatChannel;
+          const latestTs = msgs.length ? msgs[msgs.length - 1].createdAt : new Date().toISOString();
+          markStudentThreadSeen(threadKey, latestTs);
+        }
 
         const pinnedMsg = studentChatChannel === 'group' ? [...msgs].reverse().find(m => m.pinned) : null;
         if (pinnedMsg) {
@@ -1825,6 +1979,419 @@
       document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
       sync();
     })();
+
+    // ── Unread Chat Badges (LocalStorage Per-Thread Seen Timestamps) ─────────
+    let unreadCountsByThread = {};
+
+    function getStudentSeenKey() {
+      if (!currentStudentSession) return 'cc_stu_seen_default';
+      return `cc_stu_seen_${String(currentStudentSession.clubId || '').toLowerCase()}_${currentStudentSession.enrollmentNo}`;
+    }
+
+    function readStudentSeenMap() {
+      try {
+        return JSON.parse(localStorage.getItem(getStudentSeenKey()) || '{}') || {};
+      } catch {
+        return {};
+      }
+    }
+
+    function markStudentThreadSeen(threadKey, tsIso) {
+      if (!threadKey) return;
+      try {
+        const map = readStudentSeenMap();
+        const nextIso = tsIso || new Date().toISOString();
+        if (!map[threadKey] || Date.parse(nextIso) >= Date.parse(map[threadKey])) {
+          map[threadKey] = nextIso;
+          localStorage.setItem(getStudentSeenKey(), JSON.stringify(map));
+        }
+        unreadCountsByThread[threadKey] = 0;
+        applyStudentUnreadBadgesToDom();
+      } catch {}
+    }
+
+    function getThreadUnreadCount(key) {
+      return unreadCountsByThread[key] || 0;
+    }
+
+    function applyStudentUnreadBadgesToDom() {
+      const grp = unreadCountsByThread.group || 0;
+      const dir = unreadCountsByThread.direct || 0;
+      let total = grp + dir;
+      Object.entries(unreadCountsByThread).forEach(([k, v]) => {
+        if (k.startsWith('peer|')) total += (v || 0);
+      });
+      const tabBadge = document.getElementById('sChatTabBadge');
+      const grpBadge = document.getElementById('sChanGroupUnread');
+      const dirBadge = document.getElementById('sChanDirectUnread');
+      if (tabBadge) {
+        tabBadge.textContent = String(total);
+        tabBadge.style.display = total > 0 ? 'inline-flex' : 'none';
+      }
+      if (grpBadge) {
+        grpBadge.textContent = String(grp);
+        grpBadge.style.display = grp > 0 ? 'inline-flex' : 'none';
+      }
+      if (dirBadge) {
+        dirBadge.textContent = String(dir);
+        dirBadge.style.display = dir > 0 ? 'inline-flex' : 'none';
+      }
+    }
+
+    async function refreshStudentChatUnreads() {
+      const tok = localStorage.getItem(TOKEN_KEY);
+      if (!tok || !currentStudentSession) return;
+      const seenMap = readStudentSeenMap();
+      const myId = currentStudentSession.enrollmentNo;
+      try {
+        const [grpRes, dirRes, peersRes] = await Promise.all([
+          fetch('/api/club-space/messages?channel=group', { headers: { 'Authorization': `Bearer ${tok}` } }),
+          fetch('/api/club-space/messages?channel=direct', { headers: { 'Authorization': `Bearer ${tok}` } }),
+          fetch('/api/student/peers', { headers: { 'Authorization': `Bearer ${tok}` } })
+        ]);
+        const nextCounts = { group: 0, direct: 0 };
+        const countUnread = (msgs, key) => {
+          const seenAt = seenMap[key] ? Date.parse(seenMap[key]) : 0;
+          return (msgs || []).filter(m => m.senderId !== myId && Date.parse(m.createdAt || 0) > seenAt).length;
+        };
+        if (grpRes.ok) {
+          const gd = await grpRes.json();
+          nextCounts.group = countUnread(gd.messages, 'group');
+        }
+        if (dirRes.ok) {
+          const dd = await dirRes.json();
+          nextCounts.direct = countUnread(dd.messages, 'direct');
+        }
+        if (peersRes.ok) {
+          const pd = await peersRes.json();
+          const peers = pd.peers || [];
+          studentPeersCache = peers;
+          await Promise.all(peers.slice(0, 15).map(async p => {
+            const pKey = `peer|${p.enrollmentNo}`;
+            const pr = await fetch(`/api/club-space/messages?channel=peer&peerEnrollmentNo=${encodeURIComponent(p.enrollmentNo)}`, {
+              headers: { 'Authorization': `Bearer ${tok}` }
+            });
+            if (pr.ok) {
+              const pMsgs = (await pr.json()).messages || [];
+              nextCounts[pKey] = countUnread(pMsgs, pKey);
+            }
+          }));
+        }
+        unreadCountsByThread = nextCounts;
+        applyStudentUnreadBadgesToDom();
+        renderStudentChatSidebar();
+      } catch {}
+    }
+
+    // ── Attendance Check-In & History ───────────────────────────────────────
+    let studentAttendanceCache = { sessions: [], myAttendancePct: null, presentCount: 0, totalSessions: 0 };
+    let studentBadgesCache = [];
+
+    async function loadStudentAttendance() {
+      const tok = localStorage.getItem(TOKEN_KEY);
+      if (!tok || !currentStudentSession) return [];
+      const histEl = document.getElementById('sAttHistoryList');
+      const subEl = document.getElementById('sAttSummarySub');
+      const statEl = document.getElementById('sStatAttendance');
+      try {
+        const res = await fetch('/api/club-space/attendance', { headers: { 'Authorization': `Bearer ${tok}` } });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d.error || 'Could not load attendance');
+        studentAttendanceCache = d;
+        const pctText = d.myAttendancePct !== null && d.myAttendancePct !== undefined ? `${d.myAttendancePct}%` : '—';
+        if (statEl) statEl.textContent = pctText;
+        if (subEl) {
+          subEl.textContent = d.totalSessions
+            ? `Attended ${d.presentCount || 0} of ${d.totalSessions} session${d.totalSessions === 1 ? '' : 's'} (${pctText}). Enter 4-digit code to check in.`
+            : 'No club attendance sessions recorded yet.';
+        }
+        if (histEl) {
+          const sessions = d.sessions || [];
+          if (!sessions.length) {
+            histEl.innerHTML = '<p style="color:#64748b;font-size:13px;">No attendance sessions recorded yet.</p>';
+          } else {
+            const myId = currentStudentSession.enrollmentNo;
+            histEl.innerHTML = sessions.map(ss => {
+              const rec = (ss.records || []).find(r => r.enrollmentNo === myId);
+              const status = rec ? rec.status : 'unmarked';
+              const pillColor = status === 'present' ? '#166534' : status === 'absent' ? '#991B1B' : status === 'excused' ? '#92400E' : '#64748B';
+              const pillBg = status === 'present' ? '#DCFCE7' : status === 'absent' ? '#FEE2E2' : status === 'excused' ? '#FEF3C7' : '#F1F5F9';
+              return `
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #F1F5F9;flex-wrap:wrap;">
+                  <div>
+                    <div style="font-size:0.9rem;font-weight:700;color:#0F172A;">${escStudentHtml(ss.title)}</div>
+                    <div style="font-size:0.78rem;color:#64748B;">${escStudentHtml(window.CCWSCalendar.formatDisplayDate(ss.sessionDate))}${ss.startTime ? ` &middot; ${escStudentHtml(ss.startTime)}` : ''}</div>
+                  </div>
+                  <span style="padding:4px 10px;border-radius:999px;font-size:0.74rem;font-weight:700;text-transform:capitalize;background:${pillBg};color:${pillColor};">${escStudentHtml(status)}</span>
+                </div>
+              `;
+            }).join('');
+          }
+        }
+        return d.sessions || [];
+      } catch (err) {
+        if (histEl) histEl.innerHTML = `<p style="color:#991B1B;font-size:13px;">${escStudentHtml(err.message)}</p>`;
+        return [];
+      }
+    }
+
+    document.getElementById('sAttCheckinForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const tok = localStorage.getItem(TOKEN_KEY);
+      const codeInput = document.getElementById('sAttCodeInput');
+      const statusEl = document.getElementById('sAttStatusMsg');
+      const btn = document.getElementById('sAttCheckinBtn');
+      statusEl.style.display = 'none';
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/student/attendance/checkin', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${tok}` },
+          body: JSON.stringify({ code: codeInput.value.trim() })
+        });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d.error || 'Check-in failed');
+        codeInput.value = '';
+        statusEl.style.display = 'block';
+        statusEl.style.color = '#166534';
+        statusEl.textContent = `Checked in as Present for "${d.sessionTitle}"!`;
+        await loadStudentCalendarWorkspace();
+      } catch (err) {
+        statusEl.style.display = 'block';
+        statusEl.style.color = '#991B1B';
+        statusEl.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // ── Uniform Student Calendar & Event RSVPs ──────────────────────────────
+    let stuCalState = {
+      selectedIso: window.CCWSCalendar.todayIso(),
+      viewYear: new Date().getFullYear(),
+      viewMonth: new Date().getMonth(),
+      events: [],
+      sessions: [],
+      tasks: []
+    };
+
+    function renderStudentCalendarBoard() {
+      const el = document.getElementById('studentCalendarBoard');
+      if (!el || !window.CCWSCalendar) return;
+      window.CCWSCalendar.renderBoard({
+        containerEl: el,
+        selectedIso: stuCalState.selectedIso,
+        viewYear: stuCalState.viewYear,
+        viewMonth: stuCalState.viewMonth,
+        events: stuCalState.events,
+        sessions: stuCalState.sessions,
+        tasks: stuCalState.tasks,
+        role: 'student',
+        onSelectDate: iso => { stuCalState.selectedIso = iso; renderStudentCalendarBoard(); },
+        onMonthChange: (y, m) => { stuCalState.viewYear = y; stuCalState.viewMonth = m; renderStudentCalendarBoard(); },
+        onRsvp: async (eventId, status) => {
+          const tok = localStorage.getItem(TOKEN_KEY);
+          const res = await fetch(`/api/student/events/${encodeURIComponent(eventId)}/rsvp`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${tok}` },
+            body: JSON.stringify({ status })
+          });
+          if (res.ok) loadStudentCalendarWorkspace();
+        }
+      });
+    }
+
+    async function loadStudentCalendarWorkspace() {
+      const tok = localStorage.getItem(TOKEN_KEY);
+      if (!tok) return;
+      try {
+        const [evRes, attSessions, tkRes] = await Promise.all([
+          fetch('/api/club-space/events', { headers: { 'Authorization': `Bearer ${tok}` } }),
+          loadStudentAttendance(),
+          fetch('/api/club-space/tasks', { headers: { 'Authorization': `Bearer ${tok}` } })
+        ]);
+        const evData = evRes.ok ? await evRes.json() : { events: [] };
+        const tkData = tkRes.ok ? await tkRes.json() : { tasks: [] };
+        stuCalState.events = evData.events || [];
+        stuCalState.sessions = Array.isArray(attSessions) ? attSessions : [];
+        stuCalState.tasks = tkData.tasks || [];
+        renderStudentCalendarBoard();
+      } catch {}
+    }
+
+    // ── Shared Resources & Files Library ────────────────────────────────────
+    async function loadStudentResources() {
+      const tok = localStorage.getItem(TOKEN_KEY);
+      const resEl = document.getElementById('studentResourcesList');
+      const filesEl = document.getElementById('studentChatFilesList');
+      if (!tok || !resEl) return;
+      try {
+        const res = await fetch('/api/club-space/resources', { headers: { 'Authorization': `Bearer ${tok}` } });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d.error || 'Could not load resources');
+        const list = d.resources || [];
+        const chatFiles = d.chatFiles || [];
+
+        resEl.innerHTML = list.length
+          ? list.map(r => `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #F1F5F9;flex-wrap:wrap;">
+              <div style="min-width:0;flex:1;">
+                <div style="font-size:0.94rem;font-weight:700;color:#0F172A;">${escStudentHtml(r.title)}</div>
+                ${r.description ? `<div style="font-size:0.8rem;color:#64748B;margin-top:2px;">${escStudentHtml(r.description)}</div>` : ''}
+                <div style="font-size:0.74rem;color:#475569;margin-top:4px;font-weight:600;">${escStudentHtml(r.category || 'Guide')} &middot; ${r.kind === 'file' ? escStudentHtml(r.fileName || 'File') : 'Link'}</div>
+              </div>
+              <a href="${escStudentHtml(r.url)}" target="_blank" rel="noopener noreferrer" class="cc-brief-link" style="text-decoration:none;">Open Resource</a>
+            </div>
+          `).join('')
+          : '<p style="color:#64748b;font-size:13.5px;">Your club mentor has not pinned resources yet.</p>';
+
+        filesEl.innerHTML = chatFiles.length
+          ? chatFiles.map(f => `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #F1F5F9;flex-wrap:wrap;">
+              <div>
+                <div style="font-size:0.9rem;font-weight:700;color:#0F172A;">${escStudentHtml(f.name)}</div>
+                <div style="font-size:0.76rem;color:#64748B;">Shared by ${escStudentHtml(f.sharedBy)} &middot; ${formatStudentFileSize(f.size)}</div>
+              </div>
+              <a href="${escStudentHtml(f.url)}" target="_blank" rel="noopener noreferrer" class="cc-brief-link" style="text-decoration:none;">Download</a>
+            </div>
+          `).join('')
+          : '<p style="color:#64748b;font-size:13.5px;">No files shared in # Club Group Chat yet.</p>';
+      } catch (err) {
+        resEl.innerHTML = `<p style="color:#991B1B;font-size:13px;">${escStudentHtml(err.message)}</p>`;
+      }
+    }
+
+    // ── Badges & Printable Certificate ──────────────────────────────────────
+    async function loadStudentBadges() {
+      const tok = localStorage.getItem(TOKEN_KEY);
+      const myGrid = document.getElementById('studentMyBadgesGrid');
+      const clubGrid = document.getElementById('studentClubBadgesGrid');
+      if (!tok || !currentStudentSession) return [];
+      try {
+        const res = await fetch('/api/club-space/badges', { headers: { 'Authorization': `Bearer ${tok}` } });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d.error || 'Could not load badges');
+        const all = d.badges || [];
+        const myId = currentStudentSession.enrollmentNo;
+        const mine = all.filter(b => b.enrollmentNo === myId);
+        studentBadgesCache = mine;
+
+        const renderCards = items => `<div class="cc-badge-grid">${items.map(b => `
+          <div class="cc-badge-card">
+            <div style="font-size:0.72rem;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:#8B1D2C;">Achievement Badge</div>
+            <div style="font-size:1rem;font-weight:700;color:#1B2A3A;">${escStudentHtml(b.title)}</div>
+            <div style="font-size:0.82rem;font-weight:600;color:#0F172A;">${escStudentHtml(b.studentName || b.enrollmentNo)}</div>
+            ${b.note ? `<div style="font-size:0.78rem;color:#475569;">${escStudentHtml(b.note)}</div>` : ''}
+            <div style="font-size:0.72rem;color:#64748B;margin-top:auto;">Awarded by ${escStudentHtml(b.awardedBy || 'Club Mentor')}</div>
+          </div>
+        `).join('')}</div>`;
+
+        if (myGrid) {
+          myGrid.innerHTML = mine.length
+            ? renderCards(mine)
+            : '<p style="color:#64748b;font-size:13.5px;">You have not earned a badge in this club yet. Keep participating!</p>';
+        }
+        if (clubGrid) {
+          clubGrid.innerHTML = all.length
+            ? renderCards(all)
+            : '<p style="color:#64748b;font-size:13.5px;">No club badges awarded yet.</p>';
+        }
+        return mine;
+      } catch (err) {
+        if (myGrid) myGrid.innerHTML = `<p style="color:#991B1B;font-size:13px;">${escStudentHtml(err.message)}</p>`;
+        return [];
+      }
+    }
+
+    async function openCertificateModal() {
+      if (!currentStudentSession) return;
+      await Promise.all([loadStudentAttendance(), loadStudentBadges()]);
+      const info = currentStudentSession.clubInfo || {};
+      const clubLabel = (info.name || currentStudentSession.clubId || 'Cambridge') + ' Club';
+      const studentName = currentStudentSession.studentName || currentStudentSession.enrollmentNo;
+      const pct = studentAttendanceCache.myAttendancePct !== null && studentAttendanceCache.myAttendancePct !== undefined
+        ? `${studentAttendanceCache.myAttendancePct}%`
+        : 'Active';
+
+      document.getElementById('certStudentName').textContent = studentName;
+      document.getElementById('certStudentMeta').textContent =
+        [currentStudentSession.enrollmentNo, currentStudentSession.grade ? `Grade ${currentStudentSession.grade}${currentStudentSession.section || ''}` : '', formatRole(currentStudentSession.memberRole)].filter(Boolean).join(' · ');
+      document.getElementById('certClubName').textContent = clubLabel;
+      document.getElementById('certMentorName').textContent = info.mentorName || 'Club Mentor';
+      document.getElementById('certIssuedDate').textContent = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+      document.getElementById('certStatsRow').innerHTML = `
+        <div><strong>Role:</strong> ${escStudentHtml(formatRole(currentStudentSession.memberRole))}</div>
+        <div><strong>Attendance:</strong> ${escStudentHtml(pct)}</div>
+        <div><strong>Badges:</strong> ${studentBadgesCache.length}</div>
+      `;
+      document.getElementById('certBadgesRow').innerHTML = studentBadgesCache.length
+        ? `<strong>Earned Honors:</strong> ${studentBadgesCache.map(b => escStudentHtml(b.title)).join(' &bull; ')}`
+        : 'Recognized for consistent participation and team spirit.';
+      document.getElementById('ccCertBackdrop').classList.add('is-open');
+    }
+
+    document.getElementById('openCertModalBtn').addEventListener('click', openCertificateModal);
+    document.getElementById('openCertBtnFromBadges').addEventListener('click', openCertificateModal);
+    document.getElementById('closeCertModalBtn').addEventListener('click', () => {
+      document.getElementById('ccCertBackdrop').classList.remove('is-open');
+      document.body.classList.remove('cc-printing-cert');
+    });
+    document.getElementById('ccCertBackdrop').addEventListener('click', () => {
+      document.getElementById('ccCertBackdrop').classList.remove('is-open');
+      document.body.classList.remove('cc-printing-cert');
+    });
+    document.getElementById('printCertBtn').addEventListener('click', () => {
+      document.body.classList.add('cc-printing-cert');
+      window.print();
+      setTimeout(() => document.body.classList.remove('cc-printing-cert'), 500);
+    });
+
+    // ── Change Personal Password Modal ──────────────────────────────────────
+    const pwBackdrop = document.getElementById('sChangePwBackdrop');
+    const closePwModal = () => pwBackdrop.classList.remove('is-open');
+    document.getElementById('openChangePwBtn').addEventListener('click', () => {
+      document.getElementById('sChangePwStatus').className = 'cc-join-status';
+      document.getElementById('sChangePwForm').reset();
+      pwBackdrop.classList.add('is-open');
+    });
+    document.getElementById('closeChangePwBtn').addEventListener('click', closePwModal);
+    pwBackdrop.addEventListener('click', closePwModal);
+
+    document.getElementById('sChangePwForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const tok = localStorage.getItem(TOKEN_KEY);
+      const statusEl = document.getElementById('sChangePwStatus');
+      const btn = document.getElementById('sChangePwSubmitBtn');
+      const currentPassword = document.getElementById('sCurrentPwInput').value;
+      const newPassword = document.getElementById('sNewPwInput').value.trim();
+      const confirmPw = document.getElementById('sConfirmPwInput').value.trim();
+
+      statusEl.className = 'cc-join-status';
+      if (newPassword !== confirmPw) {
+        statusEl.className = 'cc-join-status is-error';
+        statusEl.textContent = 'New passwords do not match.';
+        return;
+      }
+
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/student/change-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${tok}` },
+          body: JSON.stringify({ currentPassword, newPassword })
+        });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d.error || 'Could not update password');
+        statusEl.className = 'cc-join-status is-ok';
+        statusEl.textContent = d.message || 'Password updated! Use your new password next time you sign in.';
+        e.target.reset();
+      } catch (err) {
+        statusEl.className = 'cc-join-status is-error';
+        statusEl.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
   </script>
   <script src="page-transitions.js"></script>
 </body>

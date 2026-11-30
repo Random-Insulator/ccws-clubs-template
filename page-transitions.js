@@ -687,6 +687,183 @@
     });
   }
 
+  // ── IN-APP CLUB JOIN APPLICATION MODAL ──────────────────────────────
+  function resolveSubpageClubMeta() {
+    const p = (window.location.pathname || '').toLowerCase();
+    const map = [
+      { key: 'teded', clubId: 'teded', name: 'TED-Ed Club' },
+      { key: 'robotics', clubId: 'robotics', name: 'Robotics Club' },
+      { key: 'cookery', clubId: 'cookery', name: 'Cookery Club' },
+      { key: 'drama', clubId: 'theatre', name: 'Theatre Club' },
+      { key: 'theatre', clubId: 'theatre', name: 'Theatre Club' },
+      { key: 'eco', clubId: 'eco', name: 'Eco Club' },
+      { key: 'technogrades', clubId: 'technocrates', name: 'Technocrates Club' },
+      { key: 'technocrates', clubId: 'technocrates', name: 'Technocrates Club' },
+      { key: 'literary', clubId: 'literary', name: 'Literary Club' }
+    ];
+    return map.find(item => p.includes(item.key)) || null;
+  }
+
+  function ensureJoinModalDom() {
+    if (!document.getElementById('ccJoinModalStyles')) {
+      const style = document.createElement('style');
+      style.id = 'ccJoinModalStyles';
+      style.textContent = `
+        .cc-join-backdrop{position:fixed;inset:0;background:rgba(15,23,42,0.58);backdrop-filter:blur(6px);z-index:4200;display:none;align-items:center;justify-content:center;padding:16px;}
+        .cc-join-backdrop.is-open{display:flex;}
+        .cc-join-card{width:100%;max-width:470px;background:#fff;border-radius:18px;border:1px solid #E2E8F0;box-shadow:0 26px 65px rgba(15,23,42,0.28);overflow:hidden;font-family:'Plus Jakarta Sans','Inter',-apple-system,sans-serif;color:#0F172A;}
+        .cc-join-head{padding:18px 22px;background:linear-gradient(135deg,#1B2A3A 0%,#8B1D2C 100%);color:#fff;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}
+        .cc-join-title{margin:0;font-family:'Playfair Display',Georgia,serif;font-size:1.25rem;font-weight:700;}
+        .cc-join-close{border:1px solid rgba(255,255,255,0.35);background:rgba(255,255,255,0.14);color:#fff;width:30px;height:30px;border-radius:8px;font-size:1.1rem;cursor:pointer;}
+        .cc-join-body{padding:20px 22px 22px;display:flex;flex-direction:column;gap:12px;}
+        .cc-join-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+        @media(max-width:520px){.cc-join-row{grid-template-columns:1fr;}}
+        .cc-join-field label{display:block;font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#475569;margin-bottom:5px;}
+        .cc-join-field input,.cc-join-field textarea{width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid #CBD5E1;border-radius:10px;font-family:inherit;font-size:0.88rem;color:#0F172A;background:#fff;}
+        .cc-join-field input:focus,.cc-join-field textarea:focus{outline:none;border-color:#1B2A3A;box-shadow:0 0 0 3px rgba(27,42,58,0.12);}
+        .cc-join-submit{padding:11px 16px;border-radius:10px;border:none;background:#8B1D2C;color:#fff;font-family:inherit;font-size:0.9rem;font-weight:700;cursor:pointer;}
+        .cc-join-submit:hover{background:#741623;}
+        .cc-join-submit:disabled{opacity:0.6;cursor:wait;}
+        .cc-join-status{padding:9px 12px;border-radius:10px;font-size:0.84rem;font-weight:600;display:none;}
+        .cc-join-status.is-error{display:block;background:#FEE2E2;color:#991B1B;}
+        .cc-join-status.is-ok{display:block;background:#DCFCE7;color:#166534;}
+      `;
+      document.head.appendChild(style);
+    }
+
+    let backdrop = document.getElementById('ccJoinModalBackdrop');
+    if (backdrop) return backdrop;
+
+    backdrop = document.createElement('div');
+    backdrop.id = 'ccJoinModalBackdrop';
+    backdrop.className = 'cc-join-backdrop';
+    backdrop.innerHTML = `
+      <div class="cc-join-card" onclick="event.stopPropagation()">
+        <div class="cc-join-head">
+          <div>
+            <h3 class="cc-join-title" id="ccJoinModalTitle">Apply to Join Club</h3>
+            <p style="margin:4px 0 0;font-size:0.8rem;opacity:0.88;" id="ccJoinModalSub">Submit your membership application directly to the club mentor.</p>
+          </div>
+          <button type="button" class="cc-join-close" id="ccJoinModalClose" aria-label="Close modal">&times;</button>
+        </div>
+        <form class="cc-join-body" id="ccJoinModalForm">
+          <div id="ccJoinStatus" class="cc-join-status"></div>
+          <div class="cc-join-row">
+            <div class="cc-join-field">
+              <label for="ccJoinEnrollment">Enrollment No. *</label>
+              <input type="text" id="ccJoinEnrollment" placeholder="e.g. CCWS2026-104" required />
+            </div>
+            <div class="cc-join-field">
+              <label for="ccJoinGrade">Grade &amp; Section</label>
+              <input type="text" id="ccJoinGrade" placeholder="e.g. 9B" />
+            </div>
+          </div>
+          <div class="cc-join-row">
+            <div class="cc-join-field">
+              <label for="ccJoinName">Full Name *</label>
+              <input type="text" id="ccJoinName" placeholder="Your full name" required />
+            </div>
+            <div class="cc-join-field">
+              <label for="ccJoinEmail">School Email</label>
+              <input type="email" id="ccJoinEmail" placeholder="name@cambridge..." />
+            </div>
+          </div>
+          <div class="cc-join-field">
+            <label for="ccJoinNote">Why do you want to join?</label>
+            <textarea id="ccJoinNote" rows="3" placeholder="Tell the mentor about your interests or experience..."></textarea>
+          </div>
+          <button type="submit" class="cc-join-submit" id="ccJoinSubmitBtn">Submit Application</button>
+          <div id="ccJoinFallbackWrap" style="text-align:center;font-size:0.75rem;color:#64748B;display:none;">
+            Prefer the external form? <a id="ccJoinFallbackLink" href="#" target="_blank" rel="noopener noreferrer" style="color:#1B2A3A;font-weight:700;">Open Google Form</a>
+          </div>
+        </form>
+      </div>
+    `;
+    document.body.appendChild(backdrop);
+
+    const close = () => backdrop.classList.remove('is-open');
+    backdrop.addEventListener('click', close);
+    backdrop.querySelector('#ccJoinModalClose').addEventListener('click', close);
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && backdrop.classList.contains('is-open')) close();
+    });
+
+    backdrop.querySelector('#ccJoinModalForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const clubId = backdrop.dataset.clubId || '';
+      const statusEl = backdrop.querySelector('#ccJoinStatus');
+      const btn = backdrop.querySelector('#ccJoinSubmitBtn');
+      statusEl.className = 'cc-join-status';
+      statusEl.textContent = '';
+
+      if (!clubId) {
+        statusEl.className = 'cc-join-status is-error';
+        statusEl.textContent = 'Could not identify target club.';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Submitting...';
+      try {
+        const res = await fetch(`/api/clubs/${encodeURIComponent(clubId)}/join-requests`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            enrollmentNo: backdrop.querySelector('#ccJoinEnrollment').value.trim(),
+            studentName: backdrop.querySelector('#ccJoinName').value.trim(),
+            gradeSection: backdrop.querySelector('#ccJoinGrade').value.trim(),
+            email: backdrop.querySelector('#ccJoinEmail').value.trim(),
+            interestNote: backdrop.querySelector('#ccJoinNote').value.trim()
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not submit application.');
+        statusEl.className = 'cc-join-status is-ok';
+        statusEl.textContent = data.message || 'Application submitted! Your mentor will review it shortly.';
+        backdrop.querySelector('#ccJoinModalForm').reset();
+      } catch (err) {
+        statusEl.className = 'cc-join-status is-error';
+        statusEl.textContent = err.message || 'Submission failed.';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Submit Application';
+      }
+    });
+
+    return backdrop;
+  }
+
+  window.ccwsOpenJoinModal = function (clubId, clubName, fallbackFormUrl) {
+    const backdrop = ensureJoinModalDom();
+    backdrop.dataset.clubId = (clubId || '').toLowerCase();
+    backdrop.querySelector('#ccJoinModalTitle').textContent = clubName ? `Join ${clubName}` : 'Apply to Join Club';
+    const statusEl = backdrop.querySelector('#ccJoinStatus');
+    statusEl.className = 'cc-join-status';
+    statusEl.textContent = '';
+
+    const fbWrap = backdrop.querySelector('#ccJoinFallbackWrap');
+    const fbLink = backdrop.querySelector('#ccJoinFallbackLink');
+    if (fallbackFormUrl) {
+      fbLink.href = fallbackFormUrl;
+      fbWrap.style.display = 'block';
+    } else {
+      fbWrap.style.display = 'none';
+    }
+    backdrop.classList.add('is-open');
+  };
+
+  function initJoinApplicationInterceptor() {
+    document.addEventListener('click', e => {
+      const formAnchor = e.target.closest('a[href*="docs.google.com/forms"]');
+      if (!formAnchor) return;
+      const meta = resolveSubpageClubMeta();
+      if (!meta) return;
+      e.preventDefault();
+      e.stopPropagation();
+      window.ccwsOpenJoinModal(meta.clubId, meta.name, formAnchor.getAttribute('href') || '');
+    }, true);
+  }
+
   // Boot smoothly
   window.addEventListener('DOMContentLoaded', () => {
     revealPage();
@@ -694,6 +871,7 @@
     initParabolicWaves();
     initScrollAndDynamicAnimations();
     initSpreadCards();
+    initJoinApplicationInterceptor();
   });
 
   window.addEventListener('pageshow', (e) => {
