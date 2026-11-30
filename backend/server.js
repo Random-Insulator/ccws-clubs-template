@@ -263,6 +263,15 @@ const ClubPoll = mongoose.models.ClubPoll || mongoose.model("ClubPoll", new mong
   createdAt: String
 }));
 
+const ClubChatFile = mongoose.models.ClubChatFile || mongoose.model("ClubChatFile", new mongoose.Schema({
+  clubId: { type: String, required: true, index: true },
+  name: { type: String, required: true },
+  mimeType: { type: String, default: "application/octet-stream" },
+  size: { type: Number, default: 0 },
+  data: { type: Buffer, required: true },
+  createdAt: String
+}));
+
 function generateReadableStudentPassword(clubId) {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let suffix = "";
@@ -464,30 +473,9 @@ const upload = multer({
   }
 });
 
-// ─── Multer Storage for Chat File Transfers (Docs, PDFs, Archives, Images) ───
-const CHAT_FILES_DIR = path.join(UPLOAD_DIR, "chat_files");
-try {
-  if (!fs.existsSync(CHAT_FILES_DIR)) fs.mkdirSync(CHAT_FILES_DIR, { recursive: true });
-} catch {}
-
-const chatFileStorage = multer.diskStorage({
-  destination(_req, _file, cb) {
-    try {
-      if (!fs.existsSync(CHAT_FILES_DIR)) fs.mkdirSync(CHAT_FILES_DIR, { recursive: true });
-    } catch {}
-    cb(null, CHAT_FILES_DIR);
-  },
-  filename(_req, file, cb) {
-    const ext = path.extname(file.originalname || "").slice(0, 12);
-    const base = path.basename(file.originalname || "file", ext)
-      .replace(/[^a-zA-Z0-9_-]/g, "_")
-      .slice(0, 48) || "file";
-    cb(null, `${Date.now()}_${Math.random().toString(36).slice(2, 8)}_${base}${ext}`);
-  }
-});
-
+// ─── Multer Storage for Chat File Transfers (Memory -> MongoDB so Vercel & local both work) ───
 const chatFileUpload = multer({
-  storage: chatFileStorage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 15 * 1024 * 1024 } // 15MB per file
 });
 
@@ -2021,24 +2009,51 @@ app.get("/api/club-space/messages", requireClubParticipant, async (req, res) => 
   }
 });
 
-// POST /api/club-space/upload — upload a file attachment for club chat (students & mentors)
+// POST /api/club-space/upload — upload a file attachment for club chat (stored in MongoDB for Vercel & local parity)
 app.post("/api/club-space/upload", requireClubParticipant, (req, res) => {
-  chatFileUpload.single("file")(req, res, (err) => {
+  chatFileUpload.single("file")(req, res, async (err) => {
     if (err) {
       return res.status(400).json({ error: err.message || "File upload failed (max 15MB)." });
     }
     if (!req.file) {
       return res.status(400).json({ error: "No file attached." });
     }
-    res.status(201).json({
-      attachment: {
-        url: `/uploads/chat_files/${req.file.filename}`,
-        name: req.file.originalname || req.file.filename,
-        size: req.file.size || 0,
-        mimeType: req.file.mimetype || "application/octet-stream"
-      }
-    });
+    try {
+      await connectDB();
+      const doc = await ClubChatFile.create({
+        clubId: req.participant.clubId,
+        name: req.file.originalname || "attachment",
+        mimeType: req.file.mimetype || "application/octet-stream",
+        size: req.file.size || req.file.buffer?.length || 0,
+        data: req.file.buffer,
+        createdAt: new Date().toISOString()
+      });
+      res.status(201).json({
+        attachment: {
+          url: `/api/club-space/files/${doc._id}`,
+          name: doc.name,
+          size: doc.size,
+          mimeType: doc.mimeType
+        }
+      });
+    } catch (dbErr) {
+      res.status(500).json({ error: dbErr.message || "Could not store uploaded file." });
+    }
   });
+});
+
+// GET /api/club-space/files/:id — serve chat file attachment stored in MongoDB
+app.get("/api/club-space/files/:id", async (req, res) => {
+  try {
+    await connectDB();
+    const doc = await ClubChatFile.findById(req.params.id);
+    if (!doc) return res.status(404).send("File not found");
+    res.setHeader("Content-Type", doc.mimeType || "application/octet-stream");
+    res.setHeader("Content-Disposition", `inline; filename="${encodeURIComponent(doc.name || "attachment")}"`);
+    res.send(doc.data);
+  } catch {
+    res.status(404).send("File not found");
+  }
 });
 
 // POST /api/club-space/messages — send a group, direct, or broadcasted peer message (with optional file attachment)
@@ -2050,9 +2065,11 @@ app.post("/api/club-space/messages", requireClubParticipant, async (req, res) =>
     const channel = rawChan === "direct" ? "direct" : rawChan === "peer" ? "peer" : "group";
     const body = String(req.body?.body || "").trim();
     const rawAtt = req.body?.attachment;
-    const attachment = rawAtt && typeof rawAtt === "object" && String(rawAtt.url || "").startsWith("/uploads/chat_files/")
+    const attUrl = String(rawAtt?.url || "");
+    const validAttUrl = attUrl.startsWith("/uploads/chat_files/") || attUrl.startsWith("/api/club-space/files/");
+    const attachment = rawAtt && typeof rawAtt === "object" && validAttUrl
       ? {
-          url: String(rawAtt.url),
+          url: attUrl,
           name: String(rawAtt.name || "attachment").slice(0, 180),
           size: Number(rawAtt.size) || 0,
           mimeType: String(rawAtt.mimeType || "application/octet-stream").slice(0, 120)
