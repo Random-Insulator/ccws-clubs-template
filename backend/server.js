@@ -192,6 +192,59 @@ const ClubMember = mongoose.models.ClubMember || mongoose.model("ClubMember", ne
   lastLoginAt: String
 }));
 
+const ClubTask = mongoose.models.ClubTask || mongoose.model("ClubTask", new mongoose.Schema({
+  clubId: { type: String, required: true, index: true },
+  title: { type: String, required: true },
+  description: { type: String, default: "" },
+  assignedTo: { type: String, default: "all" },
+  assignedToName: { type: String, default: "All Members" },
+  dueDate: { type: String, default: "" },
+  priority: { type: String, enum: ["normal", "high"], default: "normal" },
+  status: { type: String, enum: ["todo", "in_progress", "done"], default: "todo" },
+  completedBy: [{
+    enrollmentNo: String,
+    name: String,
+    note: { type: String, default: "" },
+    completedAt: String
+  }],
+  createdByLabel: { type: String, default: "Mentor" },
+  createdAt: String
+}));
+
+const ClubMessage = mongoose.models.ClubMessage || mongoose.model("ClubMessage", new mongoose.Schema({
+  clubId: { type: String, required: true, index: true },
+  channel: { type: String, enum: ["group", "direct", "peer"], default: "group", index: true },
+  threadEnrollmentNo: { type: String, default: "", index: true },
+  senderRole: { type: String, enum: ["mentor", "student"], required: true },
+  senderId: { type: String, required: true },
+  senderName: { type: String, required: true },
+  senderBadge: { type: String, default: "Member" },
+  recipientId: { type: String, default: "" },
+  recipientName: { type: String, default: "" },
+  body: { type: String, default: "" },
+  attachment: {
+    url: { type: String, default: "" },
+    name: { type: String, default: "" },
+    size: { type: Number, default: 0 },
+    mimeType: { type: String, default: "" }
+  },
+  pinned: { type: Boolean, default: false },
+  createdAt: String
+}));
+
+const ClubPoll = mongoose.models.ClubPoll || mongoose.model("ClubPoll", new mongoose.Schema({
+  clubId: { type: String, required: true, index: true },
+  question: { type: String, required: true },
+  options: [{
+    id: String,
+    label: String,
+    votes: [String]
+  }],
+  createdBy: { type: String, default: "Mentor" },
+  closed: { type: Boolean, default: false },
+  createdAt: String
+}));
+
 function generateReadableStudentPassword(clubId) {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let suffix = "";
@@ -230,6 +283,38 @@ async function seedSampleMembersIfEmpty() {
             addedAt: now
           });
         }
+      }
+
+      const meta = resolveClubMeta(cid);
+      if ((await ClubMessage.countDocuments({ clubId: cid })) === 0) {
+        await ClubMessage.create({
+          clubId: cid,
+          channel: "group",
+          threadEnrollmentNo: "",
+          senderRole: "mentor",
+          senderId: "MENTOR",
+          senderName: meta.mentorName || "Club Mentor",
+          senderBadge: "Mentor",
+          body: `Welcome to the ${meta.name} Club group space! Check the Tasks tab for upcoming prep items and feel free to ask questions here or message me directly.`,
+          pinned: true,
+          createdAt: now
+        });
+      }
+
+      if ((await ClubTask.countDocuments({ clubId: cid })) === 0) {
+        await ClubTask.create({
+          clubId: cid,
+          title: `Prepare ideas for next ${meta.name} session`,
+          description: "Bring notes or project updates to Monday/Tuesday club hour (2:00 – 2:50 PM).",
+          assignedTo: "all",
+          assignedToName: "All Members",
+          dueDate: new Date(Date.now() + 5 * 86400000).toISOString().split("T")[0],
+          priority: "normal",
+          status: "todo",
+          completedBy: [],
+          createdByLabel: meta.mentorName || "Mentor",
+          createdAt: now
+        });
       }
     }
     console.log("✅ Sample student IDs & individual passwords seeded (where empty)");
@@ -282,6 +367,52 @@ function requireStudentAuth(req, res, next) {
   }
 }
 
+async function requireClubParticipant(req, res, next) {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith("Bearer ")) {
+    return res.status(401).json({ error: "Missing or invalid Authorization header" });
+  }
+  try {
+    const payload = jwt.verify(header.slice(7), JWT_SECRET);
+    if (payload.role === "student") {
+      await connectDB();
+      const member = await ClubMember.findOne({
+        clubId: payload.clubId.toLowerCase(),
+        enrollmentNo: payload.enrollmentNo
+      }).lean();
+      if (!member || member.status === "revoked") {
+        return res.status(403).json({ error: "Membership is inactive or revoked." });
+      }
+      const badge = member.role === "president"
+        ? "President"
+        : member.role === "vice_president"
+          ? "Vice President"
+          : "Member";
+      req.participant = {
+        kind: "student",
+        clubId: payload.clubId.toLowerCase(),
+        enrollmentNo: member.enrollmentNo,
+        name: member.name || member.enrollmentNo,
+        badge
+      };
+      return next();
+    }
+    if (payload.clubId) {
+      req.participant = {
+        kind: "mentor",
+        clubId: payload.clubId.toLowerCase(),
+        enrollmentNo: "MENTOR",
+        name: payload.mentorName || "Club Mentor",
+        badge: "Mentor"
+      };
+      return next();
+    }
+    return res.status(403).json({ error: "Club member or mentor access required." });
+  } catch {
+    return res.status(401).json({ error: "Invalid or expired token" });
+  }
+}
+
 // ─── Multer Storage (Images Only - Multiple Support) ──────────────────────────
 const storage = new CloudinaryStorage({
   cloudinary: cloudinary,
@@ -301,6 +432,33 @@ const upload = multer({
       cb(new Error("Only image files (JPG, PNG, JPEG, WEBP) are allowed"));
     }
   }
+});
+
+// ─── Multer Storage for Chat File Transfers (Docs, PDFs, Archives, Images) ───
+const CHAT_FILES_DIR = path.join(UPLOAD_DIR, "chat_files");
+try {
+  if (!fs.existsSync(CHAT_FILES_DIR)) fs.mkdirSync(CHAT_FILES_DIR, { recursive: true });
+} catch {}
+
+const chatFileStorage = multer.diskStorage({
+  destination(_req, _file, cb) {
+    try {
+      if (!fs.existsSync(CHAT_FILES_DIR)) fs.mkdirSync(CHAT_FILES_DIR, { recursive: true });
+    } catch {}
+    cb(null, CHAT_FILES_DIR);
+  },
+  filename(_req, file, cb) {
+    const ext = path.extname(file.originalname || "").slice(0, 12);
+    const base = path.basename(file.originalname || "file", ext)
+      .replace(/[^a-zA-Z0-9_-]/g, "_")
+      .slice(0, 48) || "file";
+    cb(null, `${Date.now()}_${Math.random().toString(36).slice(2, 8)}_${base}${ext}`);
+  }
+});
+
+const chatFileUpload = multer({
+  storage: chatFileStorage,
+  limits: { fileSize: 15 * 1024 * 1024 } // 15MB per file
 });
 
 // ─── Routes ──────────────────────────────────────────────────────────────────
@@ -1348,8 +1506,10 @@ app.post("/api/student/login", async (req, res) => {
     await member.save();
 
     const allMembers = sortMembersByRole(await ClubMember.find({ clubId, status: "active" }).lean());
-    const president = allMembers.find(m => m.role === "president")?.enrollmentNo || null;
-    const vicePresident = allMembers.find(m => m.role === "vice_president")?.enrollmentNo || null;
+    const presM = allMembers.find(m => m.role === "president");
+    const vpM = allMembers.find(m => m.role === "vice_president");
+    const president = presM ? (presM.name ? `${presM.name} (${presM.enrollmentNo})` : presM.enrollmentNo) : null;
+    const vicePresident = vpM ? (vpM.name ? `${vpM.name} (${vpM.enrollmentNo})` : vpM.enrollmentNo) : null;
     const clubInfo = resolveClubMeta(clubId);
 
     const token = jwt.sign(
@@ -1361,6 +1521,9 @@ app.post("/api/student/login", async (req, res) => {
     res.json({
       token,
       enrollmentNo,
+      studentName: member.name || "",
+      grade: member.grade || "",
+      section: member.section || "",
       memberRole: member.role,
       clubId,
       clubInfo,
@@ -1382,11 +1545,16 @@ app.get("/api/student/me", requireStudentAuth, async (req, res) => {
       return res.status(403).json({ error: "Membership is inactive or revoked." });
     }
     const allMembers = sortMembersByRole(await ClubMember.find({ clubId, status: "active" }).lean());
-    const president = allMembers.find(m => m.role === "president")?.enrollmentNo || null;
-    const vicePresident = allMembers.find(m => m.role === "vice_president")?.enrollmentNo || null;
+    const presM = allMembers.find(m => m.role === "president");
+    const vpM = allMembers.find(m => m.role === "vice_president");
+    const president = presM ? (presM.name ? `${presM.name} (${presM.enrollmentNo})` : presM.enrollmentNo) : null;
+    const vicePresident = vpM ? (vpM.name ? `${vpM.name} (${vpM.enrollmentNo})` : vpM.enrollmentNo) : null;
 
     res.json({
       enrollmentNo,
+      studentName: member.name || "",
+      grade: member.grade || "",
+      section: member.section || "",
       memberRole: member.role,
       clubId,
       clubInfo: resolveClubMeta(clubId),
@@ -1562,6 +1730,469 @@ app.delete("/api/mentor/members/:enrollmentNo", requireAuth, async (req, res) =>
     const result = await ClubMember.deleteOne({ clubId, enrollmentNo });
     if (!result.deletedCount) return res.status(404).json({ error: "Member not found." });
     res.json({ message: `Removed ${enrollmentNo} from the club roster.` });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── Club Communication: Tasks, Group/Direct Messages & Polls ─────────────────
+
+// GET /api/club-space/tasks — fetch tasks visible to mentor or student
+app.get("/api/club-space/tasks", requireClubParticipant, async (req, res) => {
+  try {
+    await connectDB();
+    const { clubId, kind, enrollmentNo } = req.participant;
+    const query = kind === "mentor"
+      ? { clubId }
+      : { clubId, $or: [{ assignedTo: "all" }, { assignedTo: enrollmentNo }] };
+    const tasks = await ClubTask.find(query).sort({ createdAt: -1 }).lean();
+    const totalActiveMembers = await ClubMember.countDocuments({ clubId, status: "active" });
+
+    const enriched = tasks.map(t => {
+      const doneList = Array.isArray(t.completedBy) ? t.completedBy : [];
+      const studentDone = kind === "student"
+        ? doneList.some(c => c.enrollmentNo === enrollmentNo)
+        : false;
+      return {
+        ...t,
+        studentDone,
+        completedCount: doneList.length,
+        totalActiveMembers
+      };
+    });
+    res.json({ tasks: enriched });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/mentor/tasks — mentor assigns a task to whole club or one student
+app.post("/api/mentor/tasks", requireAuth, async (req, res) => {
+  try {
+    await connectDB();
+    const clubId = req.mentor.clubId.toLowerCase();
+    const title = String(req.body?.title || "").trim();
+    const description = String(req.body?.description || "").trim();
+    const rawTarget = String(req.body?.assignedTo || "all").trim();
+    const dueDate = String(req.body?.dueDate || "").trim();
+    const priority = req.body?.priority === "high" ? "high" : "normal";
+
+    if (!title) return res.status(400).json({ error: "Task title is required." });
+
+    let assignedTo = "all";
+    let assignedToName = "All Members";
+    if (rawTarget && rawTarget.toLowerCase() !== "all") {
+      const enroll = normalizeEnrollmentNo(rawTarget);
+      const member = await ClubMember.findOne({ clubId, enrollmentNo: enroll }).lean();
+      if (!member) return res.status(404).json({ error: "Selected student not found in club roster." });
+      assignedTo = member.enrollmentNo;
+      assignedToName = member.name ? `${member.name} (${member.enrollmentNo})` : member.enrollmentNo;
+    }
+
+    const task = await ClubTask.create({
+      clubId,
+      title,
+      description,
+      assignedTo,
+      assignedToName,
+      dueDate,
+      priority,
+      status: "todo",
+      completedBy: [],
+      createdByLabel: req.mentor.mentorName || "Club Mentor",
+      createdAt: new Date().toISOString()
+    });
+    res.status(201).json({ task, message: `Task assigned to ${assignedToName}.` });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PATCH /api/club-space/tasks/:id — mentor updates status or student marks complete/in-progress
+app.patch("/api/club-space/tasks/:id", requireClubParticipant, async (req, res) => {
+  try {
+    await connectDB();
+    const { clubId, kind, enrollmentNo, name } = req.participant;
+    const task = await ClubTask.findOne({ _id: req.params.id, clubId });
+    if (!task) return res.status(404).json({ error: "Task not found." });
+
+    const nextStatus = req.body?.status;
+    if (!["todo", "in_progress", "done"].includes(nextStatus)) {
+      return res.status(400).json({ error: "Invalid task status." });
+    }
+    const submissionNote = String(req.body?.note || "").trim().slice(0, 500);
+
+    if (kind === "mentor") {
+      task.status = nextStatus;
+      await task.save();
+      return res.json({ task });
+    }
+
+    if (task.assignedTo !== "all" && task.assignedTo !== enrollmentNo) {
+      return res.status(403).json({ error: "You can only update tasks assigned to you." });
+    }
+
+    if (task.assignedTo === "all") {
+      task.completedBy = (task.completedBy || []).filter(c => c.enrollmentNo !== enrollmentNo);
+      if (nextStatus === "done") {
+        task.completedBy.push({ enrollmentNo, name, note: submissionNote, completedAt: new Date().toISOString() });
+      }
+    } else {
+      task.status = nextStatus;
+      task.completedBy = nextStatus === "done"
+        ? [{ enrollmentNo, name, note: submissionNote, completedAt: new Date().toISOString() }]
+        : [];
+    }
+    await task.save();
+    res.json({ task });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/mentor/tasks/:id — mentor removes a task
+app.delete("/api/mentor/tasks/:id", requireAuth, async (req, res) => {
+  try {
+    await connectDB();
+    const clubId = req.mentor.clubId.toLowerCase();
+    const resDel = await ClubTask.deleteOne({ _id: req.params.id, clubId });
+    if (!resDel.deletedCount) return res.status(404).json({ error: "Task not found." });
+    res.json({ message: "Task removed." });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/student/peers — active club members the student can message
+app.get("/api/student/peers", requireStudentAuth, async (req, res) => {
+  try {
+    await connectDB();
+    const clubId = req.student.clubId.toLowerCase();
+    const myEnroll = normalizeEnrollmentNo(req.student.enrollmentNo);
+    const members = await ClubMember.find({ clubId, status: { $ne: "revoked" } })
+      .sort({ name: 1, enrollmentNo: 1 })
+      .lean();
+    const peers = members
+      .filter(m => normalizeEnrollmentNo(m.enrollmentNo) !== myEnroll)
+      .map(m => ({
+        enrollmentNo: m.enrollmentNo,
+        name: m.name || m.enrollmentNo,
+        grade: m.grade || "",
+        section: m.section || "",
+        memberRole: m.memberRole || "member"
+      }));
+    res.json({ peers });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/mentor/direct-threads — summary of direct student threads for mentor inbox
+app.get("/api/mentor/direct-threads", requireAuth, async (req, res) => {
+  try {
+    await connectDB();
+    const clubId = req.mentor.clubId.toLowerCase();
+    const directMsgs = await ClubMessage.find({ clubId, channel: "direct" }).sort({ createdAt: -1 }).lean();
+    const threadMap = new Map();
+    for (const m of directMsgs) {
+      if (!threadMap.has(m.threadEnrollmentNo)) {
+        const preview = m.body || (m.attachment?.name ? `📎 ${m.attachment.name}` : "");
+        threadMap.set(m.threadEnrollmentNo, {
+          enrollmentNo: m.threadEnrollmentNo,
+          lastMessage: preview,
+          lastSenderRole: m.senderRole,
+          lastAt: m.createdAt,
+          count: 0
+        });
+      }
+      threadMap.get(m.threadEnrollmentNo).count += 1;
+    }
+    res.json({ threads: Array.from(threadMap.values()) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/mentor/peer-threads — summary of all student-to-student threads broadcasted to mentors
+app.get("/api/mentor/peer-threads", requireAuth, async (req, res) => {
+  try {
+    await connectDB();
+    const clubId = req.mentor.clubId.toLowerCase();
+    const peerMsgs = await ClubMessage.find({ clubId, channel: "peer" }).sort({ createdAt: -1 }).lean();
+    const threadMap = new Map();
+    for (const m of peerMsgs) {
+      const key = m.threadEnrollmentNo;
+      if (!key) continue;
+      if (!threadMap.has(key)) {
+        const names = [m.senderName || m.senderId, m.recipientName || m.recipientId].filter(Boolean);
+        const preview = m.body || (m.attachment?.name ? `📎 ${m.attachment.name}` : "");
+        threadMap.set(key, {
+          threadId: key,
+          label: Array.from(new Set(names)).join(" ↔ "),
+          lastMessage: preview,
+          lastSenderName: m.senderName,
+          lastAt: m.createdAt,
+          count: 0
+        });
+      }
+      threadMap.get(key).count += 1;
+    }
+    res.json({ threads: Array.from(threadMap.values()) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/club-space/messages — group chat, direct 1-on-1, or broadcasted peer messages
+app.get("/api/club-space/messages", requireClubParticipant, async (req, res) => {
+  try {
+    await connectDB();
+    const { clubId, kind, enrollmentNo } = req.participant;
+    const rawChan = String(req.query.channel || "group");
+    const channel = rawChan === "direct" ? "direct" : rawChan === "peer" ? "peer" : "group";
+
+    if (channel === "group") {
+      const messages = await ClubMessage.find({ clubId, channel: "group" }).sort({ createdAt: 1 }).limit(150).lean();
+      return res.json({ channel: "group", messages });
+    }
+
+    if (channel === "peer") {
+      if (kind === "student") {
+        const peerId = normalizeEnrollmentNo(req.query.peerEnrollmentNo || "");
+        if (!peerId || peerId === enrollmentNo) {
+          return res.json({ channel: "peer", threadId: "", messages: [] });
+        }
+        const pairKey = [enrollmentNo, peerId].sort().join("::");
+        const messages = await ClubMessage.find({ clubId, channel: "peer", threadEnrollmentNo: pairKey })
+          .sort({ createdAt: 1 })
+          .limit(150)
+          .lean();
+        return res.json({ channel: "peer", threadId: pairKey, messages });
+      }
+      // Mentor oversight: view specific peer thread or all broadcasted peer messages
+      const threadId = String(req.query.threadId || "").trim();
+      const filter = threadId ? { clubId, channel: "peer", threadEnrollmentNo: threadId } : { clubId, channel: "peer" };
+      const messages = await ClubMessage.find(filter).sort({ createdAt: 1 }).limit(200).lean();
+      return res.json({ channel: "peer", threadId, messages });
+    }
+
+    const threadId = kind === "student"
+      ? enrollmentNo
+      : normalizeEnrollmentNo(req.query.enrollmentNo || "");
+    if (!threadId) return res.json({ channel: "direct", threadEnrollmentNo: "", messages: [] });
+
+    const messages = await ClubMessage.find({ clubId, channel: "direct", threadEnrollmentNo: threadId })
+      .sort({ createdAt: 1 })
+      .limit(150)
+      .lean();
+    res.json({ channel: "direct", threadEnrollmentNo: threadId, messages });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/club-space/upload — upload a file attachment for club chat (students & mentors)
+app.post("/api/club-space/upload", requireClubParticipant, (req, res) => {
+  chatFileUpload.single("file")(req, res, (err) => {
+    if (err) {
+      return res.status(400).json({ error: err.message || "File upload failed (max 15MB)." });
+    }
+    if (!req.file) {
+      return res.status(400).json({ error: "No file attached." });
+    }
+    res.status(201).json({
+      attachment: {
+        url: `/uploads/chat_files/${req.file.filename}`,
+        name: req.file.originalname || req.file.filename,
+        size: req.file.size || 0,
+        mimeType: req.file.mimetype || "application/octet-stream"
+      }
+    });
+  });
+});
+
+// POST /api/club-space/messages — send a group, direct, or broadcasted peer message (with optional file attachment)
+app.post("/api/club-space/messages", requireClubParticipant, async (req, res) => {
+  try {
+    await connectDB();
+    const { clubId, kind, enrollmentNo, name, badge } = req.participant;
+    const rawChan = String(req.body?.channel || "group");
+    const channel = rawChan === "direct" ? "direct" : rawChan === "peer" ? "peer" : "group";
+    const body = String(req.body?.body || "").trim();
+    const rawAtt = req.body?.attachment;
+    const attachment = rawAtt && typeof rawAtt === "object" && String(rawAtt.url || "").startsWith("/uploads/chat_files/")
+      ? {
+          url: String(rawAtt.url),
+          name: String(rawAtt.name || "attachment").slice(0, 180),
+          size: Number(rawAtt.size) || 0,
+          mimeType: String(rawAtt.mimeType || "application/octet-stream").slice(0, 120)
+        }
+      : undefined;
+
+    if (!body && !attachment) return res.status(400).json({ error: "Message or file attachment cannot be empty." });
+    if (body.length > 1000) return res.status(400).json({ error: "Message is too long (max 1000 characters)." });
+
+    let threadEnrollmentNo = "";
+    let recipientId = "";
+    let recipientName = "";
+
+    if (channel === "direct") {
+      threadEnrollmentNo = kind === "student"
+        ? enrollmentNo
+        : normalizeEnrollmentNo(req.body?.threadEnrollmentNo || "");
+      if (!threadEnrollmentNo) {
+        return res.status(400).json({ error: "Select a student to message." });
+      }
+    } else if (channel === "peer") {
+      if (kind !== "student") {
+        return res.status(403).json({ error: "Peer chat is for student-to-student messages (broadcasted to mentors)." });
+      }
+      const peerId = normalizeEnrollmentNo(req.body?.recipientEnrollmentNo || "");
+      if (!peerId || peerId === enrollmentNo) {
+        return res.status(400).json({ error: "Select another club member to message." });
+      }
+      const peerDoc = await ClubMember.findOne({ clubId, enrollmentNo: peerId, status: { $ne: "revoked" } }).lean();
+      if (!peerDoc) {
+        return res.status(404).json({ error: "Selected club member not found." });
+      }
+      threadEnrollmentNo = [enrollmentNo, peerId].sort().join("::");
+      recipientId = peerId;
+      recipientName = peerDoc.name || peerId;
+    }
+
+    const msg = await ClubMessage.create({
+      clubId,
+      channel,
+      threadEnrollmentNo,
+      senderRole: kind,
+      senderId: enrollmentNo,
+      senderName: name,
+      senderBadge: badge,
+      recipientId,
+      recipientName,
+      body,
+      attachment,
+      pinned: false,
+      createdAt: new Date().toISOString()
+    });
+    res.status(201).json({ message: msg });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PATCH /api/mentor/messages/:id/pin — pin or unpin a group message
+app.patch("/api/mentor/messages/:id/pin", requireAuth, async (req, res) => {
+  try {
+    await connectDB();
+    const clubId = req.mentor.clubId.toLowerCase();
+    const msg = await ClubMessage.findOne({ _id: req.params.id, clubId, channel: "group" });
+    if (!msg) return res.status(404).json({ error: "Message not found." });
+    msg.pinned = !msg.pinned;
+    await msg.save();
+    res.json({ message: msg });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/mentor/messages/:id — mentor removes a message
+app.delete("/api/mentor/messages/:id", requireAuth, async (req, res) => {
+  try {
+    await connectDB();
+    const clubId = req.mentor.clubId.toLowerCase();
+    const del = await ClubMessage.deleteOne({ _id: req.params.id, clubId });
+    if (!del.deletedCount) return res.status(404).json({ error: "Message not found." });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/club-space/polls — list active polls
+app.get("/api/club-space/polls", requireClubParticipant, async (req, res) => {
+  try {
+    await connectDB();
+    const { clubId, enrollmentNo } = req.participant;
+    const polls = await ClubPoll.find({ clubId }).sort({ createdAt: -1 }).lean();
+    const formatted = polls.map(p => {
+      const totalVotes = (p.options || []).reduce((sum, o) => sum + (o.votes?.length || 0), 0);
+      return {
+        ...p,
+        totalVotes,
+        options: (p.options || []).map(o => ({
+          id: o.id,
+          label: o.label,
+          voteCount: o.votes?.length || 0,
+          votedByMe: (o.votes || []).includes(enrollmentNo)
+        }))
+      };
+    });
+    res.json({ polls: formatted });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/mentor/polls — mentor creates a quick club poll
+app.post("/api/mentor/polls", requireAuth, async (req, res) => {
+  try {
+    await connectDB();
+    const clubId = req.mentor.clubId.toLowerCase();
+    const question = String(req.body?.question || "").trim();
+    const rawOptions = Array.isArray(req.body?.options) ? req.body.options : [];
+    const cleanOptions = rawOptions.map(o => String(o || "").trim()).filter(Boolean).slice(0, 5);
+
+    if (!question) return res.status(400).json({ error: "Poll question is required." });
+    if (cleanOptions.length < 2) return res.status(400).json({ error: "Provide at least 2 poll options." });
+
+    const poll = await ClubPoll.create({
+      clubId,
+      question,
+      options: cleanOptions.map((label, idx) => ({ id: `opt_${idx + 1}`, label, votes: [] })),
+      createdBy: req.mentor.mentorName || "Club Mentor",
+      closed: false,
+      createdAt: new Date().toISOString()
+    });
+    res.status(201).json({ poll });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/student/polls/:id/vote — student votes (or switches vote) on a poll
+app.post("/api/student/polls/:id/vote", requireStudentAuth, async (req, res) => {
+  try {
+    await connectDB();
+    const { clubId, enrollmentNo } = req.student;
+    const optionId = String(req.body?.optionId || "");
+    const poll = await ClubPoll.findOne({ _id: req.params.id, clubId: clubId.toLowerCase() });
+    if (!poll) return res.status(404).json({ error: "Poll not found." });
+
+    let found = false;
+    poll.options.forEach(opt => {
+      opt.votes = (opt.votes || []).filter(v => v !== enrollmentNo);
+      if (opt.id === optionId) {
+        opt.votes.push(enrollmentNo);
+        found = true;
+      }
+    });
+    if (!found) return res.status(400).json({ error: "Invalid poll option." });
+    await poll.save();
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/mentor/polls/:id — mentor deletes a poll
+app.delete("/api/mentor/polls/:id", requireAuth, async (req, res) => {
+  try {
+    await connectDB();
+    const clubId = req.mentor.clubId.toLowerCase();
+    const del = await ClubPoll.deleteOne({ _id: req.params.id, clubId });
+    if (!del.deletedCount) return res.status(404).json({ error: "Poll not found." });
+    res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

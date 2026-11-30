@@ -6,6 +6,7 @@
   <title>Concept 2 — Kinetic Curtains | Cambridge Court World School</title>
   
   <link rel="icon" href="images/favicon.jpg" type="image/jpeg">
+  <link rel="stylesheet" href="parabolic-motion.css" />
   <link rel="stylesheet" href="fonts/fonts.css" onerror="this.onerror=null;">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -318,7 +319,7 @@
   <main class="c2-curtains-stage">
 
     <!-- Slice 1: WHITE (GUEST / EXPLORER) -->
-    <a href="explore.html" class="c2-slice slice-white js-explore-trigger">
+    <a href="explore.html" class="c2-slice slice-white js-explore-trigger" data-para-waves="light" data-para-size="compact" data-trans-color="#1b2a3a" data-trans-label="Exploring Clubs...">
       <div class="slice-body">
         <h1 class="slice-title">EXPLORE</h1>
         <span class="slice-subtitle">Just Visiting</span>
@@ -326,7 +327,7 @@
     </a>
 
     <!-- Slice 2: CRIMSON (STUDENT / BELONG) -->
-    <a href="student.html" class="c2-slice slice-crimson js-student-trigger">
+    <a href="student.html" class="c2-slice slice-crimson js-student-trigger" data-para-waves="crimson" data-para-size="compact" data-trans-color="#8b1d2c" data-trans-label="Entering Student Portal...">
       <div class="slice-body">
         <h2 class="slice-title">BELONG</h2>
         <span class="slice-subtitle">Enrolled Student</span>
@@ -334,7 +335,7 @@
     </a>
 
     <!-- Slice 3: NAVY (FACULTY / LEAD) -->
-    <a href="backend/portal/mentor.html" class="c2-slice slice-navy js-mentor-trigger">
+    <a href="portal/mentor.html" class="c2-slice slice-navy js-mentor-trigger" data-para-waves="navy" data-para-size="compact" data-trans-color="#1b2a3a" data-trans-label="Entering Mentor Portal...">
       <div class="slice-body">
         <h2 class="slice-title">LEAD</h2>
         <span class="slice-subtitle">Club Mentor</span>
@@ -344,5 +345,6 @@
   </main>
 
   <script src="kinetic-portal.js"></script>
+  <script src="page-transitions.js"></script>
 </body>
 </html>

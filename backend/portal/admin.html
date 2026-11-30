@@ -7,7 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Syne:wght@600;700;800&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
   <link rel="icon" href="/images/favicon.jpg" type="image/jpeg">
-  <link rel="stylesheet" href="portal-theme.css">
+  <link rel="stylesheet" href="/portal/portal-theme.css">
+  <link rel="stylesheet" href="/parabolic-motion.css">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -46,7 +47,7 @@
       position: relative;
       margin-bottom: 32px;
     }
-    .logo-ring img { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; box-shadow: 0 12px 40px rgba(0,0,0,0.4); }
+    .logo-ring img { width: 96px; height: 96px; border-radius: 50%; background: #ffffff; padding: 10px; object-fit: contain; box-shadow: 0 12px 40px rgba(0,0,0,0.4); }
 
     .left-title {
       font-family: 'Syne', sans-serif;
@@ -171,8 +172,8 @@
     @media (max-width: 860px) {
       body.login-mode { flex-direction: column; overflow: auto; }
       .left-panel { min-height: auto; padding: 36px 24px 32px; flex: none; }
-      .logo-ring { width: 100px; height: 100px; margin-bottom: 20px; }
-      .logo-ring img { width: 66px; height: 66px; }
+      .logo-ring { width: 104px; height: 104px; margin-bottom: 20px; }
+      .logo-ring img { width: 74px; height: 74px; padding: 8px; }
       .left-title { font-size: 1.7rem; }
       .left-subtitle { display: none; }
       .right-panel { width: 100%; min-height: auto; padding: 32px 24px 44px; }
@@ -702,7 +703,7 @@
   <div id="loginScreen" style="display:contents">
 
     <!-- LEFT PANEL -->
-    <div class="left-panel">
+    <div class="left-panel" data-para-waves="crimson" data-para-size="hero">
       <div class="logo-ring">
         <img src="/images/favicon.jpg" alt="CCWS Logo" />
       </div>
@@ -718,7 +719,7 @@
 
     <!-- RIGHT PANEL -->
     <div class="right-panel">
-      <a href="../explore.html" class="back-link">
+      <a href="/explore.html" class="back-link">
         Back to CambridgeClubs
       </a>
 
@@ -789,7 +790,7 @@
     <header>
       <div class="header-left">
         <div class="logo-dash">
-          <img src="/images/favicon.jpg" alt="Logo" style="width:28px; height:28px; border-radius:50%; object-fit:cover;">
+          <img src="/images/favicon.jpg" alt="Logo" style="width:32px; height:32px; border-radius:50%; background:#ffffff; padding:3px; object-fit:contain; border:1px solid #e2e8f0;">
           CAMBRIDGE<span>CLUBS</span><span class="admin-badge">Admin</span>
         </div>
       </div>
@@ -1623,6 +1624,7 @@
     _s.textContent = '@keyframes spin { to { transform: rotate(360deg); } }';
     document.head.appendChild(_s);
   </script>
-  <script src="../nav-previews.js"></script>
+  <script src="/nav-previews.js"></script>
+  <script src="/page-transitions.js"></script>
 </body>
 </html>

@@ -7,7 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Syne:wght@600;700;800&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
   <link rel="icon" href="/images/favicon.jpg" type="image/jpeg">
-  <link rel="stylesheet" href="portal-theme.css">
+  <link rel="stylesheet" href="/portal/portal-theme.css">
+  <link rel="stylesheet" href="/parabolic-motion.css">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -49,9 +50,11 @@
     }
 
     .logo-ring img {
-      width: 90px; height: 90px;
+      width: 102px; height: 102px;
       border-radius: 50%;
-      object-fit: cover;
+      background: #ffffff;
+      padding: 11px;
+      object-fit: contain;
       box-shadow: 0 12px 40px rgba(0,0,0,0.3);
     }
 
@@ -403,8 +406,8 @@
     @media (max-width: 860px) {
       body { flex-direction: column; overflow: auto; }
       .left-panel { min-height: auto; padding: 36px 24px 32px; flex: none; }
-      .logo-ring { width: 100px; height: 100px; margin-bottom: 20px; }
-      .logo-ring img { width: 66px; height: 66px; }
+      .logo-ring { width: 104px; height: 104px; margin-bottom: 20px; }
+      .logo-ring img { width: 76px; height: 76px; padding: 8px; }
       .left-title { font-size: 1.7rem; }
       .left-subtitle { display: none; }
       .right-panel { width: 100%; min-height: auto; padding: 32px 24px 44px; }
@@ -428,7 +431,7 @@
 <body>
 
   <!-- ── LEFT PANEL ─────────────────────────────────── -->
-  <div class="left-panel">
+  <div class="left-panel" data-para-waves="navy" data-para-size="hero">
     <div class="logo-ring">
       <img src="/images/favicon.jpg" alt="CCWS Logo" />
     </div>
@@ -444,7 +447,7 @@
 
   <!-- ── RIGHT PANEL ─────────────────────────────────── -->
   <div class="right-panel">
-    <a href="../explore.html" class="back-link">
+    <a href="/explore.html" class="back-link">
       Back to CambridgeClubs
     </a>
 
@@ -520,9 +523,26 @@
   <script>
     const API = '';
     const form = document.getElementById('loginForm');
+    const clubSelectEl = document.getElementById('clubSelect');
     const btn  = document.getElementById('loginBtn');
     const errBox  = document.getElementById('errorMsg');
     const errText = document.getElementById('errorText');
+
+    function syncLoginClubWaves() {
+      const cid = clubSelectEl ? clubSelectEl.value : '';
+      if (window.ccwsApplyClubTheme) {
+        window.ccwsApplyClubTheme(cid || 'mentor');
+      }
+      const lp = document.querySelector('.left-panel');
+      if (lp && cid && window.ccwsResolveClubColor) {
+        const hex = window.ccwsResolveClubColor(cid);
+        lp.style.setProperty('background', `linear-gradient(155deg, #162535 12%, ${hex} 115%)`, 'important');
+      }
+    }
+    if (clubSelectEl) {
+      clubSelectEl.addEventListener('change', syncLoginClubWaves);
+    }
+    window.addEventListener('DOMContentLoaded', syncLoginClubWaves);
 
     form.addEventListener('submit', async e => {
       e.preventDefault();
@@ -549,7 +569,11 @@
         localStorage.setItem('cc_clubName',   data.clubName);
         localStorage.setItem('cc_mentorName', data.mentorName);
 
-        window.location.href = 'dashboard.html';
+        if (window.ccwsNavigateWithWave) {
+          window.ccwsNavigateWithWave('dashboard.html', { label: 'Opening Mentor Workspace...', color: '#1b2a3a' });
+        } else {
+          window.location.href = 'dashboard.html';
+        }
       } catch (ex) {
         errText.textContent = ex.message;
         errBox.classList.add('show');
@@ -563,6 +587,7 @@
     style.textContent = '@keyframes spin { to { transform: rotate(360deg); } }';
     document.head.appendChild(style);
   </script>
-  <script src="../nav-previews.js"></script>
+  <script src="/nav-previews.js"></script>
+  <script src="/page-transitions.js"></script>
 </body>
 </html>

@@ -6,8 +6,9 @@
   <title>Student Member Portal — Cambridge Court World School</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
   <link rel="icon" href="images/favicon.jpg" type="image/jpeg" />
+  <link rel="stylesheet" href="parabolic-motion.css" />
 
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -90,11 +91,11 @@
     }
 
     .hero-title {
-      font-family: 'Syne', sans-serif;
-      font-size: clamp(34px, 4.2vw, 50px);
-      font-weight: 700;
-      line-height: 1.06;
-      letter-spacing: -0.015em;
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      font-size: clamp(32px, 4vw, 46px);
+      font-weight: 800;
+      line-height: 1.08;
+      letter-spacing: -0.025em;
       margin-bottom: 18px;
     }
 
@@ -262,24 +263,205 @@
       75% { transform: translateX(5px); }
     }
 
-    /* ─── AUTHENTICATED STUDENT MEMBER SPACE ─── */
-    .member-hub {
-      display: none;
-      max-width: 560px;
+    /* ─── AUTHENTICATED FULL-WIDTH STUDENT WORKSPACE (MATCHES MENTOR PORTAL) ─── */
+    body.dashboard-mode {
+      display: block;
+      background: #F8FAFC;
+      color: #0F172A;
+    }
+    body.dashboard-mode .left-panel {
+      display: none !important;
+    }
+    body.dashboard-mode .right-panel {
+      display: block;
       width: 100%;
-      margin: 0 auto;
-      animation: snapIn 0.3s var(--snap) both;
+      max-width: none;
+      padding: 0;
+      background: #F8FAFC;
+      overflow: visible;
     }
 
-    .hub-topbar {
+    .member-hub {
+      display: none;
+      width: 100%;
+      max-width: none;
+      margin: 0;
+      min-height: 100vh;
+      background: #F8FAFC;
+    }
+
+    .student-dash-header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid #E2E8F0;
+    }
+    .s-header-inner {
+      width: 100%;
+      max-width: 100%;
+      margin: 0;
+      padding: 0 28px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      box-sizing: border-box;
+    }
+    .s-header-logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      font-weight: 800;
+      font-size: 1.25rem;
+      letter-spacing: -0.025em;
+      color: #0F172A;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .s-header-logo img {
+      width: 36px;
+      height: 36px;
+    }
+    .s-header-logo span { color: var(--club-color, #8B1D2C); font-weight: 800; }
+    .s-header-sub {
+      font-family: 'Inter', sans-serif;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--club-color, #475569);
+      border-left: 1px solid #E2E8F0;
+      padding-left: 11px;
+      margin-left: 1px;
+    }
+    .s-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .s-head-action-btn {
+      font-family: 'Inter', 'DM Sans', sans-serif;
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: #475569;
+      text-decoration: none;
+      padding: 6px 13px;
+      border-radius: 7px;
+      border: 1px solid #E2E8F0;
+      background: #fff;
+      cursor: pointer;
+      transition: all 0.15s var(--snap, ease);
+      white-space: nowrap;
+    }
+    .s-head-action-btn:hover {
+      color: #0F172A;
+      border-color: #CBD5E1;
+      background: #F8FAFC;
+    }
+    .s-signout-btn:hover {
+      border-color: #FECACA;
+      color: #991B1B;
+      background: #FEF2F2;
+    }
+    .dash-tabs-bar {
+      max-width: 1150px;
+      margin: 18px auto 0;
+      padding: 0 24px;
+      display: flex;
+      gap: 24px;
+      border-bottom: 1px solid #E2E8F0;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .dash-tabs-bar::-webkit-scrollbar { display: none; }
+    .dash-tab-btn {
+      padding: 10px 2px 12px;
+      border: none;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      background: transparent;
+      color: #64748B;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.14s ease, border-color 0.14s ease;
+    }
+    .dash-tab-btn:hover { color: #0F172A; }
+    .dash-tab-btn.is-active {
+      color: #0F172A;
+      font-weight: 700;
+      border-bottom-color: var(--club-color, #8B1D2C);
+    }
+    .student-workspace-wrap {
+      max-width: 1150px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    .s-panel-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-top: 2.5px solid var(--club-color, #8B1D2C);
+      border-radius: 12px;
+      padding: 20px 22px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      margin-bottom: 20px;
+    }
+    .s-panel-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      flex-wrap: wrap;
-      padding-bottom: 18px;
-      border-bottom: 1.5px solid #e2e8f0;
-      margin-bottom: 22px;
+      margin-bottom: 14px;
+    }
+    .s-panel-title {
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #0F172A;
+    }
+    .s-act-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 16px;
+    }
+    .s-act-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .s-act-img {
+      width: 100%;
+      height: 165px;
+      object-fit: cover;
+      background: #F1F5F9;
+      display: block;
+    }
+    .s-act-body { padding: 14px 16px; flex: 1; }
+    .s-act-title { font-weight: 700; font-size: 0.94rem; color: #0F172A; margin-bottom: 4px; }
+    .s-act-meta { font-size: 0.75rem; color: var(--club-color, #8B1D2C); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px; }
+    .s-act-desc { font-size: 0.82rem; color: #475569; line-height: 1.45; }
+    .s-task-note-input {
+      margin-top: 8px;
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid #CBD5E1;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 12.5px;
+      outline: none;
+    }
+    .s-task-note-input:focus { border-color: var(--club-color, #1B2A3A); }
+    @media (max-width: 760px) {
+      .s-header-inner { padding: 8px 16px; height: auto; flex-wrap: wrap; }
+      .student-workspace-wrap { padding: 16px; }
     }
 
     .hub-id-row {
@@ -301,12 +483,12 @@
     }
 
     .role-chip {
-      font-size: 12px;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      padding: 6px 12px;
-      border-radius: 8px;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      padding: 2px 7px;
+      border-radius: 999px;
     }
 
     .role-chip.president {
@@ -328,14 +510,14 @@
     }
 
     .logout-btn {
-      padding: 8px 14px;
+      padding: 6px 13px;
       border-radius: 8px;
-      border: 1.5px solid #cbd5e1;
-      background: #ffffff;
-      color: var(--ccws-navy);
-      font-family: 'DM Sans', sans-serif;
-      font-size: 13px;
-      font-weight: 700;
+      border: 1px solid #E2E8F0;
+      background: #FFFFFF;
+      color: #334155;
+      font-family: 'Inter', 'DM Sans', sans-serif;
+      font-size: 0.8rem;
+      font-weight: 500;
       cursor: pointer;
       transition: all 0.16s var(--snap);
     }
@@ -417,8 +599,8 @@
     }
 
     .hub-stat-value {
-      font-family: 'Syne', sans-serif;
-      font-size: 16px;
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      font-size: 15.5px;
       font-weight: 700;
       color: var(--ccws-navy);
       word-break: break-word;
@@ -501,12 +683,211 @@
     .cc-select-option:hover { background: #1B2A3A; color: #ffffff; }
     .cc-select-check { width: 15px; height: 15px; opacity: 0; }
     .cc-select-option.is-selected .cc-select-check { opacity: 1; }
+
+    /* ── Authenticated Student Hub Workspace (Tasks, Polls, Chat) ── */
+    .member-hub { width: 100%; max-width: none; }
+    .hub-tabs {
+      display: flex; gap: 8px; flex-wrap: wrap;
+      border-bottom: 1.5px solid #e2e8f0; margin-bottom: 18px; padding-bottom: 10px;
+    }
+    .hub-tab-btn {
+      padding: 7px 14px; border-radius: 8px; border: 1px solid #cbd5e1;
+      background: #ffffff; color: #334155; font-family: inherit; font-size: 13px;
+      font-weight: 600; cursor: pointer; transition: all 0.14s ease;
+    }
+    .hub-tab-btn:hover { border-color: var(--club-color, var(--ccws-navy)); color: var(--club-color, var(--ccws-navy)); }
+    .hub-tab-btn.is-active { background: var(--club-color, var(--ccws-navy)); border-color: var(--club-color, var(--ccws-navy)); color: #ffffff; }
+
+    .s-task-item {
+      padding: 14px 16px; border: 1.5px solid #e2e8f0; border-radius: 12px;
+      background: #ffffff; margin-bottom: 10px;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+    }
+    .s-task-item.is-done { background: #f8fafc; opacity: 0.85; }
+    .s-task-title { font-size: 14.5px; font-weight: 700; color: var(--ccws-navy); }
+    .s-task-desc { font-size: 13px; color: #475569; margin-top: 4px; line-height: 1.45; }
+    .s-task-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .s-chip {
+      font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px;
+      background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0;
+    }
+    .s-chip.high { background: #fef2f2; color: #991b1b; border-color: #fca5a5; }
+    .s-task-btn {
+      padding: 7px 12px; border-radius: 8px; border: 1.5px solid var(--ccws-navy);
+      background: #ffffff; color: var(--ccws-navy); font-family: inherit;
+      font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
+    }
+    .s-task-btn.is-done { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
+
+    .s-poll-box {
+      padding: 16px; border: 1.5px solid #e2e8f0; border-radius: 12px;
+      background: #ffffff; margin-bottom: 16px;
+    }
+    .s-poll-opt {
+      position: relative; width: 100%; margin-top: 8px; padding: 9px 12px;
+      border: 1.5px solid #cbd5e1; border-radius: 9px; background: #ffffff;
+      font-family: inherit; font-size: 13px; text-align: left; cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center; overflow: hidden;
+    }
+    .s-poll-opt.is-voted { border-color: var(--ccws-crimson); font-weight: 700; }
+    .s-poll-fill { position: absolute; inset: 0 auto 0 0; background: rgba(27, 42, 58, 0.08); pointer-events: none; }
+
+    /* 2-Pane Student Messaging Inbox (Matches Mentor Workspace) */
+    .s-inbox-shell {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      min-height: 540px;
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-top: 2.5px solid var(--club-color, #8B1D2C);
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      overflow: hidden;
+    }
+    .s-inbox-sidebar {
+      border-right: 1px solid #E2E8F0;
+      background: #F8FAFC;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      max-height: 600px;
+    }
+    .s-inbox-side-label {
+      padding: 14px 16px 6px;
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #64748B;
+    }
+    .s-inbox-chan-btn {
+      width: 100%;
+      padding: 10px 16px;
+      border: none;
+      border-left: 3px solid transparent;
+      background: transparent;
+      text-align: left;
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    .s-inbox-chan-btn:hover { background: #EEF2F7; }
+    .s-inbox-chan-btn.is-active {
+      background: #FFFFFF;
+      border-left-color: var(--club-color, #8B1D2C);
+    }
+    .s-inbox-chan-name {
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #0F172A;
+    }
+    .s-inbox-chan-preview {
+      font-size: 0.75rem;
+      color: #64748B;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .s-inbox-main {
+      display: flex;
+      flex-direction: column;
+      height: 600px;
+      background: #FFFFFF;
+    }
+    .s-inbox-head {
+      padding: 16px 22px;
+      border-bottom: 1px solid #E2E8F0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #FFFFFF;
+    }
+    .s-inbox-title {
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: #0F172A;
+      margin: 0;
+    }
+    .s-inbox-sub {
+      font-size: 0.78rem;
+      color: #64748B;
+      margin: 2px 0 0;
+    }
+    @media (max-width: 860px) {
+      .s-inbox-shell { grid-template-columns: 1fr; }
+      .s-inbox-sidebar { max-height: 220px; border-right: none; border-bottom: 1px solid #E2E8F0; }
+    }
+    .s-chat-pinned {
+      padding: 9px 14px; background: #faecef; border-bottom: 1px solid rgba(139, 29, 44, 0.2);
+      font-size: 12.5px; color: var(--ccws-crimson); display: none;
+    }
+    .s-chat-feed {
+      flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .s-msg { display: flex; flex-direction: column; align-items: flex-start; max-width: 84%; }
+    .s-msg.is-me { align-self: flex-end; align-items: flex-end; }
+    .s-msg-meta { font-size: 11px; color: #64748b; margin-bottom: 3px; display: flex; gap: 6px; align-items: center; }
+    .s-msg-badge { padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; background: #f1f5f9; color: #334155; }
+    .s-msg-badge.mentor { background: var(--club-color, var(--ccws-navy)); color: #ffffff; }
+    .s-msg-bubble {
+      padding: 9px 12px; border-radius: 10px; background: #f8fafc;
+      border: 1px solid #e2e8f0; font-size: 13.5px; color: #0f172a; line-height: 1.45;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .s-msg.is-me .s-msg-bubble { background: var(--club-color, var(--ccws-navy)); border-color: var(--club-color, var(--ccws-navy)); color: #ffffff; }
+    .s-chat-form {
+      padding: 10px 12px; border-top: 1px solid #e2e8f0; background: #f8fafc;
+      display: flex; gap: 8px; align-items: center;
+    }
+    .s-chat-form input[type="text"] {
+      flex: 1; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px;
+      font-family: inherit; font-size: 13.5px; outline: none;
+    }
+    .s-chat-form input[type="text"]:focus { border-color: var(--club-color, var(--ccws-navy)); }
+    .s-chat-attach-btn {
+      padding: 8px 11px; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #ffffff;
+      color: #475569; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; transition: all 0.14s ease;
+    }
+    .s-chat-attach-btn:hover { border-color: var(--club-color, #1B2A3A); color: var(--club-color, #1B2A3A); }
+    .s-chat-send-btn {
+      padding: 9px 16px; border-radius: 8px; border: none; background: var(--club-color, var(--ccws-crimson));
+      color: #ffffff; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .s-attach-preview {
+      display: none; padding: 8px 14px; background: #f1f5f9; border-top: 1px solid #e2e8f0;
+      font-size: 12.5px; color: #0f172a; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .s-attach-preview button {
+      border: none; background: transparent; color: #64748b; font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+    .s-msg-att {
+      margin-top: 6px; display: flex; flex-direction: column; gap: 5px;
+    }
+    .s-msg-att-img {
+      max-width: 240px; max-height: 190px; border-radius: 8px; object-fit: cover; display: block;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+    }
+    .s-msg-att-file {
+      display: inline-flex; align-items: center; gap: 8px; padding: 7px 10px;
+      border-radius: 8px; background: rgba(255, 255, 255, 0.9); border: 1px solid rgba(15, 23, 42, 0.12);
+      color: #0f172a; text-decoration: none; font-size: 12.5px; font-weight: 600;
+    }
+    .s-msg-att-file:hover { text-decoration: underline; }
+    .s-msg-att-size { font-size: 11px; font-weight: 500; color: #64748b; }
   </style>
 </head>
 <body>
 
   <!-- Left Hero Panel -->
-  <aside class="left-panel">
+  <aside class="left-panel" data-para-waves="navy" data-para-size="hero">
     <a href="start.html" class="brand-top">
       <img src="images/ccws_badge.png" alt="CCWS Crest" class="brand-crest" />
       <div>
@@ -563,41 +944,146 @@
       </form>
     </div>
 
-    <!-- Authenticated Member Hub -->
+    <!-- Authenticated Full-Width Member Hub (Matches Mentor Workspace) -->
     <div class="member-hub" id="memberHub">
-      <div class="hub-topbar">
-        <div class="hub-id-row">
-          <span class="enroll-chip" id="hubEnrollment"></span>
-          <span class="role-chip member" id="hubRoleBadge">Member</span>
+      <header class="student-dash-header">
+        <div class="s-header-inner">
+          <a href="start.html" class="s-header-logo">
+            <img src="images/favicon.jpg" alt="CCWS" style="border-radius:50%; background:#ffffff; padding:2px; object-fit:contain;" />
+            <div>Cambridge<span>Clubs</span></div>
+          </a>
+          <div class="s-header-actions">
+            <a href="start.html" class="s-head-action-btn">Home</a>
+            <button type="button" class="s-head-action-btn s-signout-btn" id="studentLogoutBtn">Sign out</button>
+          </div>
         </div>
-        <button type="button" class="logout-btn" id="studentLogoutBtn">Sign out</button>
+      </header>
+
+      <div class="dash-tabs-bar">
+        <button type="button" class="dash-tab-btn is-active" id="sTabOverview" onclick="switchStudentTab('overview')">Overview</button>
+        <button type="button" class="dash-tab-btn" id="sTabTasks" onclick="switchStudentTab('tasks')">Tasks &amp; Polls</button>
+        <button type="button" class="dash-tab-btn" id="sTabChat" onclick="switchStudentTab('chat')">Group &amp; Mentor Chat</button>
+        <button type="button" class="dash-tab-btn" id="sTabActivities" onclick="switchStudentTab('activities')">Club Activities</button>
       </div>
 
-      <h2 class="hub-club-title" id="hubClubName">Club Space</h2>
-      <p class="hub-club-meta" id="hubClubMeta"></p>
+      <div class="student-workspace-wrap">
+        <!-- Tab 1: Overview Brief & Recent Club Activity -->
+        <div id="sViewOverview" class="para-tab-animate">
+          <div class="cc-club-hero-banner" id="studentHeroBanner">
+            <div class="cc-club-hero-inner">
+              <div>
+                <h1 class="cc-club-greeting" id="sHeroGreeting">Welcome back</h1>
+                <p class="cc-club-sub" id="hubClubMeta"></p>
+              </div>
+            </div>
+          </div>
 
-      <div class="hub-grid">
-        <div class="hub-stat">
-          <div class="hub-stat-label">Club President</div>
-          <div class="hub-stat-value" id="hubPresident">Unassigned</div>
+          <div class="cc-overview-stats">
+            <div class="cc-ov-stat" onclick="switchStudentTab('tasks')">
+              <div class="cc-ov-stat-label">Pending Tasks</div>
+              <div class="cc-ov-stat-val" id="sStatOpenTasks">—</div>
+              <div class="cc-ov-stat-hint">Submit or mark done →</div>
+            </div>
+            <div class="cc-ov-stat" onclick="switchStudentTab('tasks')">
+              <div class="cc-ov-stat-label">Your Submissions</div>
+              <div class="cc-ov-stat-val" id="sStatSubmitted">—</div>
+              <div class="cc-ov-stat-hint">Completed items →</div>
+            </div>
+            <div class="cc-ov-stat" onclick="switchStudentTab('tasks')">
+              <div class="cc-ov-stat-label">Live Club Polls</div>
+              <div class="cc-ov-stat-val" id="sStatPolls">—</div>
+              <div class="cc-ov-stat-hint">Vote with members →</div>
+            </div>
+            <div class="cc-ov-stat" onclick="switchStudentTab('activities')">
+              <div class="cc-ov-stat-label">Club Activities</div>
+              <div class="cc-ov-stat-val" id="sStatActivities">—</div>
+              <div class="cc-ov-stat-hint" id="sStatActHint">Published moments →</div>
+            </div>
+          </div>
+
+          <div class="cc-overview-grid">
+            <div class="cc-brief-card">
+              <div class="cc-brief-head">
+                <span class="cc-brief-title">Recent Stuff in Your Club</span>
+                <button type="button" class="cc-brief-link" onclick="switchStudentTab('activities')">View Activities</button>
+              </div>
+              <div class="cc-brief-list" id="sOverviewRecent">
+                <div style="padding:20px; color:#64748B; font-size:13.5px;">Loading latest club updates…</div>
+              </div>
+            </div>
+
+            <div class="cc-brief-card">
+              <div class="cc-brief-head">
+                <span class="cc-brief-title">Your Submissions &amp; Next Up</span>
+                <button type="button" class="cc-brief-link" onclick="switchStudentTab('tasks')">Open Tasks</button>
+              </div>
+              <div class="cc-brief-list" id="sOverviewSubmissions">
+                <div style="padding:20px; color:#64748B; font-size:13.5px;">Checking your tasks &amp; submissions…</div>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="hub-stat">
-          <div class="hub-stat-label">Vice President</div>
-          <div class="hub-stat-value" id="hubVicePresident">Unassigned</div>
+
+        <!-- Tab 2: My Tasks & Polls -->
+        <div id="sViewTasks" style="display:none;">
+          <div class="s-panel-card">
+            <div class="s-panel-head">
+              <h3 class="s-panel-title">Assigned Club Tasks</h3>
+            </div>
+            <div id="studentTasksList"><p style="color:#64748b; font-size:13.5px;">Loading tasks…</p></div>
+          </div>
+          <div id="studentPollsWrap"></div>
         </div>
-        <div class="hub-stat">
-          <div class="hub-stat-label">Club Mentor</div>
-          <div class="hub-stat-value" id="hubMentor">—</div>
+
+        <!-- Tab 3: Group, Mentor & Member Chat (2-Pane Inbox) -->
+        <div id="sViewChat" style="display:none;">
+          <div class="s-inbox-shell">
+            <aside class="s-inbox-sidebar">
+              <div class="s-inbox-side-label">Club Channels</div>
+              <button type="button" class="s-inbox-chan-btn is-active" id="sChanGroup" onclick="selectStudentChatChannel('group', '')">
+                <span class="s-inbox-chan-name"># Club Group Chat</span>
+                <span class="s-inbox-chan-preview">Announcements &amp; member chat</span>
+              </button>
+              <div class="s-inbox-side-label">Club Mentor</div>
+              <button type="button" class="s-inbox-chan-btn" id="sChanDirect" onclick="selectStudentChatChannel('direct', '')">
+                <span class="s-inbox-chan-name">Message Mentor</span>
+                <span class="s-inbox-chan-preview">Private 1-on-1 with your mentor</span>
+              </button>
+              <div class="s-inbox-side-label">Club Members</div>
+              <div id="sPeerThreadList"></div>
+            </aside>
+
+            <div class="s-inbox-main">
+              <div class="s-inbox-head">
+                <div>
+                  <h3 class="s-inbox-title" id="sInboxActiveTitle"># Club Group Chat</h3>
+                  <p class="s-inbox-sub" id="sInboxActiveSub">Visible to all active members of your club</p>
+                </div>
+              </div>
+              <div class="s-chat-pinned" id="sChatPinned"></div>
+              <div class="s-chat-feed" id="sChatFeed"><p style="color:#64748b; font-size:13px;">Loading messages…</p></div>
+              <div class="s-attach-preview" id="sAttachPreview">
+                <span id="sAttachPreviewLabel"></span>
+                <button type="button" onclick="clearStudentAttachment()" title="Remove file">×</button>
+              </div>
+              <form class="s-chat-form" id="sChatForm" autocomplete="off">
+                <input type="file" id="sChatFileInput" style="display:none;" onchange="onStudentFileSelect(this)" />
+                <button type="button" class="s-chat-attach-btn" onclick="document.getElementById('sChatFileInput').click()" title="Attach file (max 15MB)">📎</button>
+                <input type="text" id="sChatInput" placeholder="Write a message to your club..." maxlength="1000" />
+                <button type="submit" class="s-chat-send-btn" id="sChatSendBtn">Send</button>
+              </form>
+            </div>
+          </div>
         </div>
-        <div class="hub-stat">
-          <div class="hub-stat-label">Weekly Schedule</div>
-          <div class="hub-stat-value" id="hubSchedule">—</div>
+
+        <!-- Tab 4: Club Activities & Gallery -->
+        <div id="sViewActivities" style="display:none;">
+          <div id="studentActivitiesGrid" class="s-act-grid">
+            <p style="color:#64748b; font-size:13.5px;">Loading club activities…</p>
+          </div>
         </div>
       </div>
-
-      <div class="hub-actions">
-        <a href="explore.html" class="hub-link-btn" id="hubClubPageLink">Visit Club Page</a>
-      </div>
+      <div class="cc-bottom-waves" id="studentBottomWaves" data-para-waves="club-bottom" data-para-size="bottom"></div>
     </div>
   </main>
 
@@ -622,29 +1108,561 @@
       loginError.classList.add('show');
     }
 
+    let currentStudentSession = null;
+    let studentChatChannel = 'group';
+    let studentChatTimer = null;
+    let studentTasksCache = [];
+    let studentPollsCache = [];
+    let studentActsCache = [];
+    let studentGroupMsgsCache = [];
+    let studentPeersCache = [];
+    let selectedPeerEnrollment = '';
+    let lastStudentFeedSig = '';
+
+    function escStudentHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+
+    function applyStudentClubWaves(clubId) {
+      if (window.ccwsRefreshParaWaves) window.ccwsRefreshParaWaves();
+      if (window.ccwsApplyClubTheme) window.ccwsApplyClubTheme(clubId || 'student');
+      const lp = document.querySelector('.left-panel');
+      if (lp && clubId && window.ccwsResolveClubColor) {
+        const hex = window.ccwsResolveClubColor(clubId);
+        lp.style.background = `linear-gradient(155deg, #162535 12%, ${hex} 115%)`;
+      }
+    }
+
     function renderHub(data) {
+      currentStudentSession = data;
+      document.body.classList.add('dashboard-mode');
       loginView.style.display = 'none';
       memberHub.style.display = 'block';
 
-      document.getElementById('hubEnrollment').textContent = data.enrollmentNo;
-      const roleEl = document.getElementById('hubRoleBadge');
-      roleEl.textContent = formatRole(data.memberRole);
-      roleEl.className = 'role-chip ' + (data.memberRole || 'member');
-
       const info = data.clubInfo || {};
-      document.getElementById('hubClubName').textContent = (info.name || data.clubId) + ' Club';
-      document.getElementById('hubClubMeta').textContent =
-        `${data.memberCount || 1} active member${data.memberCount === 1 ? '' : 's'}` +
-        (info.grades ? ` · Open to ${info.grades}` : '');
 
-      document.getElementById('hubPresident').textContent = data.leadership?.president || 'Unassigned';
-      document.getElementById('hubVicePresident').textContent = data.leadership?.vicePresident || 'Unassigned';
-      document.getElementById('hubMentor').textContent = info.mentorName || 'Faculty Mentor';
-      document.getElementById('hubSchedule').textContent = info.timings || 'Check with mentor';
+      let rawStu = String(data.studentName || data.enrollmentNo || 'Student').trim();
+      const firstTokenStu = rawStu.split(/\s+/)[0].replace(/[^a-zA-Z'-]/g, '') || 'there';
+      const firstName = firstTokenStu.charAt(0).toUpperCase() + firstTokenStu.slice(1);
+      const hr = new Date().getHours();
+      const part = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+      document.getElementById('sHeroGreeting').innerHTML = `${part}, <span class="cc-club-name-accent">${escStudentHtml(firstName)}</span>`;
+
+      const clubDisplay = (info.name || data.clubId || 'Club') + ' Club';
+      document.getElementById('hubClubMeta').textContent =
+        [
+          clubDisplay,
+          info.mentorName ? `Mentor: ${info.mentorName}` : '',
+          `${data.memberCount || 1} member${data.memberCount === 1 ? '' : 's'}`,
+          info.timings || ''
+        ].filter(Boolean).join(' · ');
 
       const clubLink = document.getElementById('hubClubPageLink');
-      clubLink.href = info.link ? info.link : 'explore.html';
+      if (clubLink) clubLink.href = info.link ? info.link : 'explore.html';
+
+      applyStudentClubWaves(data.clubId);
+      setTimeout(() => applyStudentClubWaves(data.clubId), 60);
+
+      switchStudentTab('overview');
+      loadStudentPolls();
+      loadStudentTasks();
+      loadStudentActivities();
+      loadStudentOverviewChat();
     }
+
+    function switchStudentTab(tab) {
+      document.getElementById('sTabOverview').classList.toggle('is-active', tab === 'overview');
+      document.getElementById('sTabTasks').classList.toggle('is-active', tab === 'tasks');
+      document.getElementById('sTabChat').classList.toggle('is-active', tab === 'chat');
+      document.getElementById('sTabActivities').classList.toggle('is-active', tab === 'activities');
+      const views = {
+        overview: document.getElementById('sViewOverview'),
+        tasks: document.getElementById('sViewTasks'),
+        chat: document.getElementById('sViewChat'),
+        activities: document.getElementById('sViewActivities')
+      };
+      Object.entries(views).forEach(([k, el]) => {
+        if (!el) return;
+        if (k === tab) {
+          el.style.display = 'block';
+          el.classList.remove('para-tab-animate');
+          void el.offsetWidth;
+          el.classList.add('para-tab-animate');
+        } else {
+          el.style.display = 'none';
+        }
+      });
+
+      if (currentStudentSession) applyStudentClubWaves(currentStudentSession.clubId);
+
+      if (studentChatTimer) { clearInterval(studentChatTimer); studentChatTimer = null; }
+      if (tab === 'overview') {
+        loadStudentPolls();
+        loadStudentTasks();
+        loadStudentActivities();
+        loadStudentOverviewChat();
+      }
+      if (tab === 'tasks') {
+        loadStudentTasks();
+        loadStudentPolls();
+      }
+      if (tab === 'chat') {
+        loadStudentPeers().then(() => loadStudentMessages());
+        studentChatTimer = setInterval(() => loadStudentMessages(true), 5000);
+      }
+      if (tab === 'activities') {
+        loadStudentActivities();
+      }
+    }
+
+    async function loadStudentOverviewChat() {
+      const tok = localStorage.getItem(TOKEN_KEY);
+      if (!tok) return;
+      try {
+        const res = await fetch('/api/club-space/messages?channel=group', { headers: { 'Authorization': `Bearer ${tok}` } });
+        if (res.ok) {
+          const d = await res.json();
+          studentGroupMsgsCache = d.messages || [];
+          renderStudentOverview();
+        }
+      } catch {}
+    }
+
+    async function loadStudentActivities() {
+      if (!currentStudentSession) return;
+      const grid = document.getElementById('studentActivitiesGrid');
+      try {
+        const res = await fetch(`/api/activities/${encodeURIComponent(currentStudentSession.clubId)}`);
+        const data = await res.json();
+        studentActsCache = Array.isArray(data) ? data : [];
+        if (grid) {
+          if (!studentActsCache.length) {
+            grid.innerHTML = '<div class="s-panel-card" style="grid-column:1/-1; color:#64748B;">No published activities for this club yet.</div>';
+          } else {
+            grid.innerHTML = studentActsCache.map(a => `
+              <div class="s-act-card">
+                ${a.img ? `<img class="s-act-img" src="${escStudentHtml(a.img)}" alt="${escStudentHtml(a.title)}" loading="lazy" />` : ''}
+                <div class="s-act-body">
+                  <div class="s-act-meta">${escStudentHtml(a.tag || 'Activity')}${a.date ? ` · ${escStudentHtml(a.date)}` : ''}</div>
+                  <div class="s-act-title">${escStudentHtml(a.title)}</div>
+                  ${a.desc ? `<div class="s-act-desc">${escStudentHtml(a.desc)}</div>` : ''}
+                </div>
+              </div>
+            `).join('');
+          }
+        }
+      } catch {}
+      renderStudentOverview();
+    }
+
+    function renderStudentOverview() {
+      const recWrap = document.getElementById('sOverviewRecent');
+      const subWrap = document.getElementById('sOverviewSubmissions');
+      if (!recWrap || !subWrap || !currentStudentSession) return;
+
+      const myEnroll = currentStudentSession.enrollmentNo;
+      const openTasks = (studentTasksCache || []).filter(t => !(t.assignedTo === 'all' ? t.studentDone : t.status === 'done'));
+      const doneTasks = (studentTasksCache || []).filter(t => (t.assignedTo === 'all' ? t.studentDone : t.status === 'done'));
+
+      const setStat = (id, v) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (window.ccwsAnimateCount) window.ccwsAnimateCount(el, v);
+        else el.textContent = v;
+      };
+      setStat('sStatOpenTasks', openTasks.length);
+      setStat('sStatSubmitted', doneTasks.length);
+      setStat('sStatPolls', (studentPollsCache || []).length);
+      setStat('sStatActivities', (studentActsCache || []).length);
+
+      // Card 1: Recent Stuff in Your Club
+      const recent = [];
+      const pinned = [...(studentGroupMsgsCache || [])].reverse().find(m => m.pinned);
+      if (pinned) {
+        recent.push(`
+          <div class="cc-brief-row" style="cursor:pointer;" onclick="switchStudentTab('chat')">
+            <div style="min-width:0; flex:1;">
+              <div class="cc-brief-row-title">Pinned Announcement · ${escStudentHtml(pinned.senderName)}</div>
+              <div class="cc-brief-row-meta">${escStudentHtml(pinned.body.slice(0, 120))}</div>
+            </div>
+            <span class="cc-brief-pill">Pinned</span>
+          </div>
+        `);
+      }
+      (studentPollsCache || []).slice(0, 2).forEach(p => {
+        recent.push(`
+          <div class="cc-brief-row" style="cursor:pointer;" onclick="switchStudentTab('tasks')">
+            <div style="min-width:0; flex:1;">
+              <div class="cc-brief-row-title">Poll: ${escStudentHtml(p.question)}</div>
+              <div class="cc-brief-row-meta">${p.totalVotes || 0} vote${p.totalVotes === 1 ? '' : 's'} cast</div>
+            </div>
+            <span class="cc-brief-pill">Vote →</span>
+          </div>
+        `);
+      });
+      (studentActsCache || []).slice(0, 3).forEach(a => {
+        recent.push(`
+          <div class="cc-brief-row" style="cursor:pointer;" onclick="switchStudentTab('activities')">
+            <div style="min-width:0; flex:1;">
+              <div class="cc-brief-row-title">${escStudentHtml(a.title)}</div>
+              <div class="cc-brief-row-meta">${escStudentHtml(a.tag || 'Activity')} · ${escStudentHtml(a.date || '')}</div>
+            </div>
+            <span class="cc-brief-pill is-done">Live</span>
+          </div>
+        `);
+      });
+      recWrap.innerHTML = recent.length
+        ? recent.slice(0, 3).join('')
+        : '<div style="padding:22px; color:#64748B; font-size:13.5px;">No recent club updates right now. Check Group Chat or Club Activities.</div>';
+
+      // Card 2: Student's own submissions & open tasks
+      const subItems = [];
+      doneTasks.slice(0, 3).forEach(t => {
+        const entry = (t.completedBy || []).find(c => c.enrollmentNo === myEnroll);
+        const dt = entry?.completedAt ? new Date(entry.completedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : 'Completed';
+        subItems.push(`
+          <div class="cc-brief-row">
+            <div style="min-width:0; flex:1;">
+              <div class="cc-brief-row-title">${escStudentHtml(t.title)}</div>
+              <div class="cc-brief-row-meta">Submitted · ${escStudentHtml(dt)}</div>
+              ${entry?.note ? `<div class="cc-brief-note">${escStudentHtml(entry.note)}</div>` : ''}
+            </div>
+            <span class="cc-brief-pill is-done">Submitted ✓</span>
+          </div>
+        `);
+      });
+      openTasks.slice(0, 3).forEach(t => {
+        subItems.push(`
+          <div class="cc-brief-row" style="cursor:pointer;" onclick="switchStudentTab('tasks')">
+            <div style="min-width:0; flex:1;">
+              <div class="cc-brief-row-title">${escStudentHtml(t.title)}</div>
+              <div class="cc-brief-row-meta">${t.dueDate ? `Due ${escStudentHtml(t.dueDate)}` : 'Open task'} · Tap to submit</div>
+            </div>
+            <span class="cc-brief-pill is-pending">To Do</span>
+          </div>
+        `);
+      });
+      subWrap.innerHTML = subItems.length
+        ? subItems.slice(0, 3).join('')
+        : '<div style="padding:22px; color:#64748B; font-size:13.5px;">No tasks assigned yet.</div>';
+    }
+
+    async function loadStudentTasks() {
+      const tok = localStorage.getItem(TOKEN_KEY);
+      const wrap = document.getElementById('studentTasksList');
+      if (!tok || !wrap) return;
+      try {
+        const res = await fetch('/api/club-space/tasks', { headers: { 'Authorization': `Bearer ${tok}` } });
+        const d = await res.json();
+        const tasks = d.tasks || [];
+        studentTasksCache = tasks;
+        const myEnroll = currentStudentSession?.enrollmentNo;
+        const openCount = tasks.filter(t => !(t.assignedTo === 'all' ? t.studentDone : t.status === 'done')).length;
+        document.getElementById('sTabTasks').textContent = openCount ? `Tasks & Polls (${openCount})` : 'Tasks & Polls';
+        if (!tasks.length) {
+          wrap.innerHTML = '<div style="padding:24px; text-align:center; color:#64748b; font-size:13.5px;">No tasks assigned right now.</div>';
+          renderStudentOverview();
+          return;
+        }
+        wrap.innerHTML = tasks.map(t => {
+          const isDone = t.assignedTo === 'all' ? t.studentDone : t.status === 'done';
+          const mySub = (t.completedBy || []).find(c => c.enrollmentNo === myEnroll);
+          return `
+            <div class="s-task-item ${isDone ? 'is-done' : ''}">
+              <div style="flex:1; min-width:0;">
+                <div class="s-task-title">${escStudentHtml(t.title)}</div>
+                ${t.description ? `<div class="s-task-desc">${escStudentHtml(t.description)}</div>` : ''}
+                <div class="s-task-meta">
+                  <span class="s-chip">${t.assignedTo === 'all' ? 'All Members' : 'Assigned to You'}</span>
+                  ${t.priority === 'high' ? '<span class="s-chip high">High Priority</span>' : ''}
+                  ${t.dueDate ? `<span class="s-chip">Due: ${escStudentHtml(t.dueDate)}</span>` : ''}
+                </div>
+                ${!isDone
+                  ? `<input type="text" class="s-task-note-input" id="subNote-${escStudentHtml(t._id)}" placeholder="Optional submission note or link for your mentor..." maxlength="400" />`
+                  : (mySub?.note ? `<div class="cc-brief-note" style="margin-top:8px;">Your submission: ${escStudentHtml(mySub.note)}</div>` : '')}
+              </div>
+              <button type="button" class="s-task-btn ${isDone ? 'is-done' : ''}" onclick="toggleStudentTask('${escStudentHtml(t._id)}', '${isDone ? 'todo' : 'done'}')">
+                ${isDone ? 'Submitted ✓' : 'Submit Done'}
+              </button>
+            </div>
+          `;
+        }).join('');
+        renderStudentOverview();
+      } catch {}
+    }
+
+    async function toggleStudentTask(id, nextStatus) {
+      const tok = localStorage.getItem(TOKEN_KEY);
+      if (!tok) return;
+      const noteEl = document.getElementById(`subNote-${id}`);
+      const note = noteEl ? noteEl.value.trim() : '';
+      await fetch(`/api/club-space/tasks/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${tok}` },
+        body: JSON.stringify({ status: nextStatus, note })
+      });
+      loadStudentTasks();
+    }
+
+    async function loadStudentPolls() {
+      const tok = localStorage.getItem(TOKEN_KEY);
+      const wrap = document.getElementById('studentPollsWrap');
+      if (!tok || !wrap) return;
+      try {
+        const res = await fetch('/api/club-space/polls', { headers: { 'Authorization': `Bearer ${tok}` } });
+        const d = await res.json();
+        const polls = d.polls || [];
+        studentPollsCache = polls;
+        renderStudentOverview();
+        if (!polls.length) { wrap.innerHTML = ''; return; }
+        wrap.innerHTML = polls.map(p => `
+          <div class="s-poll-box">
+            <div style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.06em; color:var(--ccws-crimson); margin-bottom:4px;">Club Poll · ${p.totalVotes} vote${p.totalVotes === 1 ? '' : 's'}</div>
+            <div style="font-size:14.5px; font-weight:700; color:var(--ccws-navy); margin-bottom:6px;">${escStudentHtml(p.question)}</div>
+            ${(p.options || []).map(o => {
+              const pct = p.totalVotes ? Math.round((o.voteCount / p.totalVotes) * 100) : 0;
+              return `
+                <button type="button" class="s-poll-opt ${o.votedByMe ? 'is-voted' : ''}" onclick="voteStudentPoll('${escStudentHtml(p._id)}', '${escStudentHtml(o.id)}')">
+                  <div class="s-poll-fill" style="width:${pct}%"></div>
+                  <span style="position:relative;">${o.votedByMe ? '✓ ' : ''}${escStudentHtml(o.label)}</span>
+                  <span style="position:relative; font-size:12px; color:#475569;">${pct}%</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `).join('');
+      } catch {}
+    }
+
+    async function voteStudentPoll(pollId, optionId) {
+      const tok = localStorage.getItem(TOKEN_KEY);
+      if (!tok) return;
+      await fetch(`/api/student/polls/${encodeURIComponent(pollId)}/vote`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${tok}` },
+        body: JSON.stringify({ optionId })
+      });
+      loadStudentPolls();
+    }
+
+    async function loadStudentPeers() {
+      const tok = localStorage.getItem(TOKEN_KEY);
+      if (!tok) return;
+      try {
+        const res = await fetch('/api/student/peers', { headers: { 'Authorization': `Bearer ${tok}` } });
+        if (!res.ok) return;
+        const d = await res.json();
+        studentPeersCache = d.peers || [];
+        renderStudentChatSidebar();
+      } catch {}
+    }
+
+    function renderStudentChatSidebar() {
+      const grpBtn = document.getElementById('sChanGroup');
+      const dirBtn = document.getElementById('sChanDirect');
+      const peerList = document.getElementById('sPeerThreadList');
+      if (grpBtn) grpBtn.classList.toggle('is-active', studentChatChannel === 'group');
+      if (dirBtn) dirBtn.classList.toggle('is-active', studentChatChannel === 'direct');
+      if (!peerList) return;
+      if (!studentPeersCache.length) {
+        peerList.innerHTML = '<div style="padding:10px 16px; font-size:0.78rem; color:#64748B;">No other active members yet</div>';
+        return;
+      }
+      peerList.innerHTML = studentPeersCache.map(p => {
+        const isAct = studentChatChannel === 'peer' && selectedPeerEnrollment === p.enrollmentNo;
+        const roleLbl = p.memberRole && p.memberRole !== 'member' ? formatRole(p.memberRole) : (p.enrollmentNo || 'Member');
+        return `
+          <button type="button" class="s-inbox-chan-btn ${isAct ? 'is-active' : ''}" onclick="selectStudentChatChannel('peer', '${escStudentHtml(p.enrollmentNo)}')">
+            <span class="s-inbox-chan-name">${escStudentHtml(p.name)}</span>
+            <span class="s-inbox-chan-preview">${escStudentHtml(roleLbl)}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    async function selectStudentChatChannel(ch, peerEnroll) {
+      studentChatChannel = ch;
+      selectedPeerEnrollment = peerEnroll || '';
+      const titleEl = document.getElementById('sInboxActiveTitle');
+      const subEl = document.getElementById('sInboxActiveSub');
+      const inputEl = document.getElementById('sChatInput');
+
+      if (ch === 'group') {
+        if (titleEl) titleEl.textContent = '# Club Group Chat';
+        if (subEl) subEl.textContent = 'Visible to all active members of your club';
+        if (inputEl) inputEl.placeholder = 'Write a message to your club...';
+      } else if (ch === 'direct') {
+        if (titleEl) titleEl.textContent = 'Message Mentor';
+        if (subEl) subEl.textContent = 'Private 1-on-1 conversation with your club mentor';
+        if (inputEl) inputEl.placeholder = 'Send a private message to your club mentor...';
+      } else {
+        const peer = studentPeersCache.find(p => p.enrollmentNo === selectedPeerEnrollment);
+        if (titleEl) titleEl.textContent = peer ? peer.name : 'Member Chat';
+        if (subEl) subEl.textContent = peer ? `Direct message with ${peer.name}` : 'Select a club member';
+        if (inputEl) inputEl.placeholder = peer ? `Message ${peer.name}...` : 'Write a message to this member...';
+      }
+      renderStudentChatSidebar();
+      loadStudentMessages();
+    }
+
+    let pendingStudentFile = null;
+
+    function formatStudentFileSize(bytes) {
+      if (!bytes || bytes < 1024) return `${bytes || 0} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    function onStudentFileSelect(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      if (file.size > 15 * 1024 * 1024) {
+        alert('File is too large (max 15 MB).');
+        input.value = '';
+        return;
+      }
+      pendingStudentFile = file;
+      const prev = document.getElementById('sAttachPreview');
+      const lbl = document.getElementById('sAttachPreviewLabel');
+      if (lbl) lbl.textContent = `📎 ${file.name} (${formatStudentFileSize(file.size)})`;
+      if (prev) prev.style.display = 'flex';
+    }
+
+    function clearStudentAttachment() {
+      pendingStudentFile = null;
+      const fi = document.getElementById('sChatFileInput');
+      const prev = document.getElementById('sAttachPreview');
+      if (fi) fi.value = '';
+      if (prev) prev.style.display = 'none';
+    }
+
+    function renderStudentAttachment(att) {
+      if (!att || !att.url) return '';
+      const safeUrl = escStudentHtml(att.url);
+      const safeName = escStudentHtml(att.name || 'Attachment');
+      const sizeLbl = att.size ? formatStudentFileSize(att.size) : '';
+      const isImg = String(att.mimeType || '').startsWith('image/');
+      return `
+        <div class="s-msg-att">
+          ${isImg ? `<a href="${safeUrl}" target="_blank" rel="noopener"><img class="s-msg-att-img" src="${safeUrl}" alt="${safeName}" loading="lazy" /></a>` : ''}
+          <a class="s-msg-att-file" href="${safeUrl}" download="${safeName}" target="_blank" rel="noopener">
+            <span>📎 ${safeName}</span>
+            ${sizeLbl ? `<span class="s-msg-att-size">(${escStudentHtml(sizeLbl)})</span>` : ''}
+          </a>
+        </div>
+      `;
+    }
+
+    async function loadStudentMessages(silent = false) {
+      const tok = localStorage.getItem(TOKEN_KEY);
+      const feed = document.getElementById('sChatFeed');
+      const pinned = document.getElementById('sChatPinned');
+      if (!tok || !feed) return;
+      try {
+        if (studentChatChannel === 'peer' && !selectedPeerEnrollment) {
+          pinned.style.display = 'none';
+          feed.innerHTML = '<div style="padding:24px; text-align:center; color:#64748b; font-size:13px;">Select a club member above to start messaging.</div>';
+          return;
+        }
+        const qs = studentChatChannel === 'peer'
+          ? `channel=peer&peerEnrollmentNo=${encodeURIComponent(selectedPeerEnrollment)}`
+          : `channel=${studentChatChannel}`;
+        const res = await fetch(`/api/club-space/messages?${qs}`, {
+          headers: { 'Authorization': `Bearer ${tok}` }
+        });
+        const d = await res.json();
+        const msgs = d.messages || [];
+
+        const pinnedMsg = studentChatChannel === 'group' ? [...msgs].reverse().find(m => m.pinned) : null;
+        if (pinnedMsg) {
+          pinned.style.display = 'block';
+          pinned.innerHTML = `<strong>Pinned:</strong> ${escStudentHtml(pinnedMsg.body)}`;
+        } else {
+          pinned.style.display = 'none';
+        }
+
+        if (!msgs.length) {
+          const emptySig = `${studentChatChannel}|${selectedPeerEnrollment}|empty`;
+          if (silent && lastStudentFeedSig === emptySig) return;
+          lastStudentFeedSig = emptySig;
+          const emptyMsg = studentChatChannel === 'group'
+            ? 'No group messages yet.'
+            : studentChatChannel === 'direct'
+              ? 'Start a direct conversation with your club mentor.'
+              : 'No messages with this member yet. Say hello!';
+          feed.innerHTML = `<div style="padding:24px; text-align:center; color:#64748b; font-size:13px;">${emptyMsg}</div>`;
+          return;
+        }
+        const sig = `${studentChatChannel}|${selectedPeerEnrollment}|${msgs.map(m => `${m._id}:${m.pinned ? 1 : 0}`).join(',')}`;
+        if (silent && sig === lastStudentFeedSig) return;
+        lastStudentFeedSig = sig;
+        const nearBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 80;
+        feed.innerHTML = msgs.map(m => {
+          const isMe = currentStudentSession && m.senderId === currentStudentSession.enrollmentNo;
+          const timeStr = m.createdAt ? new Date(m.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '';
+          return `
+            <div class="s-msg ${isMe ? 'is-me' : ''}">
+              <div class="s-msg-meta">
+                <strong>${escStudentHtml(m.senderName)}</strong>
+                <span class="s-msg-badge ${m.senderRole === 'mentor' ? 'mentor' : ''}">${escStudentHtml(m.senderBadge)}</span>
+                <span>${escStudentHtml(timeStr)}</span>
+              </div>
+              <div class="s-msg-bubble">${m.body ? escStudentHtml(m.body) : ''}${renderStudentAttachment(m.attachment)}</div>
+            </div>
+          `;
+        }).join('');
+        if (!silent || nearBottom) feed.scrollTop = feed.scrollHeight;
+      } catch {}
+    }
+
+    document.getElementById('sChatForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const tok = localStorage.getItem(TOKEN_KEY);
+      const input = document.getElementById('sChatInput');
+      const sendBtn = document.getElementById('sChatSendBtn');
+      const body = input.value.trim();
+      if (!tok || (!body && !pendingStudentFile)) return;
+      if (studentChatChannel === 'peer' && !selectedPeerEnrollment) return;
+
+      const fileToSend = pendingStudentFile;
+      input.value = '';
+      clearStudentAttachment();
+      if (sendBtn) sendBtn.disabled = true;
+
+      try {
+        let attachment = null;
+        if (fileToSend) {
+          const fd = new FormData();
+          fd.append('file', fileToSend);
+          const upRes = await fetch('/api/club-space/upload', {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${tok}` },
+            body: fd
+          });
+          if (!upRes.ok) {
+            const upErr = await upRes.json().catch(() => ({}));
+            throw new Error(upErr.error || 'File upload failed');
+          }
+          const upData = await upRes.json();
+          attachment = upData.attachment;
+        }
+        await fetch('/api/club-space/messages', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${tok}` },
+          body: JSON.stringify({
+            channel: studentChatChannel,
+            recipientEnrollmentNo: studentChatChannel === 'peer' ? selectedPeerEnrollment : undefined,
+            body,
+            attachment
+          })
+        });
+        loadStudentMessages();
+      } catch (err) {
+        alert(err.message || 'Could not send message.');
+      } finally {
+        if (sendBtn) sendBtn.disabled = false;
+      }
+    });
 
     // Load live clubs list & apply ?club= Default Effect
     (async function initClubsAndSession() {
@@ -674,6 +1692,11 @@
           (lower.includes('drama') && opt.value === 'theatre')
         );
         if (match) clubSelect.value = match.value;
+      }
+
+      if (clubSelect) {
+        clubSelect.addEventListener('change', () => applyStudentClubWaves(clubSelect.value));
+        if (clubSelect.value) applyStudentClubWaves(clubSelect.value);
       }
 
       const existingToken = localStorage.getItem(TOKEN_KEY);
@@ -728,10 +1751,13 @@
     });
 
     document.getElementById('studentLogoutBtn').addEventListener('click', () => {
+      if (studentChatTimer) { clearInterval(studentChatTimer); studentChatTimer = null; }
       localStorage.removeItem(TOKEN_KEY);
       document.getElementById('passwordInput').value = '';
+      document.body.classList.remove('dashboard-mode');
       memberHub.style.display = 'none';
       loginView.style.display = 'block';
+      applyStudentClubWaves(clubSelect ? clubSelect.value : 'student');
     });
 
     // ── Custom Oxford Navy Dropdown for Club Select ───────────────────
@@ -778,6 +1804,7 @@
         menu.querySelectorAll('.cc-select-option').forEach(btn => {
           btn.addEventListener('click', () => {
             selectEl.value = btn.getAttribute('data-val');
+            selectEl.dispatchEvent(new Event('change', { bubbles: true }));
             sync();
             closeMenu();
           });
@@ -795,5 +1822,6 @@
       sync();
     })();
   </script>
+  <script src="page-transitions.js"></script>
 </body>
 </html>
