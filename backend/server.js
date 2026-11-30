@@ -113,253 +113,18 @@ if (!process.env.VERCEL) {
   app.use("/", express.static(path.join(__dirname, "..")));
 }
 
-// ─── MongoDB / Mongoose Setup ───────────────────────────────────────────────
-const mongoose = require("mongoose");
-let mongoServer;
-let dbConnectionPromise = null;
-let _lastAtlasFailureAt = 0;
-let _lastDbError = "";
-const ATLAS_RETRY_COOLDOWN_MS = 15000;
+// ─── Unified Database Layer (Neon Postgres / MongoDB Atlas / Local Memory) ─
+const db = require("./db");
 
-async function connectDB() {
-  if (mongoose.connection.readyState === 1) {
-    await seedSampleMembersIfEmpty();
-    return;
-  }
-  if (dbConnectionPromise) return dbConnectionPromise;
-
-  dbConnectionPromise = (async () => {
-    const canRetryAtlas = !mongoServer && (Date.now() - _lastAtlasFailureAt > ATLAS_RETRY_COOLDOWN_MS);
-    if (process.env.MONGODB_URI && canRetryAtlas) {
-      try {
-        await mongoose.connect(process.env.MONGODB_URI, {
-          serverSelectionTimeoutMS: 8000
-        });
-        _lastDbError = "";
-        console.log('✅ Connected to MongoDB Atlas');
-      } catch (err) {
-        _lastAtlasFailureAt = Date.now();
-        _lastDbError = err.message || "MongoDB Atlas connection failed";
-        console.error('MongoDB Atlas connection error:', err.message);
-      }
-    } else if (!process.env.MONGODB_URI) {
-      _lastDbError = "MONGODB_URI is not configured";
-    }
-
-    if (mongoose.connection.readyState !== 1 && !process.env.VERCEL) {
-      try {
-        if (!mongoServer) {
-          const { MongoMemoryServer } = require("mongodb-memory-server");
-          mongoServer = await MongoMemoryServer.create();
-          console.log('✅ Connected to MongoDB Memory Server');
-        }
-        await mongoose.connect(mongoServer.getUri());
-        _lastDbError = "";
-      } catch (err) {
-        _lastDbError = err.message || "MongoDB Memory Server failed";
-        console.error('MongoDB Memory Server error:', err.message);
-      }
-    }
-
-    if (mongoose.connection.readyState !== 1) {
-      const reason = _lastDbError ? ` (${_lastDbError})` : "";
-      throw new Error(`Database unavailable: could not connect to MongoDB${reason}.`);
-    }
-    await seedSampleMembersIfEmpty();
-  })();
-
-  try {
-    await dbConnectionPromise;
-  } finally {
-    dbConnectionPromise = null;
-  }
+function connectDB() {
+  return db.connect(resolveClubMeta);
 }
-
-const Activity = mongoose.models.Activity || mongoose.model("Activity", new mongoose.Schema({
-  id: String,
-  clubId: String,
-  img: String,
-  title: String,
-  date: String,
-  tag: String,
-  desc: String,
-  approved: Boolean,
-  deleteRequested: Boolean,
-  deleteRequestedAt: String,
-  uploadedAt: String,
-  approvedAt: String
-}, { strict: false }));
-
-const ClubSettings = mongoose.models.ClubSettings || mongoose.model("ClubSettings", new mongoose.Schema({
-  clubId: { type: String, required: true, unique: true },
-  memberPasswordHash: String,
-  updatedAt: String
-}));
-
-const ClubMember = mongoose.models.ClubMember || mongoose.model("ClubMember", new mongoose.Schema({
-  clubId: { type: String, required: true, index: true },
-  enrollmentNo: { type: String, required: true },
-  name: { type: String, default: "" },
-  grade: { type: String, default: "" },
-  section: { type: String, default: "" },
-  passwordHash: String,
-  role: { type: String, enum: ["member", "vice_president", "president"], default: "member" },
-  status: { type: String, enum: ["active", "revoked"], default: "active" },
-  addedBy: { type: String, default: "seed" },
-  addedAt: String,
-  lastLoginAt: String
-}));
-
-const ClubTask = mongoose.models.ClubTask || mongoose.model("ClubTask", new mongoose.Schema({
-  clubId: { type: String, required: true, index: true },
-  title: { type: String, required: true },
-  description: { type: String, default: "" },
-  assignedTo: { type: String, default: "all" },
-  assignedToName: { type: String, default: "All Members" },
-  dueDate: { type: String, default: "" },
-  priority: { type: String, enum: ["normal", "high"], default: "normal" },
-  status: { type: String, enum: ["todo", "in_progress", "done"], default: "todo" },
-  completedBy: [{
-    enrollmentNo: String,
-    name: String,
-    note: { type: String, default: "" },
-    completedAt: String
-  }],
-  createdByLabel: { type: String, default: "Mentor" },
-  createdAt: String
-}));
-
-const ClubMessage = mongoose.models.ClubMessage || mongoose.model("ClubMessage", new mongoose.Schema({
-  clubId: { type: String, required: true, index: true },
-  channel: { type: String, enum: ["group", "direct", "peer"], default: "group", index: true },
-  threadEnrollmentNo: { type: String, default: "", index: true },
-  senderRole: { type: String, enum: ["mentor", "student"], required: true },
-  senderId: { type: String, required: true },
-  senderName: { type: String, required: true },
-  senderBadge: { type: String, default: "Member" },
-  recipientId: { type: String, default: "" },
-  recipientName: { type: String, default: "" },
-  body: { type: String, default: "" },
-  attachment: {
-    url: { type: String, default: "" },
-    name: { type: String, default: "" },
-    size: { type: Number, default: 0 },
-    mimeType: { type: String, default: "" }
-  },
-  pinned: { type: Boolean, default: false },
-  createdAt: String
-}));
-
-const ClubPoll = mongoose.models.ClubPoll || mongoose.model("ClubPoll", new mongoose.Schema({
-  clubId: { type: String, required: true, index: true },
-  question: { type: String, required: true },
-  options: [{
-    id: String,
-    label: String,
-    votes: [String]
-  }],
-  createdBy: { type: String, default: "Mentor" },
-  closed: { type: Boolean, default: false },
-  createdAt: String
-}));
-
-const ClubChatFile = mongoose.models.ClubChatFile || mongoose.model("ClubChatFile", new mongoose.Schema({
-  clubId: { type: String, required: true, index: true },
-  name: { type: String, required: true },
-  mimeType: { type: String, default: "application/octet-stream" },
-  size: { type: Number, default: 0 },
-  data: { type: Buffer, required: true },
-  createdAt: String
-}));
 
 function generateReadableStudentPassword(clubId) {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let suffix = "";
   for (let i = 0; i < 4; i++) suffix += chars[Math.floor(Math.random() * chars.length)];
   return (clubId || "CCW").slice(0, 3).toUpperCase() + "-" + suffix;
-}
-
-let _sampleSeeded = false;
-let _seedPromise = null;
-async function seedSampleMembersIfEmpty() {
-  if (_sampleSeeded || mongoose.connection.readyState !== 1) return;
-  if (_seedPromise) return _seedPromise;
-
-  _seedPromise = (async () => {
-    const samplePath = path.join(DATA_DIR, "sample_members.json");
-    if (!fs.existsSync(samplePath)) {
-      _sampleSeeded = true;
-      return;
-    }
-    const sample = JSON.parse(fs.readFileSync(samplePath, "utf8"));
-    const now = new Date().toISOString();
-    const allClubIds = Array.from(new Set((sample.members || []).map(m => m.clubId.toLowerCase())));
-
-    for (const cid of allClubIds) {
-      const existingCount = await ClubMember.countDocuments({ clubId: cid });
-      if (existingCount === 0) {
-        const clubMembers = (sample.members || []).filter(m => m.clubId.toLowerCase() === cid);
-        if (clubMembers.length) {
-          const docs = clubMembers.map(m => {
-            const pwd = m.password || generateReadableStudentPassword(cid);
-            return {
-              clubId: cid,
-              enrollmentNo: m.enrollmentNo.toUpperCase(),
-              name: m.name || "",
-              grade: m.grade || "",
-              section: m.section || "",
-              passwordHash: bcrypt.hashSync(pwd, 10),
-              role: m.role || "member",
-              status: "active",
-              addedBy: "seed",
-              addedAt: now
-            };
-          });
-          await ClubMember.insertMany(docs);
-        }
-      }
-
-      const meta = resolveClubMeta(cid);
-      if ((await ClubMessage.countDocuments({ clubId: cid })) === 0) {
-        await ClubMessage.create({
-          clubId: cid,
-          channel: "group",
-          threadEnrollmentNo: "",
-          senderRole: "mentor",
-          senderId: "MENTOR",
-          senderName: meta.mentorName || "Club Mentor",
-          senderBadge: "Mentor",
-          body: `Welcome to the ${meta.name} Club group space! Check the Tasks tab for upcoming prep items and feel free to ask questions here or message me directly.`,
-          pinned: true,
-          createdAt: now
-        });
-      }
-
-      if ((await ClubTask.countDocuments({ clubId: cid })) === 0) {
-        await ClubTask.create({
-          clubId: cid,
-          title: `Prepare ideas for next ${meta.name} session`,
-          description: "Bring notes or project updates to Monday/Tuesday club hour (2:00 – 2:50 PM).",
-          assignedTo: "all",
-          assignedToName: "All Members",
-          dueDate: new Date(Date.now() + 5 * 86400000).toISOString().split("T")[0],
-          priority: "normal",
-          status: "todo",
-          completedBy: [],
-          createdByLabel: meta.mentorName || "Mentor",
-          createdAt: now
-        });
-      }
-    }
-    _sampleSeeded = true;
-    console.log("✅ Sample student IDs & individual passwords seeded (where empty)");
-  })().catch(err => {
-    console.warn("Sample member seed warning:", err.message);
-  }).finally(() => {
-    _seedPromise = null;
-  });
-
-  return _seedPromise;
 }
 
 // ─── Auth Middleware ──────────────────────────────────────────────────────────
@@ -415,10 +180,7 @@ async function requireClubParticipant(req, res, next) {
     const payload = jwt.verify(header.slice(7), JWT_SECRET);
     if (payload.role === "student") {
       await connectDB();
-      const member = await ClubMember.findOne({
-        clubId: payload.clubId.toLowerCase(),
-        enrollmentNo: payload.enrollmentNo
-      }).lean();
+      const member = await db.members.findOne(payload.clubId.toLowerCase(), payload.enrollmentNo);
       if (!member || member.status === "revoked") {
         return res.status(403).json({ error: "Membership is inactive or revoked." });
       }
@@ -617,8 +379,8 @@ app.get("/api/admin/pending", requireAdmin, async (_req, res) => {
   let dbPending = [];
   try {
     await connectDB();
-    if (mongoose.connection.readyState === 1) {
-      dbPending = await Activity.find({ $or: [{ approved: false }, { deleteRequested: true }] }).sort({ _id: -1 });
+    if (db.isReady()) {
+      dbPending = await db.activities.findPending();
     }
   } catch (err) {
     console.warn("Failed to fetch pending from DB:", err.message);
@@ -627,7 +389,7 @@ app.get("/api/admin/pending", requireAdmin, async (_req, res) => {
   const dbIds = new Set(dbPending.map(p => p.id));
   const memPending = STORE.filter(a => (!a.approved || a.deleteRequested) && !dbIds.has(a.id));
   const allPending = [
-    ...dbPending.map(p => p.toObject ? p.toObject() : p),
+    ...dbPending,
     ...memPending
   ].sort((a, b) => new Date(b.uploadedAt || 0) - new Date(a.uploadedAt || 0));
 
@@ -666,12 +428,8 @@ app.post("/api/admin/approve/:id", requireAdmin, async (req, res) => {
   let dbAct = null;
   try {
     await connectDB();
-    if (mongoose.connection.readyState === 1) {
-      dbAct = await Activity.findOneAndUpdate(
-        { id }, 
-        { approved: true, approvedAt: now }, 
-        { new: true }
-      );
+    if (db.isReady()) {
+      dbAct = await db.activities.approveById(id, now);
       if (dbAct) invalidateCache(dbAct.clubId);
     }
   } catch (err) {
@@ -699,8 +457,8 @@ app.delete("/api/admin/reject/:id", requireAdmin, async (req, res) => {
   let removedDb = null;
   try {
     await connectDB();
-    if (mongoose.connection.readyState === 1) {
-      removedDb = await Activity.findOneAndDelete({ id });
+    if (db.isReady()) {
+      removedDb = await db.activities.deleteById(id);
       if (removedDb) invalidateCache(removedDb.clubId);
     }
   } catch (err) {
@@ -708,7 +466,6 @@ app.delete("/api/admin/reject/:id", requireAdmin, async (req, res) => {
   }
 
   if (!removedMem && !removedDb) {
-    // Graceful response for serverless cold starts
     return res.json({ message: "Rejected and deleted", id });
   }
 
@@ -730,8 +487,8 @@ app.post("/api/admin/cancel-delete/:id", requireAdmin, async (req, res) => {
 
   try {
     await connectDB();
-    if (mongoose.connection.readyState === 1) {
-      await Activity.findOneAndUpdate({ id }, { $set: { deleteRequested: false }, $unset: { deleteRequestedAt: 1 } });
+    if (db.isReady()) {
+      await db.activities.cancelDeleteById(id);
     }
   } catch (err) {
     console.warn("DB cancel delete error:", err.message);
@@ -1001,13 +758,11 @@ app.get("/api/activities/:clubId", async (req, res) => {
   let dbActivities = [];
   try {
     await connectDB();
-    if (mongoose.connection.readyState === 1) {
-      const query = { clubId: { $regex: new RegExp(`^${normalizedId}$`, 'i') } };
-      if (!showAll) query.approved = true;
-      dbActivities = await Activity.find(query).sort({ _id: -1 });
+    if (db.isReady()) {
+      dbActivities = await db.activities.findByClub(normalizedId, showAll);
     }
   } catch (err) {
-    console.warn("MongoDB fetch error, falling back to STORE:", err.message);
+    console.warn("Database fetch error, falling back to STORE:", err.message);
   }
 
   const memActivities = STORE.filter(a => {
@@ -1017,7 +772,7 @@ app.get("/api/activities/:clubId", async (req, res) => {
 
   const dbIds = new Set(dbActivities.map(a => a.id));
   const mergedRaw = [
-    ...dbActivities.map(a => a.toObject ? a.toObject() : a),
+    ...dbActivities,
     ...memActivities.filter(a => !dbIds.has(a.id))
   ];
 
@@ -1091,15 +846,14 @@ app.post("/api/upload/:clubId", requireAuth, (req, res, next) => {
     savePersistedActivities(STORE);
     invalidateCache(clubId.toLowerCase());
 
-    // Also persist to MongoDB Atlas if connected
+    // Also persist to DB if connected
     try {
       await connectDB();
-      if (mongoose.connection.readyState === 1) {
-        const activity = new Activity(activityObj);
-        await activity.save();
+      if (db.isReady()) {
+        await db.activities.create(activityObj);
       }
     } catch (dbErr) {
-      console.warn("MongoDB save error (stored in memory fallback):", dbErr.message);
+      console.warn("Database save error (stored in memory fallback):", dbErr.message);
     }
 
     res.status(201).json(activityObj);
@@ -1124,13 +878,8 @@ app.delete("/api/activities/:clubId/:id", requireAuth, async (req, res) => {
 
   try {
     await connectDB();
-    if (mongoose.connection.readyState === 1) {
-      await Activity.findOneAndUpdate({ id }, { 
-        $set: { 
-          deleteRequested: true, 
-          deleteRequestedAt: new Date().toISOString() 
-        } 
-      });
+    if (db.isReady()) {
+      await db.activities.requestDeleteById(id, new Date().toISOString());
       invalidateCache(clubId.toLowerCase());
     }
   } catch (dbErr) {
@@ -1495,7 +1244,7 @@ app.post("/api/student/login", async (req, res) => {
       });
     }
 
-    const member = await ClubMember.findOne({ clubId, enrollmentNo });
+    const member = await db.members.findOne(clubId, enrollmentNo);
     if (!member) {
       await recordFailedLogin(ip, targetKey);
       return res.status(401).json({
@@ -1509,7 +1258,7 @@ app.post("/api/student/login", async (req, res) => {
       });
     }
 
-    const settings = await ClubSettings.findOne({ clubId });
+    const settings = await db.settings.findByClub(clubId);
     const hashToCheck = member.passwordHash || settings?.memberPasswordHash;
     if (!hashToCheck || !bcrypt.compareSync(String(password), hashToCheck)) {
       const failedRecord = await recordFailedLogin(ip, targetKey);
@@ -1520,10 +1269,9 @@ app.post("/api/student/login", async (req, res) => {
     }
 
     clearFailedLogins(ip, targetKey);
-    member.lastLoginAt = new Date().toISOString();
-    await member.save();
+    await db.members.updateLastLogin(clubId, enrollmentNo, new Date().toISOString());
 
-    const allMembers = sortMembersByRole(await ClubMember.find({ clubId, status: "active" }).lean());
+    const allMembers = sortMembersByRole(await db.members.findActiveByClub(clubId));
     const presM = allMembers.find(m => m.role === "president");
     const vpM = allMembers.find(m => m.role === "vice_president");
     const president = presM ? (presM.name ? `${presM.name} (${presM.enrollmentNo})` : presM.enrollmentNo) : null;
@@ -1558,11 +1306,11 @@ app.get("/api/student/me", requireStudentAuth, async (req, res) => {
   try {
     await connectDB();
     const { clubId, enrollmentNo } = req.student;
-    const member = await ClubMember.findOne({ clubId, enrollmentNo }).lean();
+    const member = await db.members.findOne(clubId.toLowerCase(), enrollmentNo);
     if (!member || member.status === "revoked") {
       return res.status(403).json({ error: "Membership is inactive or revoked." });
     }
-    const allMembers = sortMembersByRole(await ClubMember.find({ clubId, status: "active" }).lean());
+    const allMembers = sortMembersByRole(await db.members.findActiveByClub(clubId.toLowerCase()));
     const presM = allMembers.find(m => m.role === "president");
     const vpM = allMembers.find(m => m.role === "vice_president");
     const president = presM ? (presM.name ? `${presM.name} (${presM.enrollmentNo})` : presM.enrollmentNo) : null;
@@ -1589,8 +1337,8 @@ app.get("/api/mentor/members", requireAuth, async (req, res) => {
   try {
     await connectDB();
     const clubId = req.mentor.clubId.toLowerCase();
-    const settings = await ClubSettings.findOne({ clubId }).lean();
-    const members = sortMembersByRole(await ClubMember.find({ clubId }).select("-passwordHash").lean());
+    const settings = await db.settings.findByClub(clubId);
+    const members = sortMembersByRole(await db.members.findAllWithoutHash(clubId));
 
     res.json({
       passwordConfigured: Boolean(settings?.memberPasswordHash),
@@ -1611,11 +1359,7 @@ app.post("/api/mentor/member-password", requireAuth, async (req, res) => {
       return res.status(400).json({ error: "Password must be at least 4 characters." });
     }
     const hash = bcrypt.hashSync(password, 10);
-    await ClubSettings.findOneAndUpdate(
-      { clubId },
-      { clubId, memberPasswordHash: hash, updatedAt: new Date().toISOString() },
-      { upsert: true, new: true }
-    );
+    await db.settings.upsertPassword(clubId, hash, new Date().toISOString());
     res.json({ message: "Club fallback password updated." });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1640,27 +1384,11 @@ app.post("/api/mentor/members", requireAuth, async (req, res) => {
     }
 
     if (role === "president" || role === "vice_president") {
-      await ClubMember.updateMany({ clubId, role }, { $set: { role: "member" } });
+      await db.members.demoteRole(clubId, role);
     }
 
     const passwordHash = bcrypt.hashSync(finalPassword, 10);
-    const existing = await ClubMember.findOne({ clubId, enrollmentNo });
-    if (existing) {
-      existing.status = "active";
-      existing.role = role;
-      if (name) existing.name = name;
-      if (grade) existing.grade = grade;
-      if (section) existing.section = section;
-      existing.passwordHash = passwordHash;
-      await existing.save();
-      return res.json({
-        member: { enrollmentNo: existing.enrollmentNo, name: existing.name, grade: existing.grade, section: existing.section, role: existing.role, status: existing.status },
-        generatedPassword: finalPassword,
-        message: `${enrollmentNo} updated. Member password: ${finalPassword}`
-      });
-    }
-
-    const member = await ClubMember.create({
+    const { existed, member } = await db.members.upsertMember({
       clubId,
       enrollmentNo,
       name,
@@ -1668,14 +1396,15 @@ app.post("/api/mentor/members", requireAuth, async (req, res) => {
       section,
       passwordHash,
       role,
-      status: "active",
       addedBy: "mentor",
       addedAt: new Date().toISOString()
     });
-    res.status(201).json({
+    res.status(existed ? 200 : 201).json({
       member: { enrollmentNo: member.enrollmentNo, name: member.name, grade: member.grade, section: member.section, role: member.role, status: member.status },
       generatedPassword: finalPassword,
-      message: `${enrollmentNo} added. Give them password: ${finalPassword}`
+      message: existed
+        ? `${enrollmentNo} updated. Member password: ${finalPassword}`
+        : `${enrollmentNo} added. Give them password: ${finalPassword}`
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1690,11 +1419,7 @@ app.post("/api/mentor/members/:enrollmentNo/reset-password", requireAuth, async 
     const enrollmentNo = normalizeEnrollmentNo(decodeURIComponent(req.params.enrollmentNo));
     const newPassword = generateReadableStudentPassword(clubId);
 
-    const member = await ClubMember.findOneAndUpdate(
-      { clubId, enrollmentNo },
-      { $set: { passwordHash: bcrypt.hashSync(newPassword, 10), status: "active" } },
-      { new: true }
-    );
+    const member = await db.members.resetPassword(clubId, enrollmentNo, bcrypt.hashSync(newPassword, 10));
     if (!member) return res.status(404).json({ error: "Member not found." });
 
     res.json({
@@ -1720,17 +1445,10 @@ app.put("/api/mentor/members/:enrollmentNo/role", requireAuth, async (req, res) 
     }
 
     if (role === "president" || role === "vice_president") {
-      await ClubMember.updateMany(
-        { clubId, role, enrollmentNo: { $ne: enrollmentNo } },
-        { $set: { role: "member" } }
-      );
+      await db.members.demoteRole(clubId, role, enrollmentNo);
     }
 
-    const member = await ClubMember.findOneAndUpdate(
-      { clubId, enrollmentNo },
-      { $set: { role, status: "active" } },
-      { new: true }
-    );
+    const member = await db.members.updateRole(clubId, enrollmentNo, role);
     if (!member) return res.status(404).json({ error: "Member not found." });
 
     res.json({ member, message: `Updated ${enrollmentNo} to ${role.replace("_", " ")}.` });
@@ -1745,8 +1463,8 @@ app.delete("/api/mentor/members/:enrollmentNo", requireAuth, async (req, res) =>
     await connectDB();
     const clubId = req.mentor.clubId.toLowerCase();
     const enrollmentNo = normalizeEnrollmentNo(decodeURIComponent(req.params.enrollmentNo));
-    const result = await ClubMember.deleteOne({ clubId, enrollmentNo });
-    if (!result.deletedCount) return res.status(404).json({ error: "Member not found." });
+    const deleted = await db.members.deleteOne(clubId, enrollmentNo);
+    if (!deleted) return res.status(404).json({ error: "Member not found." });
     res.json({ message: `Removed ${enrollmentNo} from the club roster.` });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1760,11 +1478,8 @@ app.get("/api/club-space/tasks", requireClubParticipant, async (req, res) => {
   try {
     await connectDB();
     const { clubId, kind, enrollmentNo } = req.participant;
-    const query = kind === "mentor"
-      ? { clubId }
-      : { clubId, $or: [{ assignedTo: "all" }, { assignedTo: enrollmentNo }] };
-    const tasks = await ClubTask.find(query).sort({ createdAt: -1 }).lean();
-    const totalActiveMembers = await ClubMember.countDocuments({ clubId, status: "active" });
+    const tasks = await db.tasks.findForParticipant(clubId, kind, enrollmentNo);
+    const totalActiveMembers = await db.members.countByClub(clubId, true);
 
     const enriched = tasks.map(t => {
       const doneList = Array.isArray(t.completedBy) ? t.completedBy : [];
@@ -1801,13 +1516,13 @@ app.post("/api/mentor/tasks", requireAuth, async (req, res) => {
     let assignedToName = "All Members";
     if (rawTarget && rawTarget.toLowerCase() !== "all") {
       const enroll = normalizeEnrollmentNo(rawTarget);
-      const member = await ClubMember.findOne({ clubId, enrollmentNo: enroll }).lean();
+      const member = await db.members.findOne(clubId, enroll);
       if (!member) return res.status(404).json({ error: "Selected student not found in club roster." });
       assignedTo = member.enrollmentNo;
       assignedToName = member.name ? `${member.name} (${member.enrollmentNo})` : member.enrollmentNo;
     }
 
-    const task = await ClubTask.create({
+    const task = await db.tasks.create({
       clubId,
       title,
       description,
@@ -1831,7 +1546,7 @@ app.patch("/api/club-space/tasks/:id", requireClubParticipant, async (req, res) 
   try {
     await connectDB();
     const { clubId, kind, enrollmentNo, name } = req.participant;
-    const task = await ClubTask.findOne({ _id: req.params.id, clubId });
+    const task = await db.tasks.findOneByIdAndClub(req.params.id, clubId);
     if (!task) return res.status(404).json({ error: "Task not found." });
 
     const nextStatus = req.body?.status;
@@ -1841,28 +1556,35 @@ app.patch("/api/club-space/tasks/:id", requireClubParticipant, async (req, res) 
     const submissionNote = String(req.body?.note || "").trim().slice(0, 500);
 
     if (kind === "mentor") {
-      task.status = nextStatus;
-      await task.save();
-      return res.json({ task });
+      const updated = await db.tasks.updateProgress(req.params.id, clubId, {
+        status: nextStatus,
+        completedBy: task.completedBy || []
+      });
+      return res.json({ task: updated });
     }
 
     if (task.assignedTo !== "all" && task.assignedTo !== enrollmentNo) {
       return res.status(403).json({ error: "You can only update tasks assigned to you." });
     }
 
+    let statusOut = task.status;
+    let completedByOut = Array.isArray(task.completedBy) ? task.completedBy : [];
     if (task.assignedTo === "all") {
-      task.completedBy = (task.completedBy || []).filter(c => c.enrollmentNo !== enrollmentNo);
+      completedByOut = completedByOut.filter(c => c.enrollmentNo !== enrollmentNo);
       if (nextStatus === "done") {
-        task.completedBy.push({ enrollmentNo, name, note: submissionNote, completedAt: new Date().toISOString() });
+        completedByOut.push({ enrollmentNo, name, note: submissionNote, completedAt: new Date().toISOString() });
       }
     } else {
-      task.status = nextStatus;
-      task.completedBy = nextStatus === "done"
+      statusOut = nextStatus;
+      completedByOut = nextStatus === "done"
         ? [{ enrollmentNo, name, note: submissionNote, completedAt: new Date().toISOString() }]
         : [];
     }
-    await task.save();
-    res.json({ task });
+    const updated = await db.tasks.updateProgress(req.params.id, clubId, {
+      status: statusOut,
+      completedBy: completedByOut
+    });
+    res.json({ task: updated });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -1873,8 +1595,8 @@ app.delete("/api/mentor/tasks/:id", requireAuth, async (req, res) => {
   try {
     await connectDB();
     const clubId = req.mentor.clubId.toLowerCase();
-    const resDel = await ClubTask.deleteOne({ _id: req.params.id, clubId });
-    if (!resDel.deletedCount) return res.status(404).json({ error: "Task not found." });
+    const deleted = await db.tasks.deleteOne(req.params.id, clubId);
+    if (!deleted) return res.status(404).json({ error: "Task not found." });
     res.json({ message: "Task removed." });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1887,9 +1609,7 @@ app.get("/api/student/peers", requireStudentAuth, async (req, res) => {
     await connectDB();
     const clubId = req.student.clubId.toLowerCase();
     const myEnroll = normalizeEnrollmentNo(req.student.enrollmentNo);
-    const members = await ClubMember.find({ clubId, status: { $ne: "revoked" } })
-      .sort({ name: 1, enrollmentNo: 1 })
-      .lean();
+    const members = await db.members.findNonRevokedByClub(clubId);
     const peers = members
       .filter(m => normalizeEnrollmentNo(m.enrollmentNo) !== myEnroll)
       .map(m => ({
@@ -1910,7 +1630,7 @@ app.get("/api/mentor/direct-threads", requireAuth, async (req, res) => {
   try {
     await connectDB();
     const clubId = req.mentor.clubId.toLowerCase();
-    const directMsgs = await ClubMessage.find({ clubId, channel: "direct" }).sort({ createdAt: -1 }).lean();
+    const directMsgs = await db.messages.findByChannelDesc(clubId, "direct");
     const threadMap = new Map();
     for (const m of directMsgs) {
       if (!threadMap.has(m.threadEnrollmentNo)) {
@@ -1936,7 +1656,7 @@ app.get("/api/mentor/peer-threads", requireAuth, async (req, res) => {
   try {
     await connectDB();
     const clubId = req.mentor.clubId.toLowerCase();
-    const peerMsgs = await ClubMessage.find({ clubId, channel: "peer" }).sort({ createdAt: -1 }).lean();
+    const peerMsgs = await db.messages.findByChannelDesc(clubId, "peer");
     const threadMap = new Map();
     for (const m of peerMsgs) {
       const key = m.threadEnrollmentNo;
@@ -1970,7 +1690,7 @@ app.get("/api/club-space/messages", requireClubParticipant, async (req, res) => 
     const channel = rawChan === "direct" ? "direct" : rawChan === "peer" ? "peer" : "group";
 
     if (channel === "group") {
-      const messages = await ClubMessage.find({ clubId, channel: "group" }).sort({ createdAt: 1 }).limit(150).lean();
+      const messages = await db.messages.findThreadMessages(clubId, "group", "", 150);
       return res.json({ channel: "group", messages });
     }
 
@@ -1981,16 +1701,11 @@ app.get("/api/club-space/messages", requireClubParticipant, async (req, res) => 
           return res.json({ channel: "peer", threadId: "", messages: [] });
         }
         const pairKey = [enrollmentNo, peerId].sort().join("::");
-        const messages = await ClubMessage.find({ clubId, channel: "peer", threadEnrollmentNo: pairKey })
-          .sort({ createdAt: 1 })
-          .limit(150)
-          .lean();
+        const messages = await db.messages.findThreadMessages(clubId, "peer", pairKey, 150);
         return res.json({ channel: "peer", threadId: pairKey, messages });
       }
-      // Mentor oversight: view specific peer thread or all broadcasted peer messages
       const threadId = String(req.query.threadId || "").trim();
-      const filter = threadId ? { clubId, channel: "peer", threadEnrollmentNo: threadId } : { clubId, channel: "peer" };
-      const messages = await ClubMessage.find(filter).sort({ createdAt: 1 }).limit(200).lean();
+      const messages = await db.messages.findThreadMessages(clubId, "peer", threadId, 200);
       return res.json({ channel: "peer", threadId, messages });
     }
 
@@ -1999,17 +1714,14 @@ app.get("/api/club-space/messages", requireClubParticipant, async (req, res) => 
       : normalizeEnrollmentNo(req.query.enrollmentNo || "");
     if (!threadId) return res.json({ channel: "direct", threadEnrollmentNo: "", messages: [] });
 
-    const messages = await ClubMessage.find({ clubId, channel: "direct", threadEnrollmentNo: threadId })
-      .sort({ createdAt: 1 })
-      .limit(150)
-      .lean();
+    const messages = await db.messages.findThreadMessages(clubId, "direct", threadId, 150);
     res.json({ channel: "direct", threadEnrollmentNo: threadId, messages });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// POST /api/club-space/upload — upload a file attachment for club chat (stored in MongoDB for Vercel & local parity)
+// POST /api/club-space/upload — upload a file attachment for club chat (persisted in DB for Vercel & local parity)
 app.post("/api/club-space/upload", requireClubParticipant, (req, res) => {
   chatFileUpload.single("file")(req, res, async (err) => {
     if (err) {
@@ -2020,12 +1732,12 @@ app.post("/api/club-space/upload", requireClubParticipant, (req, res) => {
     }
     try {
       await connectDB();
-      const doc = await ClubChatFile.create({
+      const doc = await db.chatFiles.create({
         clubId: req.participant.clubId,
         name: req.file.originalname || "attachment",
         mimeType: req.file.mimetype || "application/octet-stream",
         size: req.file.size || req.file.buffer?.length || 0,
-        data: req.file.buffer,
+        dataBuffer: req.file.buffer,
         createdAt: new Date().toISOString()
       });
       res.status(201).json({
@@ -2042,11 +1754,11 @@ app.post("/api/club-space/upload", requireClubParticipant, (req, res) => {
   });
 });
 
-// GET /api/club-space/files/:id — serve chat file attachment stored in MongoDB
+// GET /api/club-space/files/:id — serve chat file attachment
 app.get("/api/club-space/files/:id", async (req, res) => {
   try {
     await connectDB();
-    const doc = await ClubChatFile.findById(req.params.id);
+    const doc = await db.chatFiles.findById(req.params.id);
     if (!doc) return res.status(404).send("File not found");
     res.setHeader("Content-Type", doc.mimeType || "application/octet-stream");
     res.setHeader("Content-Disposition", `inline; filename="${encodeURIComponent(doc.name || "attachment")}"`);
@@ -2098,8 +1810,8 @@ app.post("/api/club-space/messages", requireClubParticipant, async (req, res) =>
       if (!peerId || peerId === enrollmentNo) {
         return res.status(400).json({ error: "Select another club member to message." });
       }
-      const peerDoc = await ClubMember.findOne({ clubId, enrollmentNo: peerId, status: { $ne: "revoked" } }).lean();
-      if (!peerDoc) {
+      const peerDoc = await db.members.findOne(clubId, peerId);
+      if (!peerDoc || peerDoc.status === "revoked") {
         return res.status(404).json({ error: "Selected club member not found." });
       }
       threadEnrollmentNo = [enrollmentNo, peerId].sort().join("::");
@@ -2107,7 +1819,7 @@ app.post("/api/club-space/messages", requireClubParticipant, async (req, res) =>
       recipientName = peerDoc.name || peerId;
     }
 
-    const msg = await ClubMessage.create({
+    const msg = await db.messages.create({
       clubId,
       channel,
       threadEnrollmentNo,
@@ -2133,10 +1845,8 @@ app.patch("/api/mentor/messages/:id/pin", requireAuth, async (req, res) => {
   try {
     await connectDB();
     const clubId = req.mentor.clubId.toLowerCase();
-    const msg = await ClubMessage.findOne({ _id: req.params.id, clubId, channel: "group" });
+    const msg = await db.messages.togglePin(req.params.id, clubId);
     if (!msg) return res.status(404).json({ error: "Message not found." });
-    msg.pinned = !msg.pinned;
-    await msg.save();
     res.json({ message: msg });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -2148,8 +1858,8 @@ app.delete("/api/mentor/messages/:id", requireAuth, async (req, res) => {
   try {
     await connectDB();
     const clubId = req.mentor.clubId.toLowerCase();
-    const del = await ClubMessage.deleteOne({ _id: req.params.id, clubId });
-    if (!del.deletedCount) return res.status(404).json({ error: "Message not found." });
+    const deleted = await db.messages.deleteOne(req.params.id, clubId);
+    if (!deleted) return res.status(404).json({ error: "Message not found." });
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -2161,7 +1871,7 @@ app.get("/api/club-space/polls", requireClubParticipant, async (req, res) => {
   try {
     await connectDB();
     const { clubId, enrollmentNo } = req.participant;
-    const polls = await ClubPoll.find({ clubId }).sort({ createdAt: -1 }).lean();
+    const polls = await db.polls.findByClub(clubId);
     const formatted = polls.map(p => {
       const totalVotes = (p.options || []).reduce((sum, o) => sum + (o.votes?.length || 0), 0);
       return {
@@ -2193,7 +1903,7 @@ app.post("/api/mentor/polls", requireAuth, async (req, res) => {
     if (!question) return res.status(400).json({ error: "Poll question is required." });
     if (cleanOptions.length < 2) return res.status(400).json({ error: "Provide at least 2 poll options." });
 
-    const poll = await ClubPoll.create({
+    const poll = await db.polls.create({
       clubId,
       question,
       options: cleanOptions.map((label, idx) => ({ id: `opt_${idx + 1}`, label, votes: [] })),
@@ -2213,19 +1923,9 @@ app.post("/api/student/polls/:id/vote", requireStudentAuth, async (req, res) => 
     await connectDB();
     const { clubId, enrollmentNo } = req.student;
     const optionId = String(req.body?.optionId || "");
-    const poll = await ClubPoll.findOne({ _id: req.params.id, clubId: clubId.toLowerCase() });
-    if (!poll) return res.status(404).json({ error: "Poll not found." });
-
-    let found = false;
-    poll.options.forEach(opt => {
-      opt.votes = (opt.votes || []).filter(v => v !== enrollmentNo);
-      if (opt.id === optionId) {
-        opt.votes.push(enrollmentNo);
-        found = true;
-      }
-    });
-    if (!found) return res.status(400).json({ error: "Invalid poll option." });
-    await poll.save();
+    const outcome = await db.polls.vote(req.params.id, clubId.toLowerCase(), enrollmentNo, optionId);
+    if (outcome.status === "not_found") return res.status(404).json({ error: "Poll not found." });
+    if (outcome.status === "invalid_option") return res.status(400).json({ error: "Invalid poll option." });
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -2237,8 +1937,8 @@ app.delete("/api/mentor/polls/:id", requireAuth, async (req, res) => {
   try {
     await connectDB();
     const clubId = req.mentor.clubId.toLowerCase();
-    const del = await ClubPoll.deleteOne({ _id: req.params.id, clubId });
-    if (!del.deletedCount) return res.status(404).json({ error: "Poll not found." });
+    const deleted = await db.polls.deleteOne(req.params.id, clubId);
+    if (!deleted) return res.status(404).json({ error: "Poll not found." });
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -2250,13 +1950,8 @@ app.get("/api/health", async (_req, res) => {
   try {
     await connectDB();
   } catch {}
-  const ready = mongoose.connection.readyState === 1;
-  res.status(ready ? 200 : 503).json({
-    ok: ready,
-    readyState: mongoose.connection.readyState,
-    mode: mongoServer ? "memory" : (process.env.MONGODB_URI ? "atlas" : "unconfigured"),
-    error: ready ? null : (_lastDbError || "Database unavailable")
-  });
+  const status = db.getStatus();
+  res.status(status.ok ? 200 : 503).json(status);
 });
 
 // ─── 404 Fallback ──────────────────────────────────────────────────────────────
