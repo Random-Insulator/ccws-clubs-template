@@ -3,3 +3,7 @@ node_modules/
 .idea
 .DS_Store
 backend/uploads/
+test-results/
+playwright-report/
+.pglite/
+backend/.pglite/

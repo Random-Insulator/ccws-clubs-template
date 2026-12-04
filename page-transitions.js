@@ -742,9 +742,13 @@
         <div class="cc-join-head">
           <div>
             <h3 class="cc-join-title" id="ccJoinModalTitle">Apply to Join Club</h3>
-            <p style="margin:4px 0 0;font-size:0.8rem;opacity:0.88;" id="ccJoinModalSub">Submit your membership application directly to the club mentor.</p>
+            <p style="margin:4px 0 0;font-size:0.8rem;opacity:0.88;" id="ccJoinModalSub">Submit your membership application or claim credentials after mentor approval.</p>
           </div>
           <button type="button" class="cc-join-close" id="ccJoinModalClose" aria-label="Close modal">&times;</button>
+        </div>
+        <div style="display:flex;gap:8px;padding:12px 22px 0;border-bottom:1px solid #E2E8F0;background:#F8FAFC;">
+          <button type="button" id="ccJoinTabApply" style="flex:1;padding:8px 10px;border:none;border-bottom:2.5px solid #8B1D2C;background:transparent;font-family:inherit;font-size:0.82rem;font-weight:700;color:#1B2A3A;cursor:pointer;">Apply Now</button>
+          <button type="button" id="ccJoinTabClaim" style="flex:1;padding:8px 10px;border:none;border-bottom:2.5px solid transparent;background:transparent;font-family:inherit;font-size:0.82rem;font-weight:700;color:#64748B;cursor:pointer;">Check Status &amp; Claim</button>
         </div>
         <form class="cc-join-body" id="ccJoinModalForm">
           <div id="ccJoinStatus" class="cc-join-status"></div>
@@ -777,6 +781,20 @@
             Prefer the external form? <a id="ccJoinFallbackLink" href="#" target="_blank" rel="noopener noreferrer" style="color:#1B2A3A;font-weight:700;">Open Google Form</a>
           </div>
         </form>
+        <form class="cc-join-body" id="ccClaimModalForm" style="display:none;">
+          <div id="ccClaimStatus" class="cc-join-status"></div>
+          <div class="cc-join-row">
+            <div class="cc-join-field">
+              <label for="ccClaimEnrollment">Enrollment No. *</label>
+              <input type="text" id="ccClaimEnrollment" placeholder="e.g. CCWS2026-104" required />
+            </div>
+            <div class="cc-join-field">
+              <label for="ccClaimCodeInput">Claim Code *</label>
+              <input type="text" id="ccClaimCodeInput" placeholder="6-char code" style="text-transform:uppercase;letter-spacing:0.08em;" required />
+            </div>
+          </div>
+          <button type="submit" class="cc-join-submit" id="ccClaimSubmitBtn">Check Application Status</button>
+        </form>
       </div>
     `;
     document.body.appendChild(backdrop);
@@ -787,6 +805,21 @@
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape' && backdrop.classList.contains('is-open')) close();
     });
+
+    const switchJoinMode = (mode) => {
+      const isClaim = mode === 'claim';
+      const tabApply = backdrop.querySelector('#ccJoinTabApply');
+      const tabClaim = backdrop.querySelector('#ccJoinTabClaim');
+      backdrop.querySelector('#ccJoinModalForm').style.display = isClaim ? 'none' : 'flex';
+      backdrop.querySelector('#ccClaimModalForm').style.display = isClaim ? 'flex' : 'none';
+      tabApply.style.borderBottomColor = isClaim ? 'transparent' : '#8B1D2C';
+      tabApply.style.color = isClaim ? '#64748B' : '#1B2A3A';
+      tabClaim.style.borderBottomColor = isClaim ? '#8B1D2C' : 'transparent';
+      tabClaim.style.color = isClaim ? '#1B2A3A' : '#64748B';
+    };
+    backdrop.querySelector('#ccJoinTabApply').addEventListener('click', () => switchJoinMode('apply'));
+    backdrop.querySelector('#ccJoinTabClaim').addEventListener('click', () => switchJoinMode('claim'));
+    backdrop._switchJoinMode = switchJoinMode;
 
     backdrop.querySelector('#ccJoinModalForm').addEventListener('submit', async e => {
       e.preventDefault();
@@ -802,6 +835,7 @@
         return;
       }
 
+      const enteredEnroll = backdrop.querySelector('#ccJoinEnrollment').value.trim().toUpperCase();
       btn.disabled = true;
       btn.textContent = 'Submitting...';
       try {
@@ -809,7 +843,7 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            enrollmentNo: backdrop.querySelector('#ccJoinEnrollment').value.trim(),
+            enrollmentNo: enteredEnroll,
             studentName: backdrop.querySelector('#ccJoinName').value.trim(),
             gradeSection: backdrop.querySelector('#ccJoinGrade').value.trim(),
             email: backdrop.querySelector('#ccJoinEmail').value.trim(),
@@ -819,7 +853,14 @@
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Could not submit application.');
         statusEl.className = 'cc-join-status is-ok';
-        statusEl.textContent = data.message || 'Application submitted! Your mentor will review it shortly.';
+        statusEl.innerHTML = '';
+        const msgSpan = document.createElement('span');
+        msgSpan.textContent = data.message || 'Application submitted!';
+        statusEl.appendChild(msgSpan);
+        if (data.claimCode) {
+          backdrop.querySelector('#ccClaimEnrollment').value = enteredEnroll;
+          backdrop.querySelector('#ccClaimCodeInput').value = data.claimCode;
+        }
         backdrop.querySelector('#ccJoinModalForm').reset();
       } catch (err) {
         statusEl.className = 'cc-join-status is-error';
@@ -830,6 +871,55 @@
       }
     });
 
+    backdrop.querySelector('#ccClaimModalForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const clubId = backdrop.dataset.clubId || '';
+      const statusEl = backdrop.querySelector('#ccClaimStatus');
+      const btn = backdrop.querySelector('#ccClaimSubmitBtn');
+      statusEl.className = 'cc-join-status';
+      statusEl.textContent = '';
+      btn.disabled = true;
+      btn.textContent = 'Checking...';
+      try {
+        const res = await fetch(`/api/clubs/${encodeURIComponent(clubId)}/join-requests/status`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            enrollmentNo: backdrop.querySelector('#ccClaimEnrollment').value.trim(),
+            claimCode: backdrop.querySelector('#ccClaimCodeInput').value.trim()
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Lookup failed.');
+        if (data.status === 'pending') {
+          statusEl.className = 'cc-join-status is-ok';
+          statusEl.textContent = `Hi ${data.studentName}, your application is still pending mentor review.`;
+        } else if (data.status === 'rejected') {
+          statusEl.className = 'cc-join-status is-error';
+          statusEl.textContent = `Hi ${data.studentName}, this application was declined by the club mentor.`;
+        } else {
+          statusEl.className = 'cc-join-status is-ok';
+          statusEl.innerHTML = '';
+          const p = document.createElement('div');
+          p.textContent = data.initialPassword
+            ? `Approved for ${data.studentName}! Your one-time initial password is: ${data.initialPassword}`
+            : `Approved for ${data.studentName}! Your initial password was already claimed (ask your mentor to reset it if lost).`;
+          statusEl.appendChild(p);
+          const link = document.createElement('a');
+          link.href = `${rootBase}student.html?club=${encodeURIComponent(clubId)}`;
+          link.textContent = 'Go to Student Portal →';
+          link.style.cssText = 'display:inline-block;margin-top:8px;color:#1B2A3A;font-weight:800;text-decoration:underline;';
+          statusEl.appendChild(link);
+        }
+      } catch (err) {
+        statusEl.className = 'cc-join-status is-error';
+        statusEl.textContent = err.message || 'Could not check status.';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Check Application Status';
+      }
+    });
+
     return backdrop;
   }
 
@@ -837,9 +927,13 @@
     const backdrop = ensureJoinModalDom();
     backdrop.dataset.clubId = (clubId || '').toLowerCase();
     backdrop.querySelector('#ccJoinModalTitle').textContent = clubName ? `Join ${clubName}` : 'Apply to Join Club';
+    if (backdrop._switchJoinMode) backdrop._switchJoinMode('apply');
     const statusEl = backdrop.querySelector('#ccJoinStatus');
     statusEl.className = 'cc-join-status';
     statusEl.textContent = '';
+    const claimStatusEl = backdrop.querySelector('#ccClaimStatus');
+    claimStatusEl.className = 'cc-join-status';
+    claimStatusEl.textContent = '';
 
     const fbWrap = backdrop.querySelector('#ccJoinFallbackWrap');
     const fbLink = backdrop.querySelector('#ccJoinFallbackLink');

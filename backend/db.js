@@ -1,7 +1,6 @@
 "use strict";
 
 const { neon } = require("@neondatabase/serverless");
-const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
 const fs = require("fs");
 const path = require("path");
@@ -9,211 +8,35 @@ const { v4: uuidv4 } = require("uuid");
 
 const DATA_DIR = path.join(__dirname, "data");
 
-// ─── Mongoose Schemas (used when DATABASE_URL is absent & MongoDB/MemoryServer is active) ───
-const ActivityModel = mongoose.models.Activity || mongoose.model("Activity", new mongoose.Schema({
-  id: String,
-  clubId: String,
-  img: String,
-  title: String,
-  date: String,
-  tag: String,
-  desc: String,
-  approved: Boolean,
-  deleteRequested: Boolean,
-  deleteRequestedAt: String,
-  uploadedAt: String,
-  approvedAt: String
-}, { strict: false }));
-
-const ClubSettingsModel = mongoose.models.ClubSettings || mongoose.model("ClubSettings", new mongoose.Schema({
-  clubId: { type: String, required: true, unique: true },
-  memberPasswordHash: String,
-  updatedAt: String
-}));
-
-const ClubMemberModel = mongoose.models.ClubMember || mongoose.model("ClubMember", new mongoose.Schema({
-  clubId: { type: String, required: true, index: true },
-  enrollmentNo: { type: String, required: true },
-  name: { type: String, default: "" },
-  grade: { type: String, default: "" },
-  section: { type: String, default: "" },
-  passwordHash: String,
-  role: { type: String, enum: ["member", "vice_president", "president"], default: "member" },
-  status: { type: String, enum: ["active", "revoked"], default: "active" },
-  addedBy: { type: String, default: "seed" },
-  addedAt: String,
-  lastLoginAt: String
-}));
-
-const ClubTaskModel = mongoose.models.ClubTask || mongoose.model("ClubTask", new mongoose.Schema({
-  clubId: { type: String, required: true, index: true },
-  title: { type: String, required: true },
-  description: { type: String, default: "" },
-  assignedTo: { type: String, default: "all" },
-  assignedToName: { type: String, default: "All Members" },
-  dueDate: { type: String, default: "" },
-  priority: { type: String, enum: ["normal", "high"], default: "normal" },
-  status: { type: String, enum: ["todo", "in_progress", "done"], default: "todo" },
-  completedBy: [{
-    enrollmentNo: String,
-    name: String,
-    note: { type: String, default: "" },
-    completedAt: String
-  }],
-  createdByLabel: { type: String, default: "Mentor" },
-  createdAt: String
-}));
-
-const ClubMessageModel = mongoose.models.ClubMessage || mongoose.model("ClubMessage", new mongoose.Schema({
-  clubId: { type: String, required: true, index: true },
-  channel: { type: String, enum: ["group", "direct", "peer"], default: "group", index: true },
-  threadEnrollmentNo: { type: String, default: "", index: true },
-  senderRole: { type: String, enum: ["mentor", "student"], required: true },
-  senderId: { type: String, required: true },
-  senderName: { type: String, required: true },
-  senderBadge: { type: String, default: "Member" },
-  recipientId: { type: String, default: "" },
-  recipientName: { type: String, default: "" },
-  body: { type: String, default: "" },
-  attachment: {
-    url: { type: String, default: "" },
-    name: { type: String, default: "" },
-    size: { type: Number, default: 0 },
-    mimeType: { type: String, default: "" }
-  },
-  pinned: { type: Boolean, default: false },
-  createdAt: String
-}));
-
-const ClubPollModel = mongoose.models.ClubPoll || mongoose.model("ClubPoll", new mongoose.Schema({
-  clubId: { type: String, required: true, index: true },
-  question: { type: String, required: true },
-  options: [{
-    id: String,
-    label: String,
-    votes: [String]
-  }],
-  createdBy: { type: String, default: "Mentor" },
-  closed: { type: Boolean, default: false },
-  createdAt: String
-}));
-
-const ClubChatFileModel = mongoose.models.ClubChatFile || mongoose.model("ClubChatFile", new mongoose.Schema({
-  clubId: { type: String, required: true, index: true },
-  name: { type: String, required: true },
-  mimeType: { type: String, default: "application/octet-stream" },
-  size: { type: Number, default: 0 },
-  data: { type: Buffer, required: true },
-  createdAt: String
-}));
-
-const ClubAttendanceModel = mongoose.models.ClubAttendance || mongoose.model("ClubAttendance", new mongoose.Schema({
-  clubId: { type: String, required: true, index: true },
-  title: { type: String, required: true },
-  sessionDate: { type: String, required: true },
-  startTime: { type: String, default: "" },
-  checkInCode: { type: String, default: "" },
-  codeExpiresAt: { type: String, default: "" },
-  records: {
-    type: [{
-      enrollmentNo: String,
-      studentName: String,
-      status: String,
-      checkedInAt: String,
-      markedBy: String
-    }],
-    default: []
-  },
-  createdBy: { type: String, default: "" },
-  createdAt: String
-}));
-
-const ClubJoinRequestModel = mongoose.models.ClubJoinRequest || mongoose.model("ClubJoinRequest", new mongoose.Schema({
-  clubId: { type: String, required: true, index: true },
-  enrollmentNo: { type: String, required: true },
-  studentName: { type: String, required: true },
-  gradeSection: { type: String, default: "" },
-  email: { type: String, default: "" },
-  interestNote: { type: String, default: "" },
-  status: { type: String, default: "pending" },
-  reviewedBy: { type: String, default: "" },
-  reviewedAt: { type: String, default: "" },
-  createdAt: String
-}));
-
-const ClubResourceModel = mongoose.models.ClubResource || mongoose.model("ClubResource", new mongoose.Schema({
-  clubId: { type: String, required: true, index: true },
-  title: { type: String, required: true },
-  description: { type: String, default: "" },
-  category: { type: String, default: "Guide" },
-  kind: { type: String, default: "link" },
-  url: { type: String, default: "" },
-  fileId: { type: String, default: "" },
-  fileName: { type: String, default: "" },
-  mimeType: { type: String, default: "" },
-  size: { type: Number, default: 0 },
-  createdBy: { type: String, default: "" },
-  createdAt: String
-}));
-
-const ClubEventModel = mongoose.models.ClubEvent || mongoose.model("ClubEvent", new mongoose.Schema({
-  clubId: { type: String, required: true, index: true },
-  title: { type: String, required: true },
-  description: { type: String, default: "" },
-  eventDate: { type: String, required: true },
-  startTime: { type: String, default: "" },
-  location: { type: String, default: "" },
-  rsvps: {
-    type: [{
-      enrollmentNo: String,
-      studentName: String,
-      status: String,
-      updatedAt: String
-    }],
-    default: []
-  },
-  createdBy: { type: String, default: "" },
-  createdAt: String
-}));
-
-const ClubBadgeModel = mongoose.models.ClubBadge || mongoose.model("ClubBadge", new mongoose.Schema({
-  clubId: { type: String, required: true, index: true },
-  enrollmentNo: { type: String, required: true },
-  studentName: { type: String, default: "" },
-  title: { type: String, required: true },
-  icon: { type: String, default: "award" },
-  note: { type: String, default: "" },
-  awardedBy: { type: String, default: "" },
-  awardedAt: String
-}));
-
-// ─── Connection State ─────────────────────────────────────────────────────────
+// ─── Unified Postgres Driver (Neon Serverless in Prod, Embedded PGlite Locally) ──
 let _sql = null;
+let _pglite = null;
 let _pgReady = false;
 let _pgSchemaInitialized = false;
-let _mongoServer = null;
 let _connectPromise = null;
 let _seedPromise = null;
 let _seeded = false;
-let _lastAtlasFailureAt = 0;
+let _mode = "unconfigured";
 let _lastError = "";
-const ATLAS_RETRY_COOLDOWN_MS = 15000;
 
 function getPostgresUrl() {
   return process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.NEON_DATABASE_URL || "";
 }
 
-function getSql() {
-  if (!_sql) {
-    const url = getPostgresUrl();
-    if (!url) throw new Error("Postgres URL not configured");
-    _sql = neon(url);
-  }
-  return _sql;
+function createPgliteTag(pgInstance) {
+  return async function sqlTag(strings, ...values) {
+    let query = strings[0];
+    for (let i = 0; i < values.length; i++) {
+      query += "$" + (i + 1) + strings[i + 1];
+    }
+    const result = await pgInstance.query(query, values);
+    return result.rows || [];
+  };
 }
 
-function usingPostgres() {
-  return Boolean(getPostgresUrl()) && _pgReady;
+function getSql() {
+  if (!_sql) throw new Error("Postgres connection not initialized");
+  return _sql;
 }
 
 async function ensurePostgresSchema(sql) {
@@ -345,11 +168,17 @@ async function ensurePostgresSchema(sql) {
       email TEXT NOT NULL DEFAULT '',
       interest_note TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL DEFAULT 'pending',
+      claim_code TEXT NOT NULL DEFAULT '',
+      initial_password TEXT NOT NULL DEFAULT '',
+      claimed_at TEXT NOT NULL DEFAULT '',
       reviewed_by TEXT NOT NULL DEFAULT '',
       reviewed_at TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL
     )
   `;
+  await sql`ALTER TABLE club_join_requests ADD COLUMN IF NOT EXISTS claim_code TEXT NOT NULL DEFAULT ''`;
+  await sql`ALTER TABLE club_join_requests ADD COLUMN IF NOT EXISTS initial_password TEXT NOT NULL DEFAULT ''`;
+  await sql`ALTER TABLE club_join_requests ADD COLUMN IF NOT EXISTS claimed_at TEXT NOT NULL DEFAULT ''`;
   await sql`CREATE INDEX IF NOT EXISTS idx_join_club ON club_join_requests (club_id, status, created_at DESC)`;
 
   await sql`
@@ -401,6 +230,25 @@ async function ensurePostgresSchema(sql) {
     )
   `;
   await sql`CREATE INDEX IF NOT EXISTS idx_badges_club ON club_badges (club_id, enrollment_no, awarded_at DESC)`;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS login_attempts (
+      attempt_key TEXT PRIMARY KEY,
+      target_key TEXT NOT NULL,
+      count INTEGER NOT NULL DEFAULT 0,
+      reset_at BIGINT NOT NULL DEFAULT 0,
+      lock_until BIGINT NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL
+    )
+  `;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS api_rate_limits (
+      rate_key TEXT PRIMARY KEY,
+      count INTEGER NOT NULL DEFAULT 0,
+      window_start BIGINT NOT NULL DEFAULT 0
+    )
+  `;
 
   _pgSchemaInitialized = true;
 }
@@ -494,11 +342,7 @@ async function seedIfEmpty(resolveClubMeta) {
 }
 
 async function connect(resolveClubMeta) {
-  if (usingPostgres()) {
-    await seedIfEmpty(resolveClubMeta);
-    return;
-  }
-  if (!getPostgresUrl() && mongoose.connection.readyState === 1) {
+  if (_pgReady && _sql) {
     await seedIfEmpty(resolveClubMeta);
     return;
   }
@@ -508,9 +352,10 @@ async function connect(resolveClubMeta) {
     const pgUrl = getPostgresUrl();
     if (pgUrl) {
       try {
-        const sql = getSql();
-        await ensurePostgresSchema(sql);
+        _sql = neon(pgUrl);
+        await ensurePostgresSchema(_sql);
         _pgReady = true;
+        _mode = "neon-postgres";
         _lastError = "";
         console.log("✅ Connected to Neon Postgres");
         await seedIfEmpty(resolveClubMeta);
@@ -523,41 +368,30 @@ async function connect(resolveClubMeta) {
       }
     }
 
-    const canRetryAtlas = !_mongoServer && (Date.now() - _lastAtlasFailureAt > ATLAS_RETRY_COOLDOWN_MS);
-    if (process.env.MONGODB_URI && canRetryAtlas) {
-      try {
-        await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 8000 });
-        _lastError = "";
-        console.log("✅ Connected to MongoDB Atlas");
-      } catch (err) {
-        _lastAtlasFailureAt = Date.now();
-        _lastError = err.message || "MongoDB Atlas connection failed";
-        console.error("MongoDB Atlas connection error:", err.message);
-      }
-    } else if (!process.env.MONGODB_URI) {
-      _lastError = "Neither DATABASE_URL nor MONGODB_URI is configured";
+    if (process.env.VERCEL) {
+      _lastError = "DATABASE_URL / POSTGRES_URL is not configured";
+      throw new Error(`Database unavailable: ${_lastError}.`);
     }
 
-    if (mongoose.connection.readyState !== 1 && !process.env.VERCEL) {
-      try {
-        if (!_mongoServer) {
-          const { MongoMemoryServer } = require("mongodb-memory-server");
-          _mongoServer = await MongoMemoryServer.create();
-          console.log("✅ Connected to MongoDB Memory Server");
-        }
-        await mongoose.connect(_mongoServer.getUri());
-        _lastError = "";
-      } catch (err) {
-        _lastError = err.message || "MongoDB Memory Server failed";
-        console.error("MongoDB Memory Server error:", err.message);
+    try {
+      const { PGlite } = require("@electric-sql/pglite");
+      if (!_pglite) {
+        const dataDir = process.env.PGLITE_DATA_DIR || undefined;
+        _pglite = dataDir ? new PGlite(dataDir) : new PGlite();
       }
+      _sql = createPgliteTag(_pglite);
+      await ensurePostgresSchema(_sql);
+      _pgReady = true;
+      _mode = "pglite-postgres";
+      _lastError = "";
+      console.log("✅ Connected to embedded PGlite PostgreSQL");
+      await seedIfEmpty(resolveClubMeta);
+    } catch (err) {
+      _pgReady = false;
+      _lastError = err.message || "Embedded PGlite connection failed";
+      console.error("PGlite error:", err.message);
+      throw new Error(`Database unavailable: could not connect to Postgres (${_lastError}).`);
     }
-
-    if (mongoose.connection.readyState !== 1) {
-      const reason = _lastError ? ` (${_lastError})` : "";
-      throw new Error(`Database unavailable: could not connect to database${reason}.`);
-    }
-    await seedIfEmpty(resolveClubMeta);
   })();
 
   try {
@@ -568,24 +402,31 @@ async function connect(resolveClubMeta) {
 }
 
 function isReady() {
-  return usingPostgres() || mongoose.connection.readyState === 1;
+  return _pgReady && Boolean(_sql);
 }
 
 function getStatus() {
   const ready = isReady();
-  let mode = "unconfigured";
-  if (usingPostgres() || getPostgresUrl()) mode = "neon-postgres";
-  else if (_mongoServer) mode = "memory";
-  else if (process.env.MONGODB_URI) mode = "atlas";
   return {
     ok: ready,
     readyState: ready ? 1 : 0,
-    mode,
+    mode: _mode,
     error: ready ? null : (_lastError || "Database unavailable")
   };
 }
 
-// ─── Row Mappers (Postgres -> plain Mongoose-shaped objects) ──────────────────
+// ─── Row Mappers ─────────────────────────────────────────────────────────────
+function parseJsonArray(val) {
+  if (Array.isArray(val)) return val;
+  if (typeof val !== "string" || !val.trim()) return [];
+  try {
+    const parsed = JSON.parse(val);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 function mapMemberRow(r) {
   if (!r) return null;
   return {
@@ -616,7 +457,7 @@ function mapTaskRow(r) {
     dueDate: r.due_date || "",
     priority: r.priority || "normal",
     status: r.status || "todo",
-    completedBy: Array.isArray(r.completed_by) ? r.completed_by : [],
+    completedBy: Array.isArray(r.completed_by) ? r.completed_by : parseJsonArray(r.completed_by),
     createdByLabel: r.created_by_label || "Mentor",
     createdAt: r.created_at
   };
@@ -648,22 +489,11 @@ function mapPollRow(r) {
     _id: r.id,
     clubId: r.club_id,
     question: r.question,
-    options: Array.isArray(r.options) ? r.options : [],
+    options: Array.isArray(r.options) ? r.options : parseJsonArray(r.options),
     createdBy: r.created_by || "Mentor",
     closed: Boolean(r.closed),
     createdAt: r.created_at
   };
-}
-
-function parseJsonArray(val) {
-  if (Array.isArray(val)) return val;
-  if (typeof val !== "string" || !val.trim()) return [];
-  try {
-    const parsed = JSON.parse(val);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
 }
 
 function mapAttendanceRow(r) {
@@ -693,6 +523,9 @@ function mapJoinRequestRow(r) {
     email: r.email || "",
     interestNote: r.interest_note || "",
     status: r.status || "pending",
+    claimCode: r.claim_code || "",
+    initialPassword: r.initial_password || "",
+    claimedAt: r.claimed_at || "",
     reviewedBy: r.reviewed_by || "",
     reviewedAt: r.reviewed_at || "",
     createdAt: r.created_at
@@ -749,1048 +582,833 @@ function mapBadgeRow(r) {
   };
 }
 
-// ─── Repositories ─────────────────────────────────────────────────────────────
+// ─── Repositories (Single Unified PostgreSQL SQL Implementation) ─────────────
 const activities = {
   async findPending() {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`
-        SELECT data FROM activities
-        WHERE COALESCE((data->>'approved')::boolean, false) = false
-           OR COALESCE((data->>'deleteRequested')::boolean, false) = true
-        ORDER BY created_seq DESC
-      `;
-      return rows.map(r => r.data);
-    }
-    const docs = await ActivityModel.find({ $or: [{ approved: false }, { deleteRequested: true }] }).sort({ _id: -1 });
-    return docs.map(d => (d.toObject ? d.toObject() : d));
+    const sql = getSql();
+    const rows = await sql`
+      SELECT data FROM activities
+      WHERE COALESCE((data->>'approved')::boolean, false) = false
+         OR COALESCE((data->>'deleteRequested')::boolean, false) = true
+      ORDER BY created_seq DESC
+    `;
+    return rows.map(r => r.data);
   },
 
   async findByClub(normalizedId, showAll) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = showAll
-        ? await sql`SELECT data FROM activities WHERE LOWER(club_id) = ${normalizedId} ORDER BY created_seq DESC`
-        : await sql`
-            SELECT data FROM activities
-            WHERE LOWER(club_id) = ${normalizedId}
-              AND COALESCE((data->>'approved')::boolean, false) = true
-            ORDER BY created_seq DESC
-          `;
-      return rows.map(r => r.data);
-    }
-    const query = { clubId: { $regex: new RegExp(`^${normalizedId}$`, "i") } };
-    if (!showAll) query.approved = true;
-    const docs = await ActivityModel.find(query).sort({ _id: -1 });
-    return docs.map(d => (d.toObject ? d.toObject() : d));
+    const sql = getSql();
+    const rows = showAll
+      ? await sql`SELECT data FROM activities WHERE LOWER(club_id) = ${normalizedId} ORDER BY created_seq DESC`
+      : await sql`
+          SELECT data FROM activities
+          WHERE LOWER(club_id) = ${normalizedId}
+            AND COALESCE((data->>'approved')::boolean, false) = true
+          ORDER BY created_seq DESC
+        `;
+    return rows.map(r => r.data);
   },
 
   async create(obj) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const id = obj.id || uuidv4();
-      const clubId = (obj.clubId || "").toLowerCase();
-      await sql`
-        INSERT INTO activities (id, club_id, data)
-        VALUES (${id}, ${clubId}, ${JSON.stringify(obj)}::jsonb)
-        ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data
-      `;
-      return obj;
-    }
-    const doc = new ActivityModel(obj);
-    await doc.save();
-    return doc.toObject ? doc.toObject() : doc;
+    const sql = getSql();
+    const id = obj.id || uuidv4();
+    const clubId = (obj.clubId || "").toLowerCase();
+    await sql`
+      INSERT INTO activities (id, club_id, data)
+      VALUES (${id}, ${clubId}, ${JSON.stringify(obj)}::jsonb)
+      ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data
+    `;
+    return obj;
   },
 
   async approveById(id, now) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`
-        UPDATE activities
-        SET data = data || ${JSON.stringify({ approved: true, approvedAt: now })}::jsonb
-        WHERE id = ${id}
-        RETURNING data
-      `;
-      return rows[0] ? rows[0].data : null;
-    }
-    const doc = await ActivityModel.findOneAndUpdate({ id }, { approved: true, approvedAt: now }, { new: true });
-    return doc ? (doc.toObject ? doc.toObject() : doc) : null;
+    const sql = getSql();
+    const rows = await sql`
+      UPDATE activities
+      SET data = data || ${JSON.stringify({ approved: true, approvedAt: now })}::jsonb
+      WHERE id = ${id}
+      RETURNING data
+    `;
+    return rows[0] ? rows[0].data : null;
   },
 
   async deleteById(id) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`DELETE FROM activities WHERE id = ${id} RETURNING data`;
-      return rows[0] ? rows[0].data : null;
-    }
-    const doc = await ActivityModel.findOneAndDelete({ id });
-    return doc ? (doc.toObject ? doc.toObject() : doc) : null;
+    const sql = getSql();
+    const rows = await sql`DELETE FROM activities WHERE id = ${id} RETURNING data`;
+    return rows[0] ? rows[0].data : null;
   },
 
   async cancelDeleteById(id) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      await sql`
-        UPDATE activities
-        SET data = (data - 'deleteRequestedAt') || '{"deleteRequested": false}'::jsonb
-        WHERE id = ${id}
-      `;
-      return;
-    }
-    await ActivityModel.findOneAndUpdate({ id }, { $set: { deleteRequested: false }, $unset: { deleteRequestedAt: 1 } });
+    const sql = getSql();
+    await sql`
+      UPDATE activities
+      SET data = (data - 'deleteRequestedAt') || '{"deleteRequested": false}'::jsonb
+      WHERE id = ${id}
+    `;
   },
 
   async requestDeleteById(id, now) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      await sql`
-        UPDATE activities
-        SET data = data || ${JSON.stringify({ deleteRequested: true, deleteRequestedAt: now })}::jsonb
-        WHERE id = ${id}
-      `;
-      return;
-    }
-    await ActivityModel.findOneAndUpdate({ id }, { $set: { deleteRequested: true, deleteRequestedAt: now } });
+    const sql = getSql();
+    await sql`
+      UPDATE activities
+      SET data = data || ${JSON.stringify({ deleteRequested: true, deleteRequestedAt: now })}::jsonb
+      WHERE id = ${id}
+    `;
   }
 };
 
 const settings = {
   async findByClub(clubId) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`SELECT * FROM club_settings WHERE club_id = ${clubId}`;
-      if (!rows[0]) return null;
-      return {
-        clubId: rows[0].club_id,
-        memberPasswordHash: rows[0].member_password_hash,
-        updatedAt: rows[0].updated_at
-      };
-    }
-    return ClubSettingsModel.findOne({ clubId }).lean();
+    const sql = getSql();
+    const rows = await sql`SELECT * FROM club_settings WHERE club_id = ${clubId}`;
+    if (!rows[0]) return null;
+    return {
+      clubId: rows[0].club_id,
+      memberPasswordHash: rows[0].member_password_hash,
+      updatedAt: rows[0].updated_at
+    };
   },
 
   async upsertPassword(clubId, hash, updatedAt) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      await sql`
-        INSERT INTO club_settings (club_id, member_password_hash, updated_at)
-        VALUES (${clubId}, ${hash}, ${updatedAt})
-        ON CONFLICT (club_id) DO UPDATE SET
-          member_password_hash = EXCLUDED.member_password_hash,
-          updated_at = EXCLUDED.updated_at
-      `;
-      return;
-    }
-    await ClubSettingsModel.findOneAndUpdate(
-      { clubId },
-      { clubId, memberPasswordHash: hash, updatedAt },
-      { upsert: true, new: true }
-    );
+    const sql = getSql();
+    await sql`
+      INSERT INTO club_settings (club_id, member_password_hash, updated_at)
+      VALUES (${clubId}, ${hash}, ${updatedAt})
+      ON CONFLICT (club_id) DO UPDATE SET
+        member_password_hash = EXCLUDED.member_password_hash,
+        updated_at = EXCLUDED.updated_at
+    `;
   }
 };
 
 const members = {
   async countByClub(clubId, onlyActive = false) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = onlyActive
-        ? await sql`SELECT COUNT(*)::int AS cnt FROM club_members WHERE club_id = ${clubId} AND status = 'active'`
-        : await sql`SELECT COUNT(*)::int AS cnt FROM club_members WHERE club_id = ${clubId}`;
-      return rows[0]?.cnt || 0;
-    }
-    const query = onlyActive ? { clubId, status: "active" } : { clubId };
-    return ClubMemberModel.countDocuments(query);
+    const sql = getSql();
+    const rows = onlyActive
+      ? await sql`SELECT COUNT(*)::int AS cnt FROM club_members WHERE club_id = ${clubId} AND status = 'active'`
+      : await sql`SELECT COUNT(*)::int AS cnt FROM club_members WHERE club_id = ${clubId}`;
+    return rows[0]?.cnt || 0;
   },
 
   async insertMany(docs) {
     if (!docs.length) return;
-    if (usingPostgres()) {
-      const sql = getSql();
-      for (const m of docs) {
-        const id = uuidv4();
-        await sql`
-          INSERT INTO club_members (
-            id, club_id, enrollment_no, name, grade, section, password_hash, role, status, added_by, added_at
-          ) VALUES (
-            ${id}, ${m.clubId}, ${m.enrollmentNo}, ${m.name || ""}, ${m.grade || ""}, ${m.section || ""},
-            ${m.passwordHash || null}, ${m.role || "member"}, ${m.status || "active"}, ${m.addedBy || "seed"}, ${m.addedAt || new Date().toISOString()}
-          )
-          ON CONFLICT (club_id, enrollment_no) DO NOTHING
-        `;
-      }
-      return;
-    }
-    await ClubMemberModel.insertMany(docs);
-  },
-
-  async findOne(clubId, enrollmentNo) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`
-        SELECT * FROM club_members WHERE club_id = ${clubId} AND enrollment_no = ${enrollmentNo}
-      `;
-      return mapMemberRow(rows[0]);
-    }
-    return ClubMemberModel.findOne({ clubId, enrollmentNo }).lean();
-  },
-
-  async findActiveByClub(clubId) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`SELECT * FROM club_members WHERE club_id = ${clubId} AND status = 'active'`;
-      return rows.map(mapMemberRow);
-    }
-    return ClubMemberModel.find({ clubId, status: "active" }).lean();
-  },
-
-  async findNonRevokedByClub(clubId) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`
-        SELECT * FROM club_members
-        WHERE club_id = ${clubId} AND status != 'revoked'
-        ORDER BY name ASC, enrollment_no ASC
-      `;
-      return rows.map(mapMemberRow);
-    }
-    return ClubMemberModel.find({ clubId, status: { $ne: "revoked" } })
-      .sort({ name: 1, enrollmentNo: 1 })
-      .lean();
-  },
-
-  async findAllWithoutHash(clubId) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`
-        SELECT id, club_id, enrollment_no, name, grade, section, role, status, added_by, added_at, last_login_at
-        FROM club_members WHERE club_id = ${clubId}
-      `;
-      return rows.map(mapMemberRow);
-    }
-    return ClubMemberModel.find({ clubId }).select("-passwordHash").lean();
-  },
-
-  async updateLastLogin(clubId, enrollmentNo, iso) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      await sql`
-        UPDATE club_members SET last_login_at = ${iso}
-        WHERE club_id = ${clubId} AND enrollment_no = ${enrollmentNo}
-      `;
-      return;
-    }
-    await ClubMemberModel.updateOne({ clubId, enrollmentNo }, { $set: { lastLoginAt: iso } });
-  },
-
-  async demoteRole(clubId, role, exceptEnrollmentNo = null) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      if (exceptEnrollmentNo) {
-        await sql`
-          UPDATE club_members SET role = 'member'
-          WHERE club_id = ${clubId} AND role = ${role} AND enrollment_no != ${exceptEnrollmentNo}
-        `;
-      } else {
-        await sql`
-          UPDATE club_members SET role = 'member'
-          WHERE club_id = ${clubId} AND role = ${role}
-        `;
-      }
-      return;
-    }
-    const filter = exceptEnrollmentNo
-      ? { clubId, role, enrollmentNo: { $ne: exceptEnrollmentNo } }
-      : { clubId, role };
-    await ClubMemberModel.updateMany(filter, { $set: { role: "member" } });
-  },
-
-  async upsertMember({ clubId, enrollmentNo, name, grade, section, passwordHash, role, addedBy, addedAt }) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const existing = await this.findOne(clubId, enrollmentNo);
-      if (existing) {
-        const nextName = name || existing.name || "";
-        const nextGrade = grade || existing.grade || "";
-        const nextSection = section || existing.section || "";
-        const rows = await sql`
-          UPDATE club_members
-          SET status = 'active', role = ${role}, name = ${nextName}, grade = ${nextGrade},
-              section = ${nextSection}, password_hash = ${passwordHash}
-          WHERE club_id = ${clubId} AND enrollment_no = ${enrollmentNo}
-          RETURNING *
-        `;
-        return { existed: true, member: mapMemberRow(rows[0]) };
-      }
+    const sql = getSql();
+    for (const m of docs) {
       const id = uuidv4();
-      const rows = await sql`
+      await sql`
         INSERT INTO club_members (
           id, club_id, enrollment_no, name, grade, section, password_hash, role, status, added_by, added_at
         ) VALUES (
-          ${id}, ${clubId}, ${enrollmentNo}, ${name || ""}, ${grade || ""}, ${section || ""},
-          ${passwordHash}, ${role}, 'active', ${addedBy || "mentor"}, ${addedAt}
+          ${id}, ${m.clubId}, ${m.enrollmentNo}, ${m.name || ""}, ${m.grade || ""}, ${m.section || ""},
+          ${m.passwordHash || null}, ${m.role || "member"}, ${m.status || "active"}, ${m.addedBy || "seed"}, ${m.addedAt || new Date().toISOString()}
         )
-        RETURNING *
+        ON CONFLICT (club_id, enrollment_no) DO NOTHING
       `;
-      return { existed: false, member: mapMemberRow(rows[0]) };
     }
+  },
 
-    const existing = await ClubMemberModel.findOne({ clubId, enrollmentNo });
-    if (existing) {
-      existing.status = "active";
-      existing.role = role;
-      if (name) existing.name = name;
-      if (grade) existing.grade = grade;
-      if (section) existing.section = section;
-      existing.passwordHash = passwordHash;
-      await existing.save();
-      return { existed: true, member: existing.toObject() };
+  async findOne(clubId, enrollmentNo) {
+    const sql = getSql();
+    const rows = await sql`
+      SELECT * FROM club_members WHERE club_id = ${clubId} AND enrollment_no = ${enrollmentNo}
+    `;
+    return mapMemberRow(rows[0]);
+  },
+
+  async findActiveByClub(clubId) {
+    const sql = getSql();
+    const rows = await sql`SELECT * FROM club_members WHERE club_id = ${clubId} AND status = 'active'`;
+    return rows.map(mapMemberRow);
+  },
+
+  async findNonRevokedByClub(clubId) {
+    const sql = getSql();
+    const rows = await sql`
+      SELECT * FROM club_members
+      WHERE club_id = ${clubId} AND status != 'revoked'
+      ORDER BY name ASC, enrollment_no ASC
+    `;
+    return rows.map(mapMemberRow);
+  },
+
+  async findAllWithoutHash(clubId) {
+    const sql = getSql();
+    const rows = await sql`
+      SELECT id, club_id, enrollment_no, name, grade, section, role, status, added_by, added_at, last_login_at
+      FROM club_members WHERE club_id = ${clubId}
+    `;
+    return rows.map(mapMemberRow);
+  },
+
+  async updateLastLogin(clubId, enrollmentNo, iso) {
+    const sql = getSql();
+    await sql`
+      UPDATE club_members SET last_login_at = ${iso}
+      WHERE club_id = ${clubId} AND enrollment_no = ${enrollmentNo}
+    `;
+  },
+
+  async demoteRole(clubId, role, exceptEnrollmentNo = null) {
+    const sql = getSql();
+    if (exceptEnrollmentNo) {
+      await sql`
+        UPDATE club_members SET role = 'member'
+        WHERE club_id = ${clubId} AND role = ${role} AND enrollment_no != ${exceptEnrollmentNo}
+      `;
+    } else {
+      await sql`
+        UPDATE club_members SET role = 'member'
+        WHERE club_id = ${clubId} AND role = ${role}
+      `;
     }
-    const created = await ClubMemberModel.create({
-      clubId, enrollmentNo, name, grade, section, passwordHash, role,
-      status: "active", addedBy: addedBy || "mentor", addedAt
-    });
-    return { existed: false, member: created.toObject() };
+  },
+
+  async upsertMember({ clubId, enrollmentNo, name, grade, section, passwordHash, role, addedBy, addedAt }) {
+    const sql = getSql();
+    const existing = await this.findOne(clubId, enrollmentNo);
+    if (role === "president" || role === "vice_president") {
+      await this.demoteRole(clubId, role, enrollmentNo);
+    }
+    const id = uuidv4();
+    const rows = await sql`
+      INSERT INTO club_members (
+        id, club_id, enrollment_no, name, grade, section, password_hash, role, status, added_by, added_at
+      ) VALUES (
+        ${id}, ${clubId}, ${enrollmentNo}, ${name || ""}, ${grade || ""}, ${section || ""},
+        ${passwordHash}, ${role}, 'active', ${addedBy || "mentor"}, ${addedAt}
+      )
+      ON CONFLICT (club_id, enrollment_no) DO UPDATE SET
+        status = 'active',
+        role = EXCLUDED.role,
+        name = CASE WHEN EXCLUDED.name != '' THEN EXCLUDED.name ELSE club_members.name END,
+        grade = CASE WHEN EXCLUDED.grade != '' THEN EXCLUDED.grade ELSE club_members.grade END,
+        section = CASE WHEN EXCLUDED.section != '' THEN EXCLUDED.section ELSE club_members.section END,
+        password_hash = EXCLUDED.password_hash
+      RETURNING *
+    `;
+    return { existed: Boolean(existing), member: mapMemberRow(rows[0]) };
   },
 
   async resetPassword(clubId, enrollmentNo, passwordHash) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`
-        UPDATE club_members SET password_hash = ${passwordHash}, status = 'active'
-        WHERE club_id = ${clubId} AND enrollment_no = ${enrollmentNo}
-        RETURNING *
-      `;
-      return mapMemberRow(rows[0]);
-    }
-    return ClubMemberModel.findOneAndUpdate(
-      { clubId, enrollmentNo },
-      { $set: { passwordHash, status: "active" } },
-      { new: true }
-    ).lean();
+    const sql = getSql();
+    const rows = await sql`
+      UPDATE club_members SET password_hash = ${passwordHash}, status = 'active'
+      WHERE club_id = ${clubId} AND enrollment_no = ${enrollmentNo}
+      RETURNING *
+    `;
+    return mapMemberRow(rows[0]);
   },
 
   async updatePassword(clubId, enrollmentNo, passwordHash) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`
-        UPDATE club_members SET password_hash = ${passwordHash}
-        WHERE club_id = ${clubId} AND enrollment_no = ${enrollmentNo}
-        RETURNING *
-      `;
-      return mapMemberRow(rows[0]);
-    }
-    return ClubMemberModel.findOneAndUpdate(
-      { clubId, enrollmentNo },
-      { $set: { passwordHash } },
-      { new: true }
-    ).lean();
+    const sql = getSql();
+    const rows = await sql`
+      UPDATE club_members SET password_hash = ${passwordHash}
+      WHERE club_id = ${clubId} AND enrollment_no = ${enrollmentNo}
+      RETURNING *
+    `;
+    return mapMemberRow(rows[0]);
   },
 
   async updateRole(clubId, enrollmentNo, role) {
-    if (usingPostgres()) {
-      const sql = getSql();
+    const sql = getSql();
+    if (role === "president" || role === "vice_president") {
       const rows = await sql`
+        WITH demoted AS (
+          UPDATE club_members SET role = 'member'
+          WHERE club_id = ${clubId} AND role = ${role} AND enrollment_no != ${enrollmentNo}
+        )
         UPDATE club_members SET role = ${role}, status = 'active'
         WHERE club_id = ${clubId} AND enrollment_no = ${enrollmentNo}
         RETURNING *
       `;
       return mapMemberRow(rows[0]);
     }
-    return ClubMemberModel.findOneAndUpdate(
-      { clubId, enrollmentNo },
-      { $set: { role, status: "active" } },
-      { new: true }
-    ).lean();
+    const rows = await sql`
+      UPDATE club_members SET role = ${role}, status = 'active'
+      WHERE club_id = ${clubId} AND enrollment_no = ${enrollmentNo}
+      RETURNING *
+    `;
+    return mapMemberRow(rows[0]);
   },
 
   async deleteOne(clubId, enrollmentNo) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`
-        DELETE FROM club_members WHERE club_id = ${clubId} AND enrollment_no = ${enrollmentNo} RETURNING id
-      `;
-      return rows.length > 0;
-    }
-    const res = await ClubMemberModel.deleteOne({ clubId, enrollmentNo });
-    return res.deletedCount > 0;
+    const sql = getSql();
+    const rows = await sql`
+      DELETE FROM club_members WHERE club_id = ${clubId} AND enrollment_no = ${enrollmentNo} RETURNING id
+    `;
+    return rows.length > 0;
   }
 };
 
 const tasks = {
   async countByClub(clubId) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`SELECT COUNT(*)::int AS cnt FROM club_tasks WHERE club_id = ${clubId}`;
-      return rows[0]?.cnt || 0;
-    }
-    return ClubTaskModel.countDocuments({ clubId });
+    const sql = getSql();
+    const rows = await sql`SELECT COUNT(*)::int AS cnt FROM club_tasks WHERE club_id = ${clubId}`;
+    return rows[0]?.cnt || 0;
   },
 
   async findForParticipant(clubId, kind, enrollmentNo) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = kind === "mentor"
-        ? await sql`SELECT * FROM club_tasks WHERE club_id = ${clubId} ORDER BY created_at DESC`
-        : await sql`
-            SELECT * FROM club_tasks
-            WHERE club_id = ${clubId} AND (assigned_to = 'all' OR assigned_to = ${enrollmentNo})
-            ORDER BY created_at DESC
-          `;
-      return rows.map(mapTaskRow);
-    }
-    const query = kind === "mentor"
-      ? { clubId }
-      : { clubId, $or: [{ assignedTo: "all" }, { assignedTo: enrollmentNo }] };
-    return ClubTaskModel.find(query).sort({ createdAt: -1 }).lean();
+    const sql = getSql();
+    const rows = kind === "mentor"
+      ? await sql`SELECT * FROM club_tasks WHERE club_id = ${clubId} ORDER BY created_at DESC`
+      : await sql`
+          SELECT * FROM club_tasks
+          WHERE club_id = ${clubId} AND (assigned_to = 'all' OR assigned_to = ${enrollmentNo})
+          ORDER BY created_at DESC
+        `;
+    return rows.map(mapTaskRow);
   },
 
   async create(obj) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const id = uuidv4();
-      const rows = await sql`
-        INSERT INTO club_tasks (
-          id, club_id, title, description, assigned_to, assigned_to_name, due_date, priority, status, completed_by, created_by_label, created_at
-        ) VALUES (
-          ${id}, ${obj.clubId}, ${obj.title}, ${obj.description || ""}, ${obj.assignedTo || "all"},
-          ${obj.assignedToName || "All Members"}, ${obj.dueDate || ""}, ${obj.priority || "normal"},
-          ${obj.status || "todo"}, ${JSON.stringify(obj.completedBy || [])}::jsonb,
-          ${obj.createdByLabel || "Mentor"}, ${obj.createdAt}
-        )
-        RETURNING *
-      `;
-      return mapTaskRow(rows[0]);
-    }
-    const created = await ClubTaskModel.create(obj);
-    return created.toObject();
+    const sql = getSql();
+    const id = uuidv4();
+    const rows = await sql`
+      INSERT INTO club_tasks (
+        id, club_id, title, description, assigned_to, assigned_to_name, due_date, priority, status, completed_by, created_by_label, created_at
+      ) VALUES (
+        ${id}, ${obj.clubId}, ${obj.title}, ${obj.description || ""}, ${obj.assignedTo || "all"},
+        ${obj.assignedToName || "All Members"}, ${obj.dueDate || ""}, ${obj.priority || "normal"},
+        ${obj.status || "todo"}, ${JSON.stringify(obj.completedBy || [])}::jsonb,
+        ${obj.createdByLabel || "Mentor"}, ${obj.createdAt}
+      )
+      RETURNING *
+    `;
+    return mapTaskRow(rows[0]);
   },
 
   async findOneByIdAndClub(id, clubId) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`SELECT * FROM club_tasks WHERE id = ${id} AND club_id = ${clubId}`;
-      return mapTaskRow(rows[0]);
-    }
-    return ClubTaskModel.findOne({ _id: id, clubId }).lean();
+    const sql = getSql();
+    const rows = await sql`SELECT * FROM club_tasks WHERE id = ${id} AND club_id = ${clubId}`;
+    return mapTaskRow(rows[0]);
   },
 
   async updateProgress(id, clubId, { status, completedBy }) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`
-        UPDATE club_tasks
-        SET status = ${status}, completed_by = ${JSON.stringify(completedBy || [])}::jsonb
-        WHERE id = ${id} AND club_id = ${clubId}
-        RETURNING *
-      `;
-      return mapTaskRow(rows[0]);
-    }
-    return ClubTaskModel.findOneAndUpdate(
-      { _id: id, clubId },
-      { $set: { status, completedBy } },
-      { new: true }
-    ).lean();
+    const sql = getSql();
+    const rows = await sql`
+      UPDATE club_tasks
+      SET status = ${status}, completed_by = ${JSON.stringify(completedBy || [])}::jsonb
+      WHERE id = ${id} AND club_id = ${clubId}
+      RETURNING *
+    `;
+    return mapTaskRow(rows[0]);
   },
 
   async deleteOne(id, clubId) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`DELETE FROM club_tasks WHERE id = ${id} AND club_id = ${clubId} RETURNING id`;
-      return rows.length > 0;
-    }
-    const res = await ClubTaskModel.deleteOne({ _id: id, clubId });
-    return res.deletedCount > 0;
+    const sql = getSql();
+    const rows = await sql`DELETE FROM club_tasks WHERE id = ${id} AND club_id = ${clubId} RETURNING id`;
+    return rows.length > 0;
   }
 };
 
 const messages = {
   async countByClub(clubId) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`SELECT COUNT(*)::int AS cnt FROM club_messages WHERE club_id = ${clubId}`;
-      return rows[0]?.cnt || 0;
-    }
-    return ClubMessageModel.countDocuments({ clubId });
+    const sql = getSql();
+    const rows = await sql`SELECT COUNT(*)::int AS cnt FROM club_messages WHERE club_id = ${clubId}`;
+    return rows[0]?.cnt || 0;
   },
 
   async findByChannelDesc(clubId, channel) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`
-        SELECT * FROM club_messages WHERE club_id = ${clubId} AND channel = ${channel} ORDER BY created_at DESC
-      `;
-      return rows.map(mapMessageRow);
-    }
-    return ClubMessageModel.find({ clubId, channel }).sort({ createdAt: -1 }).lean();
+    const sql = getSql();
+    const rows = await sql`
+      SELECT * FROM club_messages WHERE club_id = ${clubId} AND channel = ${channel} ORDER BY created_at DESC
+    `;
+    return rows.map(mapMessageRow);
   },
 
   async findThreadMessages(clubId, channel, threadEnrollmentNo, limit = 150) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      let rows;
-      if (channel === "group") {
-        rows = await sql`
-          SELECT * FROM club_messages WHERE club_id = ${clubId} AND channel = 'group'
-          ORDER BY created_at ASC LIMIT ${limit}
-        `;
-      } else if (threadEnrollmentNo) {
-        rows = await sql`
-          SELECT * FROM club_messages
-          WHERE club_id = ${clubId} AND channel = ${channel} AND thread_enrollment_no = ${threadEnrollmentNo}
-          ORDER BY created_at ASC LIMIT ${limit}
-        `;
-      } else {
-        rows = await sql`
-          SELECT * FROM club_messages
-          WHERE club_id = ${clubId} AND channel = ${channel}
-          ORDER BY created_at ASC LIMIT ${limit}
-        `;
-      }
-      return rows.map(mapMessageRow);
+    const sql = getSql();
+    let rows;
+    if (channel === "group") {
+      rows = await sql`
+        SELECT * FROM club_messages WHERE club_id = ${clubId} AND channel = 'group'
+        ORDER BY created_at ASC LIMIT ${limit}
+      `;
+    } else if (threadEnrollmentNo) {
+      rows = await sql`
+        SELECT * FROM club_messages
+        WHERE club_id = ${clubId} AND channel = ${channel} AND thread_enrollment_no = ${threadEnrollmentNo}
+        ORDER BY created_at ASC LIMIT ${limit}
+      `;
+    } else {
+      rows = await sql`
+        SELECT * FROM club_messages
+        WHERE club_id = ${clubId} AND channel = ${channel}
+        ORDER BY created_at ASC LIMIT ${limit}
+      `;
     }
-
-    const filter = threadEnrollmentNo ? { clubId, channel, threadEnrollmentNo } : { clubId, channel };
-    return ClubMessageModel.find(filter).sort({ createdAt: 1 }).limit(limit).lean();
+    return rows.map(mapMessageRow);
   },
 
   async create(obj) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const id = uuidv4();
-      const attJson = obj.attachment ? JSON.stringify(obj.attachment) : null;
-      const rows = await sql`
-        INSERT INTO club_messages (
-          id, club_id, channel, thread_enrollment_no, sender_role, sender_id, sender_name, sender_badge,
-          recipient_id, recipient_name, body, attachment, pinned, created_at
-        ) VALUES (
-          ${id}, ${obj.clubId}, ${obj.channel || "group"}, ${obj.threadEnrollmentNo || ""},
-          ${obj.senderRole}, ${obj.senderId}, ${obj.senderName}, ${obj.senderBadge || "Member"},
-          ${obj.recipientId || ""}, ${obj.recipientName || ""}, ${obj.body || ""},
-          ${attJson}::jsonb, ${Boolean(obj.pinned)}, ${obj.createdAt}
-        )
-        RETURNING *
-      `;
-      return mapMessageRow(rows[0]);
-    }
-    const created = await ClubMessageModel.create(obj);
-    return created.toObject();
+    const sql = getSql();
+    const id = uuidv4();
+    const attJson = obj.attachment ? JSON.stringify(obj.attachment) : null;
+    const rows = await sql`
+      INSERT INTO club_messages (
+        id, club_id, channel, thread_enrollment_no, sender_role, sender_id, sender_name, sender_badge,
+        recipient_id, recipient_name, body, attachment, pinned, created_at
+      ) VALUES (
+        ${id}, ${obj.clubId}, ${obj.channel || "group"}, ${obj.threadEnrollmentNo || ""},
+        ${obj.senderRole}, ${obj.senderId}, ${obj.senderName}, ${obj.senderBadge || "Member"},
+        ${obj.recipientId || ""}, ${obj.recipientName || ""}, ${obj.body || ""},
+        ${attJson}::jsonb, ${Boolean(obj.pinned)}, ${obj.createdAt}
+      )
+      RETURNING *
+    `;
+    return mapMessageRow(rows[0]);
   },
 
   async togglePin(id, clubId) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`
-        UPDATE club_messages SET pinned = NOT pinned
-        WHERE id = ${id} AND club_id = ${clubId} AND channel = 'group'
-        RETURNING *
-      `;
-      return mapMessageRow(rows[0]);
-    }
-    const msg = await ClubMessageModel.findOne({ _id: id, clubId, channel: "group" });
-    if (!msg) return null;
-    msg.pinned = !msg.pinned;
-    await msg.save();
-    return msg.toObject();
+    const sql = getSql();
+    const rows = await sql`
+      UPDATE club_messages SET pinned = NOT pinned
+      WHERE id = ${id} AND club_id = ${clubId} AND channel = 'group'
+      RETURNING *
+    `;
+    return mapMessageRow(rows[0]);
   },
 
   async deleteOne(id, clubId) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`DELETE FROM club_messages WHERE id = ${id} AND club_id = ${clubId} RETURNING id`;
-      return rows.length > 0;
-    }
-    const res = await ClubMessageModel.deleteOne({ _id: id, clubId });
-    return res.deletedCount > 0;
+    const sql = getSql();
+    const rows = await sql`DELETE FROM club_messages WHERE id = ${id} AND club_id = ${clubId} RETURNING id`;
+    return rows.length > 0;
   },
 
   async findGroupAttachments(clubId) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`
-        SELECT * FROM club_messages
-        WHERE club_id = ${clubId} AND channel = 'group' AND attachment IS NOT NULL
-        ORDER BY created_at DESC
-        LIMIT 120
-      `;
-      return rows.map(mapMessageRow).filter(m => m && m.attachment && (m.attachment.url || m.attachment.name));
-    }
-    const docs = await ClubMessageModel.find({
-      clubId,
-      channel: "group",
-      "attachment.url": { $exists: true, $ne: "" }
-    }).sort({ createdAt: -1 }).limit(120).lean();
-    return docs.filter(m => m && m.attachment && (m.attachment.url || m.attachment.name));
+    const sql = getSql();
+    const rows = await sql`
+      SELECT * FROM club_messages
+      WHERE club_id = ${clubId} AND channel = 'group' AND attachment IS NOT NULL
+      ORDER BY created_at DESC
+      LIMIT 120
+    `;
+    return rows.map(mapMessageRow).filter(m => m && m.attachment && (m.attachment.url || m.attachment.name));
   }
 };
 
 const polls = {
   async findByClub(clubId) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`SELECT * FROM club_polls WHERE club_id = ${clubId} ORDER BY created_at DESC`;
-      return rows.map(mapPollRow);
-    }
-    return ClubPollModel.find({ clubId }).sort({ createdAt: -1 }).lean();
+    const sql = getSql();
+    const rows = await sql`SELECT * FROM club_polls WHERE club_id = ${clubId} ORDER BY created_at DESC`;
+    return rows.map(mapPollRow);
   },
 
   async create(obj) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const id = uuidv4();
-      const rows = await sql`
-        INSERT INTO club_polls (id, club_id, question, options, created_by, closed, created_at)
-        VALUES (
-          ${id}, ${obj.clubId}, ${obj.question}, ${JSON.stringify(obj.options || [])}::jsonb,
-          ${obj.createdBy || "Mentor"}, ${Boolean(obj.closed)}, ${obj.createdAt}
-        )
-        RETURNING *
-      `;
-      return mapPollRow(rows[0]);
-    }
-    const created = await ClubPollModel.create(obj);
-    return created.toObject();
+    const sql = getSql();
+    const id = uuidv4();
+    const rows = await sql`
+      INSERT INTO club_polls (id, club_id, question, options, created_by, closed, created_at)
+      VALUES (
+        ${id}, ${obj.clubId}, ${obj.question}, ${JSON.stringify(obj.options || [])}::jsonb,
+        ${obj.createdBy || "Mentor"}, ${Boolean(obj.closed)}, ${obj.createdAt}
+      )
+      RETURNING *
+    `;
+    return mapPollRow(rows[0]);
   },
 
   async vote(id, clubId, enrollmentNo, optionId) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`SELECT * FROM club_polls WHERE id = ${id} AND club_id = ${clubId}`;
-      const poll = mapPollRow(rows[0]);
-      if (!poll) return { status: "not_found" };
-      let found = false;
-      const nextOpts = (poll.options || []).map(opt => {
-        const votes = (opt.votes || []).filter(v => v !== enrollmentNo);
-        if (opt.id === optionId) {
-          votes.push(enrollmentNo);
-          found = true;
-        }
-        return { ...opt, votes };
-      });
-      if (!found) return { status: "invalid_option" };
-      await sql`
-        UPDATE club_polls SET options = ${JSON.stringify(nextOpts)}::jsonb
-        WHERE id = ${id} AND club_id = ${clubId}
-      `;
-      return { status: "ok" };
-    }
-
-    const poll = await ClubPollModel.findOne({ _id: id, clubId });
+    const sql = getSql();
+    const rows = await sql`SELECT * FROM club_polls WHERE id = ${id} AND club_id = ${clubId}`;
+    const poll = mapPollRow(rows[0]);
     if (!poll) return { status: "not_found" };
     let found = false;
-    poll.options.forEach(opt => {
-      opt.votes = (opt.votes || []).filter(v => v !== enrollmentNo);
+    const nextOpts = (poll.options || []).map(opt => {
+      const votes = (opt.votes || []).filter(v => v !== enrollmentNo);
       if (opt.id === optionId) {
-        opt.votes.push(enrollmentNo);
+        votes.push(enrollmentNo);
         found = true;
       }
+      return { ...opt, votes };
     });
     if (!found) return { status: "invalid_option" };
-    await poll.save();
+    await sql`
+      UPDATE club_polls SET options = ${JSON.stringify(nextOpts)}::jsonb
+      WHERE id = ${id} AND club_id = ${clubId}
+    `;
     return { status: "ok" };
   },
 
   async deleteOne(id, clubId) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`DELETE FROM club_polls WHERE id = ${id} AND club_id = ${clubId} RETURNING id`;
-      return rows.length > 0;
-    }
-    const res = await ClubPollModel.deleteOne({ _id: id, clubId });
-    return res.deletedCount > 0;
+    const sql = getSql();
+    const rows = await sql`DELETE FROM club_polls WHERE id = ${id} AND club_id = ${clubId} RETURNING id`;
+    return rows.length > 0;
   }
 };
 
 const chatFiles = {
   async create({ clubId, name, mimeType, size, dataBuffer, createdAt }) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const id = uuidv4();
-      const b64 = Buffer.from(dataBuffer || []).toString("base64");
-      await sql`
-        INSERT INTO club_chat_files (id, club_id, name, mime_type, size, data_base64, created_at)
-        VALUES (${id}, ${clubId}, ${name}, ${mimeType}, ${size}, ${b64}, ${createdAt})
-      `;
-      return { _id: id, name, mimeType, size };
-    }
-    const doc = await ClubChatFileModel.create({
-      clubId, name, mimeType, size, data: dataBuffer, createdAt
-    });
-    return { _id: String(doc._id), name: doc.name, mimeType: doc.mimeType, size: doc.size };
+    const sql = getSql();
+    const id = uuidv4();
+    const b64 = Buffer.from(dataBuffer || []).toString("base64");
+    await sql`
+      INSERT INTO club_chat_files (id, club_id, name, mime_type, size, data_base64, created_at)
+      VALUES (${id}, ${clubId}, ${name}, ${mimeType}, ${size}, ${b64}, ${createdAt})
+    `;
+    return { _id: id, name, mimeType, size };
   },
 
   async findById(id) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`SELECT * FROM club_chat_files WHERE id = ${id}`;
-      if (!rows[0]) return null;
-      return {
-        _id: rows[0].id,
-        name: rows[0].name,
-        mimeType: rows[0].mime_type || "application/octet-stream",
-        size: rows[0].size || 0,
-        data: Buffer.from(rows[0].data_base64 || "", "base64")
-      };
-    }
-    const doc = await ClubChatFileModel.findById(id);
-    if (!doc) return null;
+    const sql = getSql();
+    const rows = await sql`SELECT * FROM club_chat_files WHERE id = ${id}`;
+    const r = rows[0];
+    if (!r) return null;
     return {
-      _id: String(doc._id),
-      name: doc.name,
-      mimeType: doc.mimeType || "application/octet-stream",
-      size: doc.size || 0,
-      data: doc.data
+      _id: r.id,
+      name: r.name,
+      mimeType: r.mime_type || "application/octet-stream",
+      size: r.size || 0,
+      data: Buffer.from(r.data_base64 || "", "base64")
     };
   }
 };
 
-function isValidMongoId(id) {
-  return mongoose.Types.ObjectId.isValid(id);
-}
-
 const attendance = {
   async listByClub(clubId) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`
-        SELECT * FROM club_attendance_sessions
-        WHERE club_id = ${clubId}
-        ORDER BY session_date DESC, created_at DESC
-      `;
-      return rows.map(mapAttendanceRow);
-    }
-    return ClubAttendanceModel.find({ clubId }).sort({ sessionDate: -1, createdAt: -1 }).lean();
+    const sql = getSql();
+    const rows = await sql`
+      SELECT * FROM club_attendance_sessions
+      WHERE club_id = ${clubId}
+      ORDER BY session_date DESC, created_at DESC
+    `;
+    return rows.map(mapAttendanceRow);
   },
 
   async findById(id, clubId) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`
-        SELECT * FROM club_attendance_sessions
-        WHERE id = ${id} AND club_id = ${clubId}
-        LIMIT 1
-      `;
-      return mapAttendanceRow(rows[0]);
-    }
-    if (!isValidMongoId(id)) return null;
-    return ClubAttendanceModel.findOne({ _id: id, clubId }).lean();
+    const sql = getSql();
+    const rows = await sql`
+      SELECT * FROM club_attendance_sessions
+      WHERE id = ${id} AND club_id = ${clubId}
+      LIMIT 1
+    `;
+    return mapAttendanceRow(rows[0]);
   },
 
   async create(obj) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const id = uuidv4();
-      const rows = await sql`
-        INSERT INTO club_attendance_sessions (
-          id, club_id, title, session_date, start_time, check_in_code, code_expires_at, records_json, created_by, created_at
-        ) VALUES (
-          ${id}, ${obj.clubId}, ${obj.title}, ${obj.sessionDate}, ${obj.startTime || ""},
-          ${obj.checkInCode || ""}, ${obj.codeExpiresAt || ""}, ${JSON.stringify(obj.records || [])},
-          ${obj.createdBy || "Mentor"}, ${obj.createdAt}
-        )
-        RETURNING *
-      `;
-      return mapAttendanceRow(rows[0]);
-    }
-    const created = await ClubAttendanceModel.create(obj);
-    return created.toObject();
+    const sql = getSql();
+    const id = uuidv4();
+    const rows = await sql`
+      INSERT INTO club_attendance_sessions (
+        id, club_id, title, session_date, start_time, check_in_code, code_expires_at, records_json, created_by, created_at
+      ) VALUES (
+        ${id}, ${obj.clubId}, ${obj.title}, ${obj.sessionDate}, ${obj.startTime || ""},
+        ${obj.checkInCode || ""}, ${obj.codeExpiresAt || ""}, ${JSON.stringify(obj.records || [])},
+        ${obj.createdBy || "Mentor"}, ${obj.createdAt}
+      )
+      RETURNING *
+    `;
+    return mapAttendanceRow(rows[0]);
   },
 
   async updateRecords(id, clubId, records) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`
-        UPDATE club_attendance_sessions
-        SET records_json = ${JSON.stringify(records || [])}
-        WHERE id = ${id} AND club_id = ${clubId}
-        RETURNING *
-      `;
-      return mapAttendanceRow(rows[0]);
-    }
-    if (!isValidMongoId(id)) return null;
-    return ClubAttendanceModel.findOneAndUpdate(
-      { _id: id, clubId },
-      { $set: { records: records || [] } },
-      { new: true }
-    ).lean();
+    const sql = getSql();
+    const rows = await sql`
+      UPDATE club_attendance_sessions
+      SET records_json = ${JSON.stringify(records || [])}
+      WHERE id = ${id} AND club_id = ${clubId}
+      RETURNING *
+    `;
+    return mapAttendanceRow(rows[0]);
   },
 
   async deleteOne(id, clubId) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`
-        DELETE FROM club_attendance_sessions WHERE id = ${id} AND club_id = ${clubId} RETURNING id
-      `;
-      return rows.length > 0;
-    }
-    if (!isValidMongoId(id)) return false;
-    const res = await ClubAttendanceModel.deleteOne({ _id: id, clubId });
-    return res.deletedCount > 0;
+    const sql = getSql();
+    const rows = await sql`
+      DELETE FROM club_attendance_sessions WHERE id = ${id} AND club_id = ${clubId} RETURNING id
+    `;
+    return rows.length > 0;
   }
 };
 
 const joinRequests = {
   async listByClub(clubId) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`
-        SELECT * FROM club_join_requests
-        WHERE club_id = ${clubId}
-        ORDER BY created_at DESC
-      `;
-      return rows.map(mapJoinRequestRow);
-    }
-    return ClubJoinRequestModel.find({ clubId }).sort({ createdAt: -1 }).lean();
+    const sql = getSql();
+    const rows = await sql`
+      SELECT * FROM club_join_requests
+      WHERE club_id = ${clubId}
+      ORDER BY created_at DESC
+    `;
+    return rows.map(mapJoinRequestRow);
   },
 
   async findById(id, clubId) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`
-        SELECT * FROM club_join_requests WHERE id = ${id} AND club_id = ${clubId} LIMIT 1
-      `;
-      return mapJoinRequestRow(rows[0]);
-    }
-    if (!isValidMongoId(id)) return null;
-    return ClubJoinRequestModel.findOne({ _id: id, clubId }).lean();
+    const sql = getSql();
+    const rows = await sql`
+      SELECT * FROM club_join_requests WHERE id = ${id} AND club_id = ${clubId} LIMIT 1
+    `;
+    return mapJoinRequestRow(rows[0]);
   },
 
   async findPendingByEnrollment(clubId, enrollmentNo) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`
-        SELECT * FROM club_join_requests
-        WHERE club_id = ${clubId} AND enrollment_no = ${enrollmentNo} AND status = 'pending'
-        LIMIT 1
-      `;
-      return mapJoinRequestRow(rows[0]);
-    }
-    return ClubJoinRequestModel.findOne({ clubId, enrollmentNo, status: "pending" }).lean();
+    const sql = getSql();
+    const rows = await sql`
+      SELECT * FROM club_join_requests
+      WHERE club_id = ${clubId} AND enrollment_no = ${enrollmentNo} AND status = 'pending'
+      LIMIT 1
+    `;
+    return mapJoinRequestRow(rows[0]);
+  },
+
+  async findByEnrollmentAndClaimCode(clubId, enrollmentNo, claimCode) {
+    const sql = getSql();
+    const rows = await sql`
+      SELECT * FROM club_join_requests
+      WHERE club_id = ${clubId} AND enrollment_no = ${enrollmentNo} AND claim_code = ${claimCode}
+      ORDER BY created_at DESC
+      LIMIT 1
+    `;
+    return mapJoinRequestRow(rows[0]);
   },
 
   async create(obj) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const id = uuidv4();
-      const rows = await sql`
-        INSERT INTO club_join_requests (
-          id, club_id, enrollment_no, student_name, grade_section, email, interest_note, status, reviewed_by, reviewed_at, created_at
-        ) VALUES (
-          ${id}, ${obj.clubId}, ${obj.enrollmentNo}, ${obj.studentName},
-          ${obj.gradeSection || ""}, ${obj.email || ""}, ${obj.interestNote || ""},
-          ${obj.status || "pending"}, ${obj.reviewedBy || ""}, ${obj.reviewedAt || ""}, ${obj.createdAt}
-        )
-        RETURNING *
-      `;
-      return mapJoinRequestRow(rows[0]);
-    }
-    const created = await ClubJoinRequestModel.create(obj);
-    return created.toObject();
+    const sql = getSql();
+    const id = uuidv4();
+    const rows = await sql`
+      INSERT INTO club_join_requests (
+        id, club_id, enrollment_no, student_name, grade_section, email, interest_note,
+        status, claim_code, initial_password, claimed_at, reviewed_by, reviewed_at, created_at
+      ) VALUES (
+        ${id}, ${obj.clubId}, ${obj.enrollmentNo}, ${obj.studentName},
+        ${obj.gradeSection || ""}, ${obj.email || ""}, ${obj.interestNote || ""},
+        ${obj.status || "pending"}, ${obj.claimCode || ""}, ${obj.initialPassword || ""},
+        ${obj.claimedAt || ""}, ${obj.reviewedBy || ""}, ${obj.reviewedAt || ""}, ${obj.createdAt}
+      )
+      RETURNING *
+    `;
+    return mapJoinRequestRow(rows[0]);
   },
 
-  async updateDecision(id, clubId, { status, reviewedBy, reviewedAt }) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`
-        UPDATE club_join_requests
-        SET status = ${status}, reviewed_by = ${reviewedBy || ""}, reviewed_at = ${reviewedAt || ""}
-        WHERE id = ${id} AND club_id = ${clubId}
-        RETURNING *
-      `;
-      return mapJoinRequestRow(rows[0]);
-    }
-    if (!isValidMongoId(id)) return null;
-    return ClubJoinRequestModel.findOneAndUpdate(
-      { _id: id, clubId },
-      { $set: { status, reviewedBy: reviewedBy || "", reviewedAt: reviewedAt || "" } },
-      { new: true }
-    ).lean();
+  async updateDecision(id, clubId, { status, initialPassword, reviewedBy, reviewedAt }) {
+    const sql = getSql();
+    const rows = await sql`
+      UPDATE club_join_requests
+      SET status = ${status},
+          initial_password = ${initialPassword || ""},
+          reviewed_by = ${reviewedBy || ""},
+          reviewed_at = ${reviewedAt || ""}
+      WHERE id = ${id} AND club_id = ${clubId}
+      RETURNING *
+    `;
+    return mapJoinRequestRow(rows[0]);
+  },
+
+  async markClaimed(id, clubId, claimedAt) {
+    const sql = getSql();
+    await sql`
+      UPDATE club_join_requests
+      SET initial_password = '', claimed_at = ${claimedAt}
+      WHERE id = ${id} AND club_id = ${clubId}
+    `;
   }
 };
 
 const resources = {
   async listByClub(clubId) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`
-        SELECT * FROM club_resources WHERE club_id = ${clubId} ORDER BY created_at DESC
-      `;
-      return rows.map(mapResourceRow);
-    }
-    return ClubResourceModel.find({ clubId }).sort({ createdAt: -1 }).lean();
+    const sql = getSql();
+    const rows = await sql`
+      SELECT * FROM club_resources WHERE club_id = ${clubId} ORDER BY created_at DESC
+    `;
+    return rows.map(mapResourceRow);
   },
 
   async findById(id, clubId) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`
-        SELECT * FROM club_resources WHERE id = ${id} AND club_id = ${clubId} LIMIT 1
-      `;
-      return mapResourceRow(rows[0]);
-    }
-    if (!isValidMongoId(id)) return null;
-    return ClubResourceModel.findOne({ _id: id, clubId }).lean();
+    const sql = getSql();
+    const rows = await sql`
+      SELECT * FROM club_resources WHERE id = ${id} AND club_id = ${clubId} LIMIT 1
+    `;
+    return mapResourceRow(rows[0]);
   },
 
   async create(obj) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const id = uuidv4();
-      const rows = await sql`
-        INSERT INTO club_resources (
-          id, club_id, title, description, category, kind, url, file_id, file_name, mime_type, size, created_by, created_at
-        ) VALUES (
-          ${id}, ${obj.clubId}, ${obj.title}, ${obj.description || ""}, ${obj.category || "Guide"},
-          ${obj.kind || "link"}, ${obj.url || ""}, ${obj.fileId || ""}, ${obj.fileName || ""},
-          ${obj.mimeType || ""}, ${Number(obj.size || 0)}, ${obj.createdBy || "Mentor"}, ${obj.createdAt}
-        )
-        RETURNING *
-      `;
-      return mapResourceRow(rows[0]);
-    }
-    const created = await ClubResourceModel.create(obj);
-    return created.toObject();
+    const sql = getSql();
+    const id = uuidv4();
+    const rows = await sql`
+      INSERT INTO club_resources (
+        id, club_id, title, description, category, kind, url, file_id, file_name, mime_type, size, created_by, created_at
+      ) VALUES (
+        ${id}, ${obj.clubId}, ${obj.title}, ${obj.description || ""}, ${obj.category || "Guide"},
+        ${obj.kind || "link"}, ${obj.url || ""}, ${obj.fileId || ""}, ${obj.fileName || ""},
+        ${obj.mimeType || ""}, ${Number(obj.size || 0)}, ${obj.createdBy || "Mentor"}, ${obj.createdAt}
+      )
+      RETURNING *
+    `;
+    return mapResourceRow(rows[0]);
   },
 
   async deleteOne(id, clubId) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`DELETE FROM club_resources WHERE id = ${id} AND club_id = ${clubId} RETURNING id`;
-      return rows.length > 0;
-    }
-    if (!isValidMongoId(id)) return false;
-    const res = await ClubResourceModel.deleteOne({ _id: id, clubId });
-    return res.deletedCount > 0;
+    const sql = getSql();
+    const rows = await sql`DELETE FROM club_resources WHERE id = ${id} AND club_id = ${clubId} RETURNING id`;
+    return rows.length > 0;
   }
 };
 
 const events = {
   async listByClub(clubId) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`
-        SELECT * FROM club_events WHERE club_id = ${clubId} ORDER BY event_date ASC, created_at DESC
-      `;
-      return rows.map(mapEventRow);
-    }
-    return ClubEventModel.find({ clubId }).sort({ eventDate: 1, createdAt: -1 }).lean();
+    const sql = getSql();
+    const rows = await sql`
+      SELECT * FROM club_events WHERE club_id = ${clubId} ORDER BY event_date ASC, created_at DESC
+    `;
+    return rows.map(mapEventRow);
   },
 
   async findById(id, clubId) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`
-        SELECT * FROM club_events WHERE id = ${id} AND club_id = ${clubId} LIMIT 1
-      `;
-      return mapEventRow(rows[0]);
-    }
-    if (!isValidMongoId(id)) return null;
-    return ClubEventModel.findOne({ _id: id, clubId }).lean();
+    const sql = getSql();
+    const rows = await sql`
+      SELECT * FROM club_events WHERE id = ${id} AND club_id = ${clubId} LIMIT 1
+    `;
+    return mapEventRow(rows[0]);
   },
 
   async create(obj) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const id = uuidv4();
-      const rows = await sql`
-        INSERT INTO club_events (
-          id, club_id, title, description, event_date, start_time, location, rsvps_json, created_by, created_at
-        ) VALUES (
-          ${id}, ${obj.clubId}, ${obj.title}, ${obj.description || ""}, ${obj.eventDate},
-          ${obj.startTime || ""}, ${obj.location || ""}, ${JSON.stringify(obj.rsvps || [])},
-          ${obj.createdBy || "Mentor"}, ${obj.createdAt}
-        )
-        RETURNING *
-      `;
-      return mapEventRow(rows[0]);
-    }
-    const created = await ClubEventModel.create(obj);
-    return created.toObject();
+    const sql = getSql();
+    const id = uuidv4();
+    const rows = await sql`
+      INSERT INTO club_events (
+        id, club_id, title, description, event_date, start_time, location, rsvps_json, created_by, created_at
+      ) VALUES (
+        ${id}, ${obj.clubId}, ${obj.title}, ${obj.description || ""}, ${obj.eventDate},
+        ${obj.startTime || ""}, ${obj.location || ""}, ${JSON.stringify(obj.rsvps || [])},
+        ${obj.createdBy || "Mentor"}, ${obj.createdAt}
+      )
+      RETURNING *
+    `;
+    return mapEventRow(rows[0]);
   },
 
   async upsertRsvp(id, clubId, { enrollmentNo, studentName, status, updatedAt }) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`SELECT * FROM club_events WHERE id = ${id} AND club_id = ${clubId} LIMIT 1`;
-      const ev = mapEventRow(rows[0]);
-      if (!ev) return null;
-      const next = (ev.rsvps || []).filter(r => r.enrollmentNo !== enrollmentNo);
-      next.push({ enrollmentNo, studentName: studentName || enrollmentNo, status, updatedAt });
-      const updated = await sql`
-        UPDATE club_events SET rsvps_json = ${JSON.stringify(next)}
-        WHERE id = ${id} AND club_id = ${clubId}
-        RETURNING *
-      `;
-      return mapEventRow(updated[0]);
-    }
-    if (!isValidMongoId(id)) return null;
-    const ev = await ClubEventModel.findOne({ _id: id, clubId });
+    const sql = getSql();
+    const rows = await sql`SELECT * FROM club_events WHERE id = ${id} AND club_id = ${clubId} LIMIT 1`;
+    const ev = mapEventRow(rows[0]);
     if (!ev) return null;
     const next = (ev.rsvps || []).filter(r => r.enrollmentNo !== enrollmentNo);
     next.push({ enrollmentNo, studentName: studentName || enrollmentNo, status, updatedAt });
-    ev.rsvps = next;
-    await ev.save();
-    return ev.toObject();
+    const updated = await sql`
+      UPDATE club_events SET rsvps_json = ${JSON.stringify(next)}
+      WHERE id = ${id} AND club_id = ${clubId}
+      RETURNING *
+    `;
+    return mapEventRow(updated[0]);
   },
 
   async deleteOne(id, clubId) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`DELETE FROM club_events WHERE id = ${id} AND club_id = ${clubId} RETURNING id`;
-      return rows.length > 0;
-    }
-    if (!isValidMongoId(id)) return false;
-    const res = await ClubEventModel.deleteOne({ _id: id, clubId });
-    return res.deletedCount > 0;
+    const sql = getSql();
+    const rows = await sql`DELETE FROM club_events WHERE id = ${id} AND club_id = ${clubId} RETURNING id`;
+    return rows.length > 0;
   }
 };
 
 const badges = {
   async listByClub(clubId, enrollmentNo) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = enrollmentNo
-        ? await sql`
-            SELECT * FROM club_badges WHERE club_id = ${clubId} AND enrollment_no = ${enrollmentNo}
-            ORDER BY awarded_at DESC
-          `
-        : await sql`
-            SELECT * FROM club_badges WHERE club_id = ${clubId}
-            ORDER BY awarded_at DESC
-          `;
-      return rows.map(mapBadgeRow);
-    }
-    const query = enrollmentNo ? { clubId, enrollmentNo } : { clubId };
-    return ClubBadgeModel.find(query).sort({ awardedAt: -1 }).lean();
+    const sql = getSql();
+    const rows = enrollmentNo
+      ? await sql`
+          SELECT * FROM club_badges WHERE club_id = ${clubId} AND enrollment_no = ${enrollmentNo}
+          ORDER BY awarded_at DESC
+        `
+      : await sql`
+          SELECT * FROM club_badges WHERE club_id = ${clubId}
+          ORDER BY awarded_at DESC
+        `;
+    return rows.map(mapBadgeRow);
   },
 
   async create(obj) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const id = uuidv4();
-      const rows = await sql`
-        INSERT INTO club_badges (
-          id, club_id, enrollment_no, student_name, title, icon, note, awarded_by, awarded_at
-        ) VALUES (
-          ${id}, ${obj.clubId}, ${obj.enrollmentNo}, ${obj.studentName || ""},
-          ${obj.title}, ${obj.icon || "award"}, ${obj.note || ""}, ${obj.awardedBy || "Mentor"}, ${obj.awardedAt}
-        )
-        RETURNING *
-      `;
-      return mapBadgeRow(rows[0]);
-    }
-    const created = await ClubBadgeModel.create(obj);
-    return created.toObject();
+    const sql = getSql();
+    const id = uuidv4();
+    const rows = await sql`
+      INSERT INTO club_badges (
+        id, club_id, enrollment_no, student_name, title, icon, note, awarded_by, awarded_at
+      ) VALUES (
+        ${id}, ${obj.clubId}, ${obj.enrollmentNo}, ${obj.studentName || ""},
+        ${obj.title}, ${obj.icon || "award"}, ${obj.note || ""}, ${obj.awardedBy || "Mentor"}, ${obj.awardedAt}
+      )
+      RETURNING *
+    `;
+    return mapBadgeRow(rows[0]);
   },
 
   async deleteOne(id, clubId) {
-    if (usingPostgres()) {
-      const sql = getSql();
-      const rows = await sql`DELETE FROM club_badges WHERE id = ${id} AND club_id = ${clubId} RETURNING id`;
-      return rows.length > 0;
+    const sql = getSql();
+    const rows = await sql`DELETE FROM club_badges WHERE id = ${id} AND club_id = ${clubId} RETURNING id`;
+    return rows.length > 0;
+  }
+};
+
+// ─── Persistent Cross-Instance Rate Limits & Brute-Force Lockouts ────────────
+const rateLimits = {
+  async checkLogin(attemptKey) {
+    const sql = getSql();
+    const now = Date.now();
+    const rows = await sql`SELECT * FROM login_attempts WHERE attempt_key = ${attemptKey} LIMIT 1`;
+    const r = rows[0];
+    if (!r) return { isLocked: false, count: 0 };
+    const lockUntil = Number(r.lock_until || 0);
+    const resetAt = Number(r.reset_at || 0);
+    if (lockUntil && now < lockUntil) {
+      return {
+        isLocked: true,
+        minutesLeft: Math.ceil((lockUntil - now) / 60000),
+        secondsLeft: Math.ceil((lockUntil - now) / 1000),
+        count: Number(r.count || 0)
+      };
     }
-    if (!isValidMongoId(id)) return false;
-    const res = await ClubBadgeModel.deleteOne({ _id: id, clubId });
-    return res.deletedCount > 0;
+    if (resetAt && now > resetAt && (!lockUntil || now >= lockUntil)) {
+      await sql`DELETE FROM login_attempts WHERE attempt_key = ${attemptKey}`;
+      return { isLocked: false, count: 0 };
+    }
+    return { isLocked: false, count: Number(r.count || 0) };
+  },
+
+  async recordFailedLogin(attemptKey, targetKey, maxAttempts, windowMs, lockoutMs) {
+    const sql = getSql();
+    const now = Date.now();
+    const existingRows = await sql`SELECT * FROM login_attempts WHERE attempt_key = ${attemptKey} LIMIT 1`;
+    const existing = existingRows[0];
+    const expired = !existing || (Number(existing.reset_at || 0) < now && (!existing.lock_until || now >= Number(existing.lock_until)));
+    const nextCount = expired ? 1 : Number(existing.count || 0) + 1;
+    const nextResetAt = expired ? now + windowMs : Number(existing.reset_at || now + windowMs);
+    const nextLockUntil = nextCount >= maxAttempts ? now + lockoutMs : Number(existing?.lock_until || 0);
+    const isoNow = new Date(now).toISOString();
+
+    await sql`
+      INSERT INTO login_attempts (attempt_key, target_key, count, reset_at, lock_until, updated_at)
+      VALUES (${attemptKey}, ${targetKey}, ${nextCount}, ${nextResetAt}, ${nextLockUntil}, ${isoNow})
+      ON CONFLICT (attempt_key) DO UPDATE SET
+        target_key = EXCLUDED.target_key,
+        count = EXCLUDED.count,
+        reset_at = EXCLUDED.reset_at,
+        lock_until = EXCLUDED.lock_until,
+        updated_at = EXCLUDED.updated_at
+    `;
+    return { count: nextCount, lockUntil: nextLockUntil, resetTime: nextResetAt };
+  },
+
+  async clearLogin(attemptKey, targetKey) {
+    const sql = getSql();
+    await sql`DELETE FROM login_attempts WHERE attempt_key = ${attemptKey} OR target_key = ${targetKey}`;
+  },
+
+  async clearAllLogins() {
+    const sql = getSql();
+    await sql`DELETE FROM login_attempts`;
+  },
+
+  async consumeWindowLimit(rateKey, maxRequests, windowMs) {
+    const sql = getSql();
+    const now = Date.now();
+    const rows = await sql`SELECT * FROM api_rate_limits WHERE rate_key = ${rateKey} LIMIT 1`;
+    const r = rows[0];
+    if (!r || now - Number(r.window_start || 0) > windowMs) {
+      await sql`
+        INSERT INTO api_rate_limits (rate_key, count, window_start)
+        VALUES (${rateKey}, 1, ${now})
+        ON CONFLICT (rate_key) DO UPDATE SET count = 1, window_start = ${now}
+      `;
+      return { allowed: true, count: 1, secondsLeft: Math.ceil(windowMs / 1000) };
+    }
+    const nextCount = Number(r.count || 0) + 1;
+    await sql`UPDATE api_rate_limits SET count = ${nextCount} WHERE rate_key = ${rateKey}`;
+    const secondsLeft = Math.max(1, Math.ceil((windowMs - (now - Number(r.window_start || 0))) / 1000));
+    return { allowed: nextCount <= maxRequests, count: nextCount, secondsLeft };
   }
 };
 
@@ -1820,61 +1438,46 @@ async function getAdminStats(clubIds) {
 
   (clubIds || []).forEach(ensureBucket);
 
-  const isPg = usingPostgres();
-  const [memberRows, taskRows, attRows, eventRows, joinRows, actRows, resRows, badgeRows] = isPg
-    ? await (() => {
-        const sql = getSql();
-        return Promise.all([
-          sql`SELECT club_id, status FROM club_members`,
-          sql`SELECT club_id, status FROM club_tasks`,
-          sql`SELECT club_id FROM club_attendance_sessions`,
-          sql`SELECT club_id FROM club_events`,
-          sql`SELECT club_id, status FROM club_join_requests`,
-          sql`SELECT club_id, data FROM activities`,
-          sql`SELECT club_id FROM club_resources`,
-          sql`SELECT club_id FROM club_badges`
-        ]);
-      })()
-    : await Promise.all([
-        ClubMemberModel.find({}, { clubId: 1, status: 1 }).lean(),
-        ClubTaskModel.find({}, { clubId: 1, status: 1 }).lean(),
-        ClubAttendanceModel.find({}, { clubId: 1 }).lean(),
-        ClubEventModel.find({}, { clubId: 1 }).lean(),
-        ClubJoinRequestModel.find({}, { clubId: 1, status: 1 }).lean(),
-        ActivityModel.find({}, { clubId: 1, approved: 1, deleteRequested: 1 }).lean(),
-        ClubResourceModel.find({}, { clubId: 1 }).lean(),
-        ClubBadgeModel.find({}, { clubId: 1 }).lean()
-      ]);
+  const sql = getSql();
+  const [memberRows, taskRows, attRows, eventRows, joinRows, actRows, resRows, badgeRows] = await Promise.all([
+    sql`SELECT club_id, status FROM club_members`,
+    sql`SELECT club_id, status FROM club_tasks`,
+    sql`SELECT club_id FROM club_attendance_sessions`,
+    sql`SELECT club_id FROM club_events`,
+    sql`SELECT club_id, status FROM club_join_requests`,
+    sql`SELECT club_id, data FROM activities`,
+    sql`SELECT club_id FROM club_resources`,
+    sql`SELECT club_id FROM club_badges`
+  ]);
 
-  const cidOf = r => r.club_id || r.clubId;
   memberRows.forEach(r => {
-    const b = ensureBucket(cidOf(r));
+    const b = ensureBucket(r.club_id);
     if (!b) return;
     b.totalMembers += 1;
     if (r.status !== "revoked") b.activeMembers += 1;
   });
   taskRows.forEach(r => {
-    const b = ensureBucket(cidOf(r));
+    const b = ensureBucket(r.club_id);
     if (!b) return;
     b.tasksTotal += 1;
     if (r.status === "done") b.tasksDone += 1;
   });
-  attRows.forEach(r => { const b = ensureBucket(cidOf(r)); if (b) b.attendanceSessions += 1; });
-  eventRows.forEach(r => { const b = ensureBucket(cidOf(r)); if (b) b.eventsCount += 1; });
+  attRows.forEach(r => { const b = ensureBucket(r.club_id); if (b) b.attendanceSessions += 1; });
+  eventRows.forEach(r => { const b = ensureBucket(r.club_id); if (b) b.eventsCount += 1; });
   joinRows.forEach(r => {
     if (r.status !== "pending") return;
-    const b = ensureBucket(cidOf(r));
+    const b = ensureBucket(r.club_id);
     if (b) b.pendingJoinRequests += 1;
   });
   actRows.forEach(r => {
-    const d = r.data || r;
-    const b = ensureBucket(cidOf(r) || d.clubId);
+    const d = r.data || {};
+    const b = ensureBucket(r.club_id || d.clubId);
     if (!b) return;
     if (d.approved && !d.deleteRequested) b.approvedActivities += 1;
     else if (!d.approved || d.deleteRequested) b.pendingActivities += 1;
   });
-  resRows.forEach(r => { const b = ensureBucket(cidOf(r)); if (b) b.resourcesCount += 1; });
-  badgeRows.forEach(r => { const b = ensureBucket(cidOf(r)); if (b) b.badgesCount += 1; });
+  resRows.forEach(r => { const b = ensureBucket(r.club_id); if (b) b.resourcesCount += 1; });
+  badgeRows.forEach(r => { const b = ensureBucket(r.club_id); if (b) b.badgesCount += 1; });
 
   const clubs = Object.values(perClub);
   const totals = clubs.reduce((acc, c) => {
@@ -1912,5 +1515,6 @@ module.exports = {
   resources,
   events,
   badges,
+  rateLimits,
   getAdminStats
 };

@@ -10,50 +10,45 @@ const path          = require("path");
 const fs            = require("fs");
 const { v4: uuidv4 } = require("uuid");
 const cloudinary    = require("cloudinary").v2;
-const { CloudinaryStorage } = require("multer-storage-cloudinary");
 
-// ─── In-Memory Cache (for public activities endpoint) ────────────────────────
-const _cache = new Map(); // key: clubId → { data, expiresAt }
-const CACHE_TTL_MS = 60 * 1000; // 60 seconds
-function getCached(key) {
-  const entry = _cache.get(key);
-  if (!entry || Date.now() > entry.expiresAt) return null;
-  return entry.data;
-}
-function setCache(key, data) {
-  _cache.set(key, { data, expiresAt: Date.now() + CACHE_TTL_MS });
-}
-function invalidateCache(clubId) {
-  _cache.delete(clubId); // call this after approve/reject
-}
+// Cache invalidation hook (CDN Cache-Control is used instead of per-Lambda memory maps)
+function invalidateCache() {}
 
-// ─── Rate Limiter (for expensive AI chat endpoint) ────────────────────────────
-const _chatHits = new Map();
-function chatRateLimit(req, res, next) {
-  const ip = req.ip;
-  const now = Date.now();
+// ─── Rate Limiter (Postgres-backed across serverless instances) ───────────────
+const _chatHitsFallback = new Map();
+async function chatRateLimit(req, res, next) {
+  const ip = String(req.ip || req.headers["x-forwarded-for"] || "unknown").split(",")[0].trim();
   const windowMs = 60 * 1000;
   const maxRequests = 30;
-  const entry = _chatHits.get(ip) || { count: 0, start: now };
-
-  if (now - entry.start > windowMs) {
-    _chatHits.set(ip, { count: 1, start: now });
+  try {
+    await connectDB();
+    const resLimit = await db.rateLimits.consumeWindowLimit(`chat:${ip}`, maxRequests, windowMs);
+    if (!resLimit.allowed) {
+      console.warn(`⚠️ Rate limit hit by IP: ${ip} — resets in ${resLimit.secondsLeft}s`);
+      res.setHeader("Retry-After", resLimit.secondsLeft);
+      return res.status(429).json({
+        response: `Too many messages! Give it ${resLimit.secondsLeft} second${resLimit.secondsLeft !== 1 ? "s" : ""} and try again 😅`
+      });
+    }
+    return next();
+  } catch {
+    const now = Date.now();
+    const entry = _chatHitsFallback.get(ip) || { count: 0, start: now };
+    if (now - entry.start > windowMs) {
+      _chatHitsFallback.set(ip, { count: 1, start: now });
+      return next();
+    }
+    entry.count += 1;
+    _chatHitsFallback.set(ip, entry);
+    if (entry.count > maxRequests) {
+      const secondsLeft = Math.ceil((windowMs - (now - entry.start)) / 1000);
+      res.setHeader("Retry-After", secondsLeft);
+      return res.status(429).json({
+        response: `Too many messages! Give it ${secondsLeft} second${secondsLeft !== 1 ? "s" : ""} and try again 😅`
+      });
+    }
     return next();
   }
-
-  entry.count++;
-  _chatHits.set(ip, entry);
-
-  if (entry.count > maxRequests) {
-    const secondsLeft = Math.ceil((windowMs - (now - entry.start)) / 1000);
-    console.warn(`⚠️ Rate limit hit by IP: ${ip} — resets in ${secondsLeft}s`);
-    res.setHeader('Retry-After', secondsLeft);
-    return res.status(429).json({
-      response: `Too many messages! Give it ${secondsLeft} second${secondsLeft !== 1 ? 's' : ''} and try again 😅`
-    });
-  }
-
-  next();
 }
 
 cloudinary.config({
@@ -103,10 +98,16 @@ try {
   app.use(compression());
 } catch {}
 
-// Static assets (local dev only — Vercel serves static files via routes config)
+// Static assets (local dev only — Vercel serves static files via vercel.json rewrites)
 if (!process.env.VERCEL) {
   app.get("/", (_req, res) => {
     res.sendFile(path.join(__dirname, "..", "start.html"));
+  });
+  app.get("/admin", (_req, res) => {
+    res.sendFile(path.join(__dirname, "portal", "admin.html"));
+  });
+  app.get(["/portal", "/portal/", "/login"], (_req, res) => {
+    res.sendFile(path.join(__dirname, "portal", "mentor.html"));
   });
   app.use("/uploads", express.static(UPLOAD_DIR));
   app.use("/portal", express.static(path.join(__dirname, "portal")));
@@ -218,17 +219,9 @@ async function requireClubParticipant(req, res, next) {
   }
 }
 
-// ─── Multer Storage (Images Only - Multiple Support) ──────────────────────────
-const storage = new CloudinaryStorage({
-  cloudinary: cloudinary,
-  params: {
-    folder: (req, file) => `cambridge_clubs/${req.params.clubId}`,
-    allowed_formats: ['jpg', 'png', 'jpeg', 'webp']
-  }
-});
-
+// ─── Multer Storage (Images Only — Cloudinary CDN primary via memory stream) ──
 const upload = multer({
-  storage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 }, // 10MB per image
   fileFilter(_req, file, cb) {
     if (file.mimetype.startsWith("image/")) {
@@ -247,68 +240,183 @@ const chatFileUpload = multer({
 
 // ─── Routes ──────────────────────────────────────────────────────────────────
 
-// ─── Login Rate Limiter & Lockout (Anti-Brute Force Protection) ─────────────
-const _loginAttempts = new Map(); // key: `ip:targetKey` -> { count, resetTime, lockUntil }
-const MAX_FAILED_ATTEMPTS = 5;
-const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes lockout
-const WINDOW_DURATION_MS  = 15 * 60 * 1000; // 15 minutes sliding window
+// ─── Shared Attachment Storage (Cloudinary CDN primary, DB fallback if offline) ──
+function hasCloudinaryConfig() {
+  return Boolean(
+    process.env.CLOUDINARY_CLOUD_NAME &&
+    process.env.CLOUDINARY_API_KEY &&
+    process.env.CLOUDINARY_API_SECRET &&
+    process.env.DISABLE_CLOUDINARY_ATTACHMENTS !== "1"
+  );
+}
 
-function checkLoginRateLimit(ip, targetKey) {
-  const now = Date.now();
-  const key = `${ip}:${targetKey}`;
-  const record = _loginAttempts.get(key);
+async function storeUploadedAttachment(clubId, file) {
+  const originalName = file.originalname || "attachment";
+  const mimeType = file.mimetype || "application/octet-stream";
+  const size = file.size || file.buffer?.length || 0;
 
-  if (record) {
-    if (record.lockUntil && now < record.lockUntil) {
-      const minutesLeft = Math.ceil((record.lockUntil - now) / 60000);
-      const secondsLeft = Math.ceil((record.lockUntil - now) / 1000);
-      return { isLocked: true, minutesLeft, secondsLeft, count: record.count };
-    }
-    if (now > record.resetTime && (!record.lockUntil || now >= record.lockUntil)) {
-      _loginAttempts.delete(key);
+  if (hasCloudinaryConfig()) {
+    try {
+      const uploaded = await new Promise((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+          {
+            folder: `cambridge_clubs/attachments/${clubId}`,
+            resource_type: "auto",
+            use_filename: true,
+            unique_filename: true
+          },
+          (err, result) => {
+            if (err) reject(err);
+            else resolve(result);
+          }
+        );
+        stream.end(file.buffer);
+      });
+      if (uploaded && uploaded.secure_url) {
+        return {
+          storage: "cloudinary",
+          fileId: uploaded.public_id || "",
+          url: uploaded.secure_url,
+          name: originalName,
+          size: uploaded.bytes || size,
+          mimeType
+        };
+      }
+    } catch (cloudErr) {
+      console.warn("Cloudinary attachment upload failed, falling back to DB:", cloudErr.message);
     }
   }
-  return { isLocked: false, count: record ? record.count : 0 };
+
+  await connectDB();
+  const doc = await db.chatFiles.create({
+    clubId,
+    name: originalName,
+    mimeType,
+    size,
+    dataBuffer: file.buffer,
+    createdAt: new Date().toISOString()
+  });
+  return {
+    storage: "db",
+    fileId: String(doc._id),
+    url: `/api/club-space/files/${doc._id}`,
+    name: doc.name,
+    size: doc.size,
+    mimeType: doc.mimeType
+  };
+}
+
+// ─── Optional Transactional Email Delivery (Resend API) ───────────────────────
+async function sendJoinWelcomeEmail({ toEmail, studentName, clubName, enrollmentNo, password }) {
+  if (!process.env.RESEND_API_KEY || !toEmail) return false;
+  try {
+    const fromAddr = process.env.MAIL_FROM || "CambridgeClubs <onboarding@resend.dev>";
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${process.env.RESEND_API_KEY}`
+      },
+      body: JSON.stringify({
+        from: fromAddr,
+        to: [toEmail],
+        subject: `Welcome to ${clubName} — Your CambridgeClubs Login`,
+        text: `Hi ${studentName},\n\nYour application to join ${clubName} has been approved!\n\nClub: ${clubName}\nEnrollment ID: ${enrollmentNo}\nInitial Password: ${password}\n\nSign in via the Student Portal and change your password anytime from the Password button in the header.\n`
+      })
+    });
+    return res.ok;
+  } catch (err) {
+    console.warn("Join welcome email failed:", err.message);
+    return false;
+  }
+}
+
+// ─── Login Rate Limiter & Lockout (Postgres-backed across Lambdas) ───────────
+const _loginAttemptsFallback = new Map();
+const MAX_FAILED_ATTEMPTS = 5;
+const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
+const WINDOW_DURATION_MS = 15 * 60 * 1000;
+
+function normalizeClientIp(rawIp) {
+  return String(rawIp || "unknown").split(",")[0].trim() || "unknown";
+}
+
+async function checkLoginRateLimit(ip, targetKey) {
+  const key = `${normalizeClientIp(ip)}:${targetKey}`;
+  try {
+    await connectDB();
+    return await db.rateLimits.checkLogin(key);
+  } catch {
+    const now = Date.now();
+    const record = _loginAttemptsFallback.get(key);
+    if (record) {
+      if (record.lockUntil && now < record.lockUntil) {
+        return {
+          isLocked: true,
+          minutesLeft: Math.ceil((record.lockUntil - now) / 60000),
+          secondsLeft: Math.ceil((record.lockUntil - now) / 1000),
+          count: record.count
+        };
+      }
+      if (now > record.resetTime && (!record.lockUntil || now >= record.lockUntil)) {
+        _loginAttemptsFallback.delete(key);
+      }
+    }
+    return { isLocked: false, count: record ? record.count : 0 };
+  }
 }
 
 async function recordFailedLogin(ip, targetKey) {
-  const now = Date.now();
-  const key = `${ip}:${targetKey}`;
-  let record = _loginAttempts.get(key);
-
-  if (!record || (record.resetTime && now > record.resetTime && (!record.lockUntil || now >= record.lockUntil))) {
-    record = { count: 1, resetTime: now + WINDOW_DURATION_MS, lockUntil: 0 };
-  } else {
-    record.count += 1;
+  const key = `${normalizeClientIp(ip)}:${targetKey}`;
+  let record;
+  try {
+    await connectDB();
+    record = await db.rateLimits.recordFailedLogin(key, targetKey, MAX_FAILED_ATTEMPTS, WINDOW_DURATION_MS, LOCKOUT_DURATION_MS);
+  } catch {
+    const now = Date.now();
+    const existing = _loginAttemptsFallback.get(key);
+    if (!existing || (existing.resetTime && now > existing.resetTime && (!existing.lockUntil || now >= existing.lockUntil))) {
+      record = { count: 1, resetTime: now + WINDOW_DURATION_MS, lockUntil: 0 };
+    } else {
+      existing.count += 1;
+      record = existing;
+    }
+    if (record.count >= MAX_FAILED_ATTEMPTS) record.lockUntil = now + LOCKOUT_DURATION_MS;
+    _loginAttemptsFallback.set(key, record);
   }
 
   if (record.count >= MAX_FAILED_ATTEMPTS) {
-    record.lockUntil = now + LOCKOUT_DURATION_MS;
     console.warn(`🔒 SECURITY LOCKOUT: ${key} locked out until ${new Date(record.lockUntil).toISOString()}`);
   }
-
-  _loginAttempts.set(key, record);
-
-  // Progressive tarpitting delay to slow down automated brute force (600ms per attempt up to 3s)
-  const delayMs = Math.min(record.count * 600, 3000);
+  const delayMs = Math.min((record.count || 1) * 500, 2500);
   await new Promise(resolve => setTimeout(resolve, delayMs));
-
   return record;
 }
 
-function clearFailedLogins(ip, targetKey) {
-  const key = `${ip}:${targetKey}`;
-  _loginAttempts.delete(key);
-  // Also clear general targetKey lock if present
-  for (const [k] of _loginAttempts.entries()) {
-    if (k.endsWith(`:${targetKey}`)) _loginAttempts.delete(k);
+async function clearFailedLogins(ip, targetKey) {
+  const key = `${normalizeClientIp(ip)}:${targetKey}`;
+  _loginAttemptsFallback.delete(key);
+  for (const [k] of _loginAttemptsFallback.entries()) {
+    if (k.endsWith(`:${targetKey}`)) _loginAttemptsFallback.delete(k);
   }
+  try {
+    await connectDB();
+    await db.rateLimits.clearLogin(key, targetKey);
+  } catch {}
 }
 
 // POST /api/admin/login
 app.post("/api/admin/login", async (req, res) => {
-  const ip = req.ip || req.headers['x-forwarded-for'] || 'unknown';
-  const targetKey = 'admin';
+  const ip = req.ip || req.headers["x-forwarded-for"] || "unknown";
+  const targetKey = "admin";
+  const preLockout = await checkLoginRateLimit(ip, targetKey);
+  if (preLockout.isLocked) {
+    res.setHeader("Retry-After", preLockout.secondsLeft || 900);
+    return res.status(429).json({
+      error: `Too many failed login attempts. Account locked out for ${preLockout.minutesLeft} minute${preLockout.minutesLeft > 1 ? "s" : ""}.`
+    });
+  }
+
   const { password } = req.body;
   const dummyHash = "$2a$10$e8wJ6QeP.1k8.ZqQ4oJ3.eXmU8hZ4V5C5E5e5e5e5e5e5e5e5e5e";
 
@@ -320,33 +428,36 @@ app.post("/api/admin/login", async (req, res) => {
   }
 
   if (isValid) {
-    clearFailedLogins(ip, targetKey);
+    await clearFailedLogins(ip, targetKey);
     const token = jwt.sign({ role: "admin", username: ADMIN_CREDS.username }, JWT_SECRET, { expiresIn: "8h" });
     return res.json({ token });
   }
 
-  // Password was incorrect: record failed attempt & enforce rate limit / lockout response
   const failedRecord = await recordFailedLogin(ip, targetKey);
-  const lockout = checkLoginRateLimit(ip, targetKey);
+  const lockout = await checkLoginRateLimit(ip, targetKey);
 
   if (lockout.isLocked || failedRecord.count >= MAX_FAILED_ATTEMPTS) {
     const secondsLeft = lockout.secondsLeft || 900;
     const minutesLeft = lockout.minutesLeft || 15;
-    res.setHeader('Retry-After', secondsLeft);
+    res.setHeader("Retry-After", secondsLeft);
     return res.status(429).json({
-      error: `Too many failed login attempts. Account locked out for ${minutesLeft} minute${minutesLeft > 1 ? 's' : ''}.`
+      error: `Too many failed login attempts. Account locked out for ${minutesLeft} minute${minutesLeft > 1 ? "s" : ""}.`
     });
   }
 
   const attemptsLeft = Math.max(0, MAX_FAILED_ATTEMPTS - failedRecord.count);
   return res.status(401).json({
-    error: `Invalid admin password. (${attemptsLeft} attempt${attemptsLeft !== 1 ? 's' : ''} remaining before temporary lockout)`
+    error: `Invalid admin password. (${attemptsLeft} attempt${attemptsLeft !== 1 ? "s" : ""} remaining before temporary lockout)`
   });
 });
 
 // POST /api/admin/unlock-accounts
-app.post("/api/admin/unlock-accounts", requireAdmin, (req, res) => {
-  _loginAttempts.clear();
+app.post("/api/admin/unlock-accounts", requireAdmin, async (_req, res) => {
+  _loginAttemptsFallback.clear();
+  try {
+    await connectDB();
+    await db.rateLimits.clearAllLogins();
+  } catch {}
   res.json({ message: "All account lockouts have been reset successfully." });
 });
 
@@ -503,7 +614,7 @@ app.post("/api/admin/cancel-delete/:id", requireAdmin, async (req, res) => {
 
 // POST /api/auth/login
 app.post("/api/auth/login", async (req, res) => {
-  const ip = req.ip || req.headers['x-forwarded-for'] || 'unknown';
+  const ip = req.ip || req.headers["x-forwarded-for"] || "unknown";
   const { clubId, password } = req.body;
   if (!clubId || !password) {
     return res.status(400).json({ error: "clubId and password are required" });
@@ -511,6 +622,13 @@ app.post("/api/auth/login", async (req, res) => {
 
   const normalizedClubId = clubId.toLowerCase();
   const targetKey = `mentor:${normalizedClubId}`;
+  const preLockout = await checkLoginRateLimit(ip, targetKey);
+  if (preLockout.isLocked) {
+    res.setHeader("Retry-After", preLockout.secondsLeft || 900);
+    return res.status(429).json({
+      error: `Too many failed login attempts. Account locked out for ${preLockout.minutesLeft} minute${preLockout.minutesLeft > 1 ? "s" : ""}.`
+    });
+  }
 
   const mentors = getMentorsList();
   const mentor = mentors.find(m => m.clubId.toLowerCase() === normalizedClubId);
@@ -524,7 +642,7 @@ app.post("/api/auth/login", async (req, res) => {
   }
 
   if (isValid) {
-    clearFailedLogins(ip, targetKey);
+    await clearFailedLogins(ip, targetKey);
     const token = jwt.sign(
       { clubId: mentor.clubId, mentorName: mentor.mentorName, clubName: mentor.name },
       JWT_SECRET,
@@ -535,20 +653,20 @@ app.post("/api/auth/login", async (req, res) => {
 
   // Password was incorrect: record failed attempt & enforce rate limit / lockout response
   const failedRecord = await recordFailedLogin(ip, targetKey);
-  const lockout = checkLoginRateLimit(ip, targetKey);
+  const lockout = await checkLoginRateLimit(ip, targetKey);
 
   if (lockout.isLocked || failedRecord.count >= MAX_FAILED_ATTEMPTS) {
     const secondsLeft = lockout.secondsLeft || 900;
     const minutesLeft = lockout.minutesLeft || 15;
-    res.setHeader('Retry-After', secondsLeft);
+    res.setHeader("Retry-After", secondsLeft);
     return res.status(429).json({
-      error: `Too many failed login attempts. Account locked out for ${minutesLeft} minute${minutesLeft > 1 ? 's' : ''}.`
+      error: `Too many failed login attempts. Account locked out for ${minutesLeft} minute${minutesLeft > 1 ? "s" : ""}.`
     });
   }
 
   const attemptsLeft = Math.max(0, MAX_FAILED_ATTEMPTS - failedRecord.count);
   return res.status(401).json({
-    error: `Invalid club or password. (${attemptsLeft} attempt${attemptsLeft !== 1 ? 's' : ''} remaining before temporary lockout)`
+    error: `Invalid club or password. (${attemptsLeft} attempt${attemptsLeft !== 1 ? "s" : ""} remaining before temporary lockout)`
   });
 });
 
@@ -742,7 +860,7 @@ const LEGACY_UPLOADS_MAP = {
   "/uploads/quizzaders/quiz_competition.jpg": "https://res.cloudinary.com/dynno0f9q/image/upload/v1775085310/cambridge_clubs/quizzaders/ygs7ijjmfqexd64e6vpn.jpg"
 };
 
-// GET /api/activities/:clubId — public or mentor full list (with 60-second cache & fallback)
+// GET /api/activities/:clubId — public or mentor full list (edge CDN cached, backed by Postgres)
 app.get("/api/activities/:clubId", async (req, res) => {
   const rawClubId = (req.params.clubId || "").toLowerCase();
   const showAll = req.query.all === "true" || req.query.includePending === "true";
@@ -750,14 +868,6 @@ app.get("/api/activities/:clubId", async (req, res) => {
   let normalizedId = rawClubId;
   if (rawClubId === "drama") normalizedId = "theatre";
   if (rawClubId === "technogrades" || rawClubId === "science") normalizedId = "technocrates";
-
-  if (!showAll) {
-    const cached = getCached(normalizedId);
-    if (cached && cached.length > 0) {
-      res.setHeader("X-Cache", "HIT");
-      return res.json(cached);
-    }
-  }
 
   let dbActivities = [];
   try {
@@ -808,8 +918,10 @@ app.get("/api/activities/:clubId", async (req, res) => {
 
   const finalActivities = cleanList.length > 0 ? cleanList : memActivities;
 
-  if (!showAll) setCache(normalizedId, finalActivities);
-  res.setHeader("X-Cache", showAll ? "BYPASS" : "MISS");
+  res.setHeader(
+    "Cache-Control",
+    showAll ? "no-store" : "public, max-age=0, s-maxage=30, stale-while-revalidate=60"
+  );
   res.json(finalActivities);
 });
 
@@ -829,7 +941,8 @@ app.post("/api/upload/:clubId", requireAuth, (req, res, next) => {
     const { title, date, tag, desc } = req.body;
     if (!title) return res.status(400).json({ error: "title is required" });
 
-    const imgUrls = files.map(f => f.path);
+    const uploadedImgs = await Promise.all(files.map(f => storeUploadedAttachment(clubId.toLowerCase(), f)));
+    const imgUrls = uploadedImgs.map(u => u.url);
 
     const activityObj = {
       id:       uuidv4(),
@@ -1240,7 +1353,7 @@ app.post("/api/student/login", async (req, res) => {
     }
 
     const targetKey = `student:${clubId}`;
-    const lockout = checkLoginRateLimit(ip, targetKey);
+    const lockout = await checkLoginRateLimit(ip, targetKey);
     if (lockout.isLocked) {
       res.setHeader("Retry-After", lockout.secondsLeft || 900);
       return res.status(429).json({
@@ -1272,7 +1385,7 @@ app.post("/api/student/login", async (req, res) => {
       });
     }
 
-    clearFailedLogins(ip, targetKey);
+    await clearFailedLogins(ip, targetKey);
     await db.members.updateLastLogin(clubId, enrollmentNo, new Date().toISOString());
 
     const allMembers = sortMembersByRole(await db.members.findActiveByClub(clubId));
@@ -1725,7 +1838,7 @@ app.get("/api/club-space/messages", requireClubParticipant, async (req, res) => 
   }
 });
 
-// POST /api/club-space/upload — upload a file attachment for club chat (persisted in DB for Vercel & local parity)
+// POST /api/club-space/upload — upload a file attachment for club chat (Cloudinary CDN primary, DB fallback)
 app.post("/api/club-space/upload", requireClubParticipant, (req, res) => {
   chatFileUpload.single("file")(req, res, async (err) => {
     if (err) {
@@ -1735,25 +1848,17 @@ app.post("/api/club-space/upload", requireClubParticipant, (req, res) => {
       return res.status(400).json({ error: "No file attached." });
     }
     try {
-      await connectDB();
-      const doc = await db.chatFiles.create({
-        clubId: req.participant.clubId,
-        name: req.file.originalname || "attachment",
-        mimeType: req.file.mimetype || "application/octet-stream",
-        size: req.file.size || req.file.buffer?.length || 0,
-        dataBuffer: req.file.buffer,
-        createdAt: new Date().toISOString()
-      });
+      const stored = await storeUploadedAttachment(req.participant.clubId.toLowerCase(), req.file);
       res.status(201).json({
         attachment: {
-          url: `/api/club-space/files/${doc._id}`,
-          name: doc.name,
-          size: doc.size,
-          mimeType: doc.mimeType
+          url: stored.url,
+          name: stored.name,
+          size: stored.size,
+          mimeType: stored.mimeType
         }
       });
-    } catch (dbErr) {
-      res.status(500).json({ error: dbErr.message || "Could not store uploaded file." });
+    } catch (upErr) {
+      res.status(500).json({ error: upErr.message || "Could not store uploaded file." });
     }
   });
 });
@@ -1772,7 +1877,7 @@ app.get("/api/club-space/files/:id", async (req, res) => {
   }
 });
 
-// POST /api/club-space/messages — send a group, direct, or broadcasted peer message (with optional file attachment)
+// POST /api/club-space/messages — send a group, direct, or peer message (with optional file attachment)
 app.post("/api/club-space/messages", requireClubParticipant, async (req, res) => {
   try {
     await connectDB();
@@ -1782,7 +1887,9 @@ app.post("/api/club-space/messages", requireClubParticipant, async (req, res) =>
     const body = String(req.body?.body || "").trim();
     const rawAtt = req.body?.attachment;
     const attUrl = String(rawAtt?.url || "");
-    const validAttUrl = attUrl.startsWith("/uploads/chat_files/") || attUrl.startsWith("/api/club-space/files/");
+    const validAttUrl = attUrl.startsWith("/uploads/chat_files/")
+      || attUrl.startsWith("/api/club-space/files/")
+      || attUrl.startsWith("https://res.cloudinary.com/");
     const attachment = rawAtt && typeof rawAtt === "object" && validAttUrl
       ? {
           url: attUrl,
@@ -2146,6 +2253,13 @@ app.post("/api/student/attendance/checkin", requireStudentAuth, async (req, res)
 
 // ─── In-App Club Join Applications ─────────────────────────────────────────────
 
+function generateClaimCode() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "";
+  for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  return code;
+}
+
 app.post("/api/clubs/:clubId/join-requests", async (req, res) => {
   try {
     await connectDB();
@@ -2179,6 +2293,7 @@ app.post("/api/clubs/:clubId/join-requests", async (req, res) => {
       return res.status(409).json({ error: "An application with this enrollment number is already pending mentor review." });
     }
 
+    const claimCode = generateClaimCode();
     const created = await db.joinRequests.create({
       clubId,
       enrollmentNo,
@@ -2187,14 +2302,70 @@ app.post("/api/clubs/:clubId/join-requests", async (req, res) => {
       email,
       interestNote,
       status: "pending",
+      claimCode,
+      initialPassword: "",
+      claimedAt: "",
       reviewedBy: "",
       reviewedAt: "",
       createdAt: new Date().toISOString()
     });
 
     res.status(201).json({
-      request: created,
-      message: `Application submitted to ${resolveClubMeta(clubId).name}. Your club mentor will review it shortly.`
+      request: {
+        _id: created._id,
+        clubId: created.clubId,
+        enrollmentNo: created.enrollmentNo,
+        studentName: created.studentName,
+        status: created.status,
+        claimCode,
+        createdAt: created.createdAt
+      },
+      claimCode,
+      message: `Application submitted to ${resolveClubMeta(clubId).name}. Save your claim code (${claimCode}) to pick up your login credentials once approved.`
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Public in-app credential pickup verified by enrollmentNo + claimCode
+app.post("/api/clubs/:clubId/join-requests/status", async (req, res) => {
+  try {
+    await connectDB();
+    const clubId = String(req.params.clubId || "").toLowerCase().trim();
+    const enrollmentNo = normalizeEnrollmentNo(req.body?.enrollmentNo);
+    const claimCode = String(req.body?.claimCode || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+    if (!clubId || !enrollmentNo || !claimCode) {
+      return res.status(400).json({ error: "Club, enrollment number, and claim code are required." });
+    }
+
+    const reqItem = await db.joinRequests.findByEnrollmentAndClaimCode(clubId, enrollmentNo, claimCode);
+    if (!reqItem) {
+      return res.status(404).json({ error: "No matching application found for that enrollment number and claim code." });
+    }
+
+    if (reqItem.status !== "approved") {
+      return res.json({
+        status: reqItem.status,
+        studentName: reqItem.studentName,
+        enrollmentNo: reqItem.enrollmentNo,
+        clubId: reqItem.clubId
+      });
+    }
+
+    const initialPassword = reqItem.initialPassword || null;
+    if (initialPassword) {
+      await db.joinRequests.markClaimed(String(reqItem._id), clubId, new Date().toISOString());
+    }
+
+    res.json({
+      status: "approved",
+      studentName: reqItem.studentName,
+      enrollmentNo: reqItem.enrollmentNo,
+      clubId: reqItem.clubId,
+      initialPassword,
+      alreadyClaimed: !initialPassword && Boolean(reqItem.claimedAt)
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -2206,7 +2377,22 @@ app.get("/api/mentor/join-requests", requireAuth, async (req, res) => {
     await connectDB();
     const clubId = req.mentor.clubId.toLowerCase();
     const requests = await db.joinRequests.listByClub(clubId);
-    res.json({ requests });
+    res.json({
+      requests: requests.map(r => ({
+        _id: r._id,
+        clubId: r.clubId,
+        enrollmentNo: r.enrollmentNo,
+        studentName: r.studentName,
+        gradeSection: r.gradeSection,
+        email: r.email,
+        interestNote: r.interestNote,
+        status: r.status,
+        claimedAt: r.claimedAt,
+        reviewedBy: r.reviewedBy,
+        reviewedAt: r.reviewedAt,
+        createdAt: r.createdAt
+      }))
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -2233,6 +2419,7 @@ app.post("/api/mentor/join-requests/:id/decision", requireAuth, async (req, res)
     if (decision === "rejected") {
       const updated = await db.joinRequests.updateDecision(req.params.id, clubId, {
         status: "rejected",
+        initialPassword: "",
         reviewedBy: reviewer,
         reviewedAt: now
       });
@@ -2263,12 +2450,22 @@ app.post("/api/mentor/join-requests/:id/decision", requireAuth, async (req, res)
 
     const updated = await db.joinRequests.updateDecision(req.params.id, clubId, {
       status: "approved",
+      initialPassword: generatedPassword,
       reviewedBy: reviewer,
       reviewedAt: now
     });
 
+    const clubMeta = resolveClubMeta(clubId);
+    const emailSent = await sendJoinWelcomeEmail({
+      toEmail: reqItem.email,
+      studentName: reqItem.studentName,
+      clubName: `${clubMeta.name} Club`,
+      enrollmentNo: reqItem.enrollmentNo,
+      password: generatedPassword
+    });
+
     res.json({
-      request: updated,
+      request: { ...updated, initialPassword: undefined },
       member: {
         enrollmentNo: member.enrollmentNo,
         name: member.name,
@@ -2278,7 +2475,9 @@ app.post("/api/mentor/join-requests/:id/decision", requireAuth, async (req, res)
         status: member.status
       },
       generatedPassword,
-      message: `${reqItem.studentName} (${reqItem.enrollmentNo}) approved! Initial password: ${generatedPassword}`
+      emailSent,
+      studentEmail: reqItem.email || "",
+      message: `${reqItem.studentName} (${reqItem.enrollmentNo}) approved! Initial password: ${generatedPassword}${emailSent ? " (emailed automatically)" : " (available via student Claim Code lookup)"}`
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -2327,22 +2526,15 @@ app.post("/api/mentor/resources", requireAuth, (req, res) => {
       }
 
       if (req.file) {
-        const stored = await db.chatFiles.create({
-          clubId,
-          name: req.file.originalname || title,
-          mimeType: req.file.mimetype || "application/octet-stream",
-          size: req.file.size || req.file.buffer?.length || 0,
-          dataBuffer: req.file.buffer,
-          createdAt
-        });
+        const stored = await storeUploadedAttachment(clubId, req.file);
         const resource = await db.resources.create({
           clubId,
           title,
           description,
           category,
           kind: "file",
-          url: `/api/club-space/files/${stored._id}`,
-          fileId: String(stored._id),
+          url: stored.url,
+          fileId: stored.fileId || "",
           fileName: stored.name,
           mimeType: stored.mimeType,
           size: stored.size,
