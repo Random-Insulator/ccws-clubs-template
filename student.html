@@ -3,18 +3,51 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f1c29" />
   <title>Student Member Portal — Cambridge Court World School</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
   <link rel="icon" href="images/favicon.jpg" type="image/jpeg" />
   <link rel="stylesheet" href="parabolic-motion.css" />
-  <script src="cc-calendar.js"></script>
 
   <style>
+    @font-face {
+      font-family: 'Champ';
+      src: url('fonts/Champ-ExtraBold.woff') format('woff'),
+           url('/fonts/Champ-ExtraBold.woff') format('woff');
+      font-weight: 700 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: 'Degular';
+      src: url('fonts/Degular-Bold.woff2') format('woff2'),
+           url('/fonts/Degular-Bold.woff2') format('woff2');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: 'Hello Organichand';
+      src: url('fonts/HelloOrganichand.woff2') format('woff2'),
+           url('/fonts/HelloOrganichand.woff2') format('woff2');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     :root {
+      --bg: #f8f7f3;
+      --bg-soft: #efede5;
+      --ink: #0f1c29;
+      --muted: #475569;
+      --accent: #8b1d2c;
+      --accent-rgb: 139, 29, 44;
+      --line: rgba(15, 28, 41, 0.11);
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
       --ccws-navy: #1b2a3a;
       --ccws-navy-deep: #0f1c29;
       --ccws-navy-tint: #edf1f6;
@@ -32,17 +65,127 @@
 
     body {
       font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-      background: var(--ccws-navy-deep);
+      background: #ffffff;
       color: #111827;
       min-height: 100vh;
       display: flex;
       overflow-x: hidden;
     }
 
+    body.dashboard-mode .lg-topbar { display: none !important; }
+
+    .lg-topbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px clamp(20px, 4vw, 48px);
+      pointer-events: none;
+    }
+
+    .lg-brand-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 16px 8px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid var(--line);
+      text-decoration: none;
+      color: var(--ink);
+      box-shadow: 0 6px 20px rgba(15, 28, 41, 0.05);
+      transition: transform 220ms var(--ease-out), border-color 180ms ease;
+    }
+
+    .lg-brand-pill:hover {
+      transform: translateY(-1px);
+      border-color: rgba(15, 28, 41, 0.25);
+    }
+
+    .lg-brand-pill img { width: 26px; height: 30px; object-fit: contain; }
+    .lg-brand-word { font-family: 'Champ', sans-serif; font-size: 13.5px; font-weight: 900; letter-spacing: -0.02em; line-height: 1; }
+    .lg-brand-word span { font-family: 'Hello Organichand', Georgia, serif; font-size: 1.25em; font-weight: 400; color: var(--ccws-crimson); margin-left: 3px; }
+
+    .left-panel.lg-stage {
+      flex: 1;
+      position: relative;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(rgba(15, 28, 41, 0.085) 1px, transparent 1px),
+        radial-gradient(ellipse 90% 80% at 45% 42%, #ffffff 0%, var(--bg) 62%, #ece7d9 100%);
+      background-size: 26px 26px, 100% 100%;
+      overflow: hidden;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: center;
+      padding: 104px clamp(24px, 5vw, 68px) 68px;
+      perspective: 1100px;
+      cursor: crosshair;
+    }
+
+    #lgCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; pointer-events: none; }
+    .lg-edge-wave { position: absolute; top: 0; bottom: 0; right: -1px; width: 54px; height: 100%; z-index: 4; pointer-events: none; }
+    .lg-doodles { position: absolute; width: min(560px, 92%); height: min(460px, 84%); left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; pointer-events: none; overflow: visible; }
+    .lg-doodle-draw { stroke-dasharray: 220; stroke-dashoffset: 220; animation: drawDoodle 1.2s var(--ease-out) 350ms forwards; }
+    .lg-doodle-float { transform-box: fill-box; transform-origin: center; animation: doodleFloat 4.8s ease-in-out infinite alternate; }
+    .lg-doodle-wiggle { transform-box: fill-box; transform-origin: center; animation: doodleWiggle 6s ease-in-out infinite; }
+    .lg-doodle-note { font-family: 'Hello Organichand', Georgia, serif; font-size: 25px; fill: var(--ccws-crimson); opacity: 0; animation: fadeNote 600ms var(--ease-out) 900ms forwards; }
+    .lg-ink-stamp { position: absolute; z-index: 6; pointer-events: none; width: 28px; height: 28px; transform: translate(-50%, -50%) scale(0.4) rotate(-14deg); animation: inkStampPop 950ms var(--ease-out) forwards; }
+    .lg-doodle-hint { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 5; font-family: 'Hello Organichand', Georgia, serif; font-size: 20px; color: var(--muted); pointer-events: none; opacity: 0.8; white-space: nowrap; }
+
+    .lg-pass-wrap { position: relative; z-index: 5; width: min(404px, 100%); animation: passArrive 780ms var(--ease-out) 80ms both; }
+    .lg-pass {
+      position: relative; width: 100%; aspect-ratio: 1.58 / 1; border-radius: 26px; background: #ffffff;
+      border: 1.5px solid rgba(15, 28, 41, 0.12); box-shadow: 0 28px 66px rgba(15, 28, 41, 0.11), 0 6px 18px rgba(15, 28, 41, 0.04);
+      padding: 26px 28px; display: flex; flex-direction: column; justify-content: space-between;
+      transform-style: preserve-3d; overflow: hidden; will-change: transform; transition: border-color 300ms ease, box-shadow 300ms ease;
+    }
+    .lg-pass.is-pop { animation: passSettle 420ms var(--ease-spring); }
+    .lg-pass-sheen { position: absolute; inset: -40%; background: radial-gradient(circle at var(--sx, 35%) var(--sy, 30%), rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0) 48%); pointer-events: none; opacity: 0.65; }
+    .lg-pass-wave { position: absolute; right: -10%; bottom: -18%; width: 72%; height: 68%; pointer-events: none; opacity: 0.12; }
+    .lg-pass-wave path { fill: var(--accent); transition: fill 400ms var(--ease-out); }
+    .lg-pass-top { position: relative; z-index: 2; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .lg-pass-school { font-family: 'Champ', sans-serif; font-size: 12.5px; font-weight: 900; color: var(--ink); letter-spacing: -0.01em; }
+    .lg-pass-year { font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .lg-pass-crest { width: 36px; height: 42px; object-fit: contain; }
+    .lg-pass-mid { position: relative; z-index: 2; margin: auto 0; }
+    .lg-pass-club { font-family: 'Champ', sans-serif; font-size: clamp(2rem, 3.2vw, 2.7rem); font-weight: 900; line-height: 0.96; letter-spacing: -0.035em; color: var(--ink); }
+    .lg-pass-club em { font-family: 'Hello Organichand', Georgia, serif; font-style: normal; font-weight: 400; color: var(--accent); font-size: 1.08em; transition: color 360ms var(--ease-out); }
+    .lg-pass-bottom { position: relative; z-index: 2; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding-top: 12px; border-top: 1px solid rgba(15, 28, 41, 0.08); }
+    .lg-pass-id-label { font-size: 11px; font-weight: 700; color: var(--muted); }
+    .lg-pass-id-val { font-family: 'Degular', 'Champ', sans-serif; font-size: 17px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: 0.03em; margin-top: 2px; transition: filter 220ms ease, opacity 220ms ease; }
+    .lg-pass.is-secret .lg-pass-id-val { filter: blur(4px); opacity: 0.55; }
+    .lg-pass-seal { width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: #ffffff; display: inline-flex; align-items: center; justify-content: center; transition: background-color 360ms var(--ease-out), transform 300ms var(--ease-spring); }
+
+    .lg-title { font-family: 'Champ', 'DM Sans', sans-serif; font-size: clamp(2.4rem, 4.1vw, 3.35rem); font-weight: 900; line-height: 0.96; letter-spacing: -0.04em; color: var(--ink); margin-bottom: 8px; }
+    .lg-title em { font-family: 'Hello Organichand', Georgia, serif; font-style: normal; font-weight: 400; color: var(--accent); font-size: 1.1em; transition: color 360ms ease; }
+    .lg-subtitle { font-size: 0.95rem; line-height: 1.5; color: var(--muted); max-width: 38ch; margin-bottom: 24px; }
+    .lg-input-wrap { position: relative; }
+    .lg-input-pw { padding-right: 52px; }
+    .lg-pw-toggle { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; border-radius: 10px; border: none; background: transparent; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: background-color 160ms ease, color 160ms ease; }
+    .lg-pw-toggle:hover { background: var(--bg-soft); color: var(--ink); }
+    .lg-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 0.85rem; color: var(--muted); margin-top: 16px; }
+    .lg-foot a { color: var(--ink); font-weight: 700; text-decoration: none; text-underline-offset: 4px; }
+    .lg-foot a:hover { color: var(--ccws-crimson); text-decoration: underline; }
+
+    @keyframes drawDoodle { to { stroke-dashoffset: 0; } }
+    @keyframes doodleFloat { from { transform: translateY(-4px) rotate(-4deg); } to { transform: translateY(5px) rotate(4deg); } }
+    @keyframes doodleWiggle { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(7deg); } }
+    @keyframes fadeNote { to { opacity: 0.9; } }
+    @keyframes inkStampPop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3) rotate(-18deg); } 25% { opacity: 0.9; transform: translate(-50%, -50%) scale(1.15) rotate(8deg); } 100% { opacity: 0; transform: translate(-50%, -62%) scale(0.9) rotate(14deg); } }
+    @keyframes passArrive { from { opacity: 0; transform: translateY(22px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes passSettle { 0% { transform: scale(1); } 40% { transform: scale(1.028); } 100% { transform: scale(1); } }
+
     /* ─── LEFT HERO PANEL ─── */
     .left-panel {
       flex: 1;
-      background: var(--ccws-navy);
+      background: var(--bg);
       position: relative;
       display: flex;
       flex-direction: column;
@@ -883,37 +1026,788 @@
     }
     .s-msg-att-file:hover { text-decoration: underline; }
     .s-msg-att-size { font-size: 11px; font-weight: 500; color: #64748b; }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       STUDENT PORTAL SHELL — REDESIGNED (#memberHub / body.dashboard-mode)
+       Same calm cream/navy/crimson architecture, with a lighter student touch
+       ═══════════════════════════════════════════════════════════════════ */
+    body.dashboard-mode {
+      --s-bg: #f6f4ee;
+      --s-bg-subtle: #eeebe2;
+      --s-surface: #ffffff;
+      --s-surface-hover: #fbfaf7;
+      --s-navy: #0f1c29;
+      --s-navy-line: rgba(255, 255, 255, 0.1);
+      --s-crimson: #8b1d2c;
+      --s-crimson-hover: #731623;
+      --s-crimson-tint: #f8ecee;
+      --s-crimson-line: rgba(139, 29, 44, 0.22);
+      --s-brass: #c99a2e;
+      --s-brass-ink: #7a580b;
+      --s-brass-tint: #faf3e1;
+      --s-brass-line: rgba(160, 120, 24, 0.28);
+      --s-forest: #165b36;
+      --s-forest-tint: #eaf4ee;
+      --s-forest-line: rgba(22, 91, 54, 0.24);
+      --s-ink: #0f1c29;
+      --s-ink-2: #334155;
+      --s-muted: #525c68;
+      --s-muted-2: #5b6572;
+      --s-line: rgba(15, 28, 41, 0.1);
+      --s-line-strong: rgba(15, 28, 41, 0.18);
+      --s-display: 'Degular', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --s-script: 'Hello Organichand', Georgia, serif;
+      --s-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      --s-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+      display: block !important;
+      background: var(--s-bg) !important;
+      color: var(--s-ink) !important;
+      font-family: var(--s-sans) !important;
+      font-size: 14px;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+    body.dashboard-mode .right-panel {
+      background: var(--s-bg) !important;
+      padding: 0 !important;
+      min-height: 100vh;
+    }
+    body.dashboard-mode .member-hub {
+      background: var(--s-bg) !important;
+      min-height: 100vh;
+    }
+    body.dashboard-mode .para-ready,
+    body.dashboard-mode .para-ready.v2-revealed,
+    body.dashboard-mode .s-panel-card,
+    body.dashboard-mode .s-act-card,
+    body.dashboard-mode .s-task-item,
+    body.dashboard-mode .s-poll-box {
+      opacity: 1 !important;
+      animation: none !important;
+    }
+    body.dashboard-mode .para-tab-animate {
+      animation: sSectionFade 200ms var(--s-ease) both !important;
+    }
+    @keyframes sSectionFade {
+      from { opacity: 0.9; transform: translateY(5px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .s-app-shell {
+      display: grid;
+      grid-template-columns: 248px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    /* Left Oxford Navy Sidebar with subtle dot-grid + brass arc */
+    .s-sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      background-color: var(--s-navy);
+      background-image: radial-gradient(rgba(244, 241, 234, 0.06) 1px, transparent 1px);
+      background-size: 20px 20px;
+      color: #f4f1ea;
+      display: flex;
+      flex-direction: column;
+      z-index: 90;
+      overflow: hidden;
+      border-right: 1px solid rgba(15, 28, 41, 0.22);
+    }
+    .s-sidebar-arc {
+      position: absolute;
+      left: -34px;
+      bottom: -36px;
+      width: 310px;
+      height: 310px;
+      pointer-events: none;
+      opacity: 0.22;
+      z-index: 0;
+    }
+    .s-sidebar-head {
+      position: relative;
+      z-index: 2;
+      padding: 20px 18px 16px;
+      border-bottom: 1px solid var(--s-navy-line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .s-brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      text-decoration: none;
+      min-width: 0;
+    }
+    .s-brand img {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: #ffffff;
+      padding: 3px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+    .s-brand-name {
+      font-family: var(--s-display);
+      font-size: 16px;
+      font-weight: 700;
+      color: #ffffff;
+      letter-spacing: -0.015em;
+      line-height: 1.15;
+    }
+    .s-brand-sub {
+      font-size: 12px;
+      color: rgba(244, 241, 234, 0.74);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .s-sidebar-close {
+      display: none;
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      border: 1px solid var(--s-navy-line);
+      background: transparent;
+      color: rgba(244, 241, 234, 0.85);
+      font-size: 16px;
+      cursor: pointer;
+      align-items: center;
+      justify-content: center;
+    }
+    .s-club-switch-wrap {
+      position: relative;
+      z-index: 2;
+      padding: 10px 12px 0;
+    }
+    #studentClubSwitcher {
+      display: none;
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f4f1ea;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    #studentClubSwitcher option { color: #0f1c29; }
+
+    .s-sidebar-nav {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .s-nav-group { display: flex; flex-direction: column; gap: 2px; }
+    .s-nav-group-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: rgba(244, 241, 234, 0.68);
+      padding: 0 10px 6px;
+    }
+    body.dashboard-mode .dash-tab-btn {
+      appearance: none;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 11px;
+      margin: 0;
+      border: none;
+      border-bottom: none;
+      border-radius: 6px;
+      background: transparent;
+      color: rgba(244, 241, 234, 0.82);
+      font-family: var(--s-sans);
+      font-size: 13.5px;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      transition: background 140ms var(--s-ease), color 140ms var(--s-ease), transform 140ms var(--s-ease);
+    }
+    body.dashboard-mode .dash-tab-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+    }
+    body.dashboard-mode .dash-tab-btn.is-active {
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      font-weight: 600;
+    }
+    body.dashboard-mode .dash-tab-btn.is-active::after {
+      content: '';
+      width: 6.5px;
+      height: 6.5px;
+      border-radius: 50%;
+      background: var(--s-brass);
+      flex-shrink: 0;
+      order: 2;
+    }
+    body.dashboard-mode .dash-tab-btn:has(.cc-unread-pill[style*="inline"]).is-active::after {
+      display: none;
+    }
+    body.dashboard-mode .cc-unread-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 19px;
+      height: 19px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: var(--s-crimson);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      margin-left: auto;
+    }
+
+    .s-sidebar-foot {
+      position: relative;
+      z-index: 2;
+      padding: 14px 12px 16px;
+      border-top: 1px solid var(--s-navy-line);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .s-profile-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 2px 6px;
+    }
+    .s-profile-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: rgba(201, 154, 46, 0.22);
+      border: 1px solid rgba(201, 154, 46, 0.4);
+      color: #f3d78e;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .s-profile-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: #f4f1ea;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .s-profile-role {
+      font-size: 11.5px;
+      color: rgba(244, 241, 234, 0.72);
+    }
+    .s-rail-btns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    body.dashboard-mode .s-rail-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 7px 9px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.05);
+      color: rgba(244, 241, 234, 0.86);
+      font-size: 12px;
+      font-weight: 500;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background 140ms var(--s-ease), border-color 140ms var(--s-ease);
+    }
+    body.dashboard-mode .s-rail-btn:hover {
+      background: rgba(255, 255, 255, 0.11);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+    body.dashboard-mode .s-rail-btn.is-signout:hover {
+      background: rgba(139, 29, 44, 0.5);
+      border-color: rgba(235, 160, 170, 0.42);
+    }
+
+    .s-sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 28, 41, 0.46);
+      z-index: 85;
+    }
+    .s-sidebar-backdrop.is-open { display: block; }
+
+    /* Main Column */
+    .s-main-col { min-width: 0; display: flex; flex-direction: column; }
+    .s-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      height: 58px;
+      background: rgba(246, 244, 238, 0.92);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--s-line);
+      padding: 0 clamp(18px, 3vw, 36px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .s-topbar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .s-mobile-menu-btn {
+      display: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 6px;
+      border: 1px solid var(--s-line);
+      background: var(--s-surface);
+      color: var(--s-ink);
+      cursor: pointer;
+      align-items: center;
+      justify-content: center;
+    }
+    .s-topbar-title { font-size: 14px; font-weight: 600; color: var(--s-ink); }
+    .s-topbar-date { font-size: 12.5px; color: var(--s-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    body.dashboard-mode .student-workspace-wrap {
+      width: 100%;
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: clamp(24px, 3vw, 36px) clamp(18px, 3vw, 36px) 56px !important;
+    }
+
+    /* Playful-yet-clean Overview Greeting */
+    .s-ov-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+    body.dashboard-mode .cc-club-greeting {
+      font-family: var(--s-display) !important;
+      font-size: clamp(28px, 3.2vw, 36px) !important;
+      font-weight: 700 !important;
+      letter-spacing: -0.025em !important;
+      line-height: 1.12 !important;
+      color: var(--s-ink) !important;
+      margin: 0 !important;
+    }
+    body.dashboard-mode .cc-club-name-accent {
+      font-family: var(--s-script) !important;
+      font-weight: 400 !important;
+      font-size: 1.24em !important;
+      color: var(--s-crimson) !important;
+      letter-spacing: 0 !important;
+      display: inline-block;
+      transform: translateY(2px);
+    }
+    body.dashboard-mode .cc-club-sub {
+      margin-top: 6px !important;
+      font-size: 14px !important;
+      color: var(--s-muted) !important;
+    }
+    .s-ov-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .s-btn-primary {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--s-crimson);
+      background: var(--s-crimson);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 140ms var(--s-ease), transform 140ms var(--s-ease);
+    }
+    .s-btn-primary:hover { background: var(--s-crimson-hover); transform: translateY(-1px); }
+    .s-btn-secondary {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 6px;
+      border: 1px solid var(--s-line-strong);
+      background: var(--s-surface);
+      color: var(--s-ink);
+      font-size: 13px;
+      font-weight: 500;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 140ms var(--s-ease), border-color 140ms var(--s-ease), transform 140ms var(--s-ease);
+    }
+    .s-btn-secondary:hover { background: var(--s-bg); transform: translateY(-1px); }
+
+    /* Unified 5-column student metric sheet */
+    .s-metrics-sheet {
+      background: var(--s-surface);
+      border: 1px solid var(--s-line);
+      border-radius: 10px;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      margin-bottom: 22px;
+      overflow: hidden;
+    }
+    .s-metric-cell {
+      appearance: none;
+      border: none;
+      border-right: 1px solid var(--s-line);
+      background: transparent;
+      padding: 18px 18px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: background 140ms var(--s-ease);
+    }
+    .s-metric-cell:last-child { border-right: none; }
+    .s-metric-cell:hover { background: var(--s-surface-hover); }
+    .s-metric-label { font-size: 12px; font-weight: 500; color: var(--s-muted); }
+    .s-metric-val {
+      font-family: var(--s-display);
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      color: var(--s-ink);
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+    .s-metric-hint { font-size: 11.5px; color: var(--s-muted-2); margin-top: 3px; }
+    .s-metric-cell:hover .s-metric-hint { color: var(--s-crimson); }
+
+    /* Overview 2-column feeds */
+    body.dashboard-mode .cc-overview-grid {
+      display: grid !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 18px !important;
+    }
+    body.dashboard-mode .cc-brief-card {
+      background: var(--s-surface) !important;
+      border: 1px solid var(--s-line) !important;
+      border-radius: 10px !important;
+      box-shadow: none !important;
+      overflow: hidden;
+      animation: none !important;
+    }
+    body.dashboard-mode .cc-brief-card:hover { transform: none !important; box-shadow: none !important; }
+    body.dashboard-mode .cc-brief-head {
+      padding: 15px 20px !important;
+      border-bottom: 1px solid var(--s-line) !important;
+      background: var(--s-surface) !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+    }
+    body.dashboard-mode .cc-brief-title {
+      font-size: 14px !important;
+      font-weight: 600 !important;
+      color: var(--s-ink) !important;
+    }
+    body.dashboard-mode .cc-brief-link {
+      appearance: none;
+      background: transparent !important;
+      border: 1px solid var(--s-line) !important;
+      border-radius: 6px !important;
+      padding: 5px 10px !important;
+      font-size: 12px !important;
+      font-weight: 500 !important;
+      color: var(--s-ink-2) !important;
+      cursor: pointer;
+    }
+    body.dashboard-mode .cc-brief-link:hover { background: var(--s-bg) !important; color: var(--s-ink) !important; }
+    body.dashboard-mode .cc-brief-row {
+      padding: 14px 20px !important;
+      border-bottom: 1px solid var(--s-line) !important;
+    }
+    body.dashboard-mode .cc-brief-row:last-child { border-bottom: none !important; }
+    body.dashboard-mode .cc-brief-row:hover { background: var(--s-surface-hover) !important; }
+    body.dashboard-mode .cc-brief-row-title { font-size: 13.5px !important; font-weight: 600 !important; color: var(--s-ink) !important; }
+    body.dashboard-mode .cc-brief-row-meta { font-size: 12px !important; color: var(--s-muted) !important; margin-top: 3px !important; }
+    body.dashboard-mode .cc-brief-note {
+      background: var(--s-bg) !important;
+      border: 1px solid var(--s-line) !important;
+      border-radius: 6px !important;
+      padding: 7px 10px !important;
+      font-size: 12.5px !important;
+      color: var(--s-ink-2) !important;
+    }
+    body.dashboard-mode .cc-brief-pill {
+      background: var(--s-bg-subtle) !important;
+      color: var(--s-ink-2) !important;
+      border: 1px solid var(--s-line) !important;
+      font-size: 11px !important;
+      font-weight: 600 !important;
+    }
+    body.dashboard-mode .cc-brief-pill.is-done {
+      background: var(--s-forest-tint) !important;
+      color: var(--s-forest) !important;
+      border-color: var(--s-forest-line) !important;
+    }
+
+    /* Unified panel cards across all student tabs */
+    body.dashboard-mode .s-panel-card {
+      background: var(--s-surface);
+      border: 1px solid var(--s-line);
+      border-top: 1px solid var(--s-line);
+      border-radius: 10px;
+      padding: 20px 22px;
+      box-shadow: none;
+      margin-bottom: 18px;
+    }
+    body.dashboard-mode .s-panel-head {
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--s-line);
+      margin-bottom: 16px;
+    }
+    body.dashboard-mode .s-panel-title {
+      font-family: var(--s-sans);
+      font-size: 15.5px;
+      font-weight: 600;
+      color: var(--s-ink);
+      letter-spacing: -0.01em;
+    }
+
+    /* Tasks & Polls */
+    body.dashboard-mode .s-task-item {
+      border: 1px solid var(--s-line);
+      border-radius: 8px;
+      background: var(--s-surface);
+      padding: 15px 16px;
+      transition: transform 160ms var(--s-ease), border-color 160ms var(--s-ease);
+    }
+    body.dashboard-mode .s-task-item:hover {
+      transform: translateY(-1px);
+      border-color: var(--s-line-strong);
+      box-shadow: none;
+    }
+    body.dashboard-mode .s-task-item.is-done { background: var(--s-surface-hover); opacity: 0.78; }
+    body.dashboard-mode .s-task-title { font-size: 14.5px; font-weight: 600; color: var(--s-ink); }
+    body.dashboard-mode .s-chip { background: var(--s-bg-subtle); border-color: var(--s-line); color: var(--s-ink-2); }
+    body.dashboard-mode .s-chip.high { background: var(--s-crimson-tint); color: var(--s-crimson); border-color: var(--s-crimson-line); }
+    body.dashboard-mode .s-task-btn {
+      border: 1px solid var(--s-line-strong);
+      border-radius: 6px;
+      color: var(--s-ink);
+      font-weight: 600;
+      padding: 7px 13px;
+      transition: background 140ms var(--s-ease), border-color 140ms var(--s-ease), transform 140ms var(--s-ease);
+    }
+    body.dashboard-mode .s-task-btn:hover { background: var(--s-navy); border-color: var(--s-navy); color: #ffffff; transform: translateY(-1px); }
+    body.dashboard-mode .s-task-btn.is-done { background: var(--s-forest-tint); border-color: var(--s-forest-line); color: var(--s-forest); }
+    body.dashboard-mode .s-poll-box {
+      border: 1px solid var(--s-line);
+      border-radius: 10px;
+      padding: 18px 20px;
+      box-shadow: none;
+    }
+    body.dashboard-mode .s-poll-opt {
+      border: 1px solid var(--s-line);
+      border-radius: 7px;
+      padding: 10px 13px;
+      transition: border-color 140ms var(--s-ease), transform 140ms var(--s-ease);
+    }
+    body.dashboard-mode .s-poll-opt:hover { border-color: var(--s-line-strong); transform: translateX(2px); }
+    body.dashboard-mode .s-poll-opt.is-voted { border-color: var(--s-crimson); background: var(--s-crimson-tint); color: var(--s-ink); }
+    body.dashboard-mode .s-poll-fill { background: rgba(15, 28, 41, 0.07); }
+    body.dashboard-mode .s-poll-opt.is-voted .s-poll-fill { background: rgba(139, 29, 44, 0.12); }
+
+    /* Activities Gallery */
+    body.dashboard-mode .s-act-card {
+      border: 1px solid var(--s-line);
+      border-radius: 10px;
+      background: var(--s-surface);
+      overflow: hidden;
+      transition: transform 200ms var(--s-ease), border-color 200ms var(--s-ease);
+    }
+    body.dashboard-mode .s-act-card:hover { transform: translateY(-3px); border-color: var(--s-line-strong); }
+    body.dashboard-mode .s-act-img { transition: transform 320ms var(--s-ease); }
+    body.dashboard-mode .s-act-card:hover .s-act-img { transform: scale(1.03); }
+    body.dashboard-mode .s-act-meta { color: var(--s-crimson); font-weight: 600; }
+
+    /* Chat Inbox */
+    body.dashboard-mode .s-inbox-shell {
+      border: 1px solid var(--s-line);
+      border-top: 1px solid var(--s-line);
+      border-radius: 10px;
+      box-shadow: none;
+    }
+    body.dashboard-mode .s-inbox-sidebar { background: var(--s-surface-hover); border-right: 1px solid var(--s-line); }
+    body.dashboard-mode .s-inbox-side-label { font-family: var(--s-sans); text-transform: none; letter-spacing: 0.01em; font-size: 11px; color: var(--s-muted); }
+    body.dashboard-mode .s-inbox-chan-btn { border-left: none; margin: 0 8px; width: calc(100% - 16px); border-radius: 6px; padding: 9px 10px; border: 1px solid transparent; }
+    body.dashboard-mode .s-inbox-chan-btn.is-active { background: var(--s-surface); border-color: var(--s-line); }
+    body.dashboard-mode .s-inbox-chan-name { font-family: var(--s-sans); font-size: 13px; font-weight: 600; }
+    body.dashboard-mode .s-inbox-title { font-family: var(--s-sans); font-size: 15px; font-weight: 600; }
+    body.dashboard-mode .s-msg-bubble { background: var(--s-bg); border: 1px solid var(--s-line); border-radius: 10px; }
+    body.dashboard-mode .s-msg.is-me .s-msg-bubble { background: var(--s-navy); border-color: var(--s-navy); color: #f4f1ea; }
+    body.dashboard-mode .s-msg-badge.mentor { background: var(--s-crimson); color: #ffffff; }
+    body.dashboard-mode .s-chat-pinned { background: var(--s-brass-tint); border-bottom: 1px solid var(--s-brass-line); color: var(--s-brass-ink); }
+    body.dashboard-mode .s-chat-form { background: var(--s-surface-hover); border-top: 1px solid var(--s-line); }
+    body.dashboard-mode .s-chat-send-btn { background: var(--s-crimson); border-radius: 6px; font-weight: 600; transition: background 140ms var(--s-ease); }
+    body.dashboard-mode .s-chat-send-btn:hover { background: var(--s-crimson-hover); }
+    body.dashboard-mode .s-chat-attach-btn { border-radius: 6px; border: 1px solid var(--s-line-strong); color: var(--s-ink-2); }
+    body.dashboard-mode #sChatSafetyNotice {
+      background: var(--s-surface) !important;
+      border: 1px solid var(--s-line) !important;
+      color: var(--s-muted) !important;
+      font-weight: 500 !important;
+    }
+
+    /* Calendar typography alignment (override unloaded Playfair Display) */
+    body.dashboard-mode .cc-cal-card { border: 1px solid var(--s-line) !important; box-shadow: none !important; }
+    body.dashboard-mode .cc-cal-top { background: var(--s-navy) !important; }
+    body.dashboard-mode .cc-cal-title,
+    body.dashboard-mode .cc-cal-month-label,
+    body.dashboard-mode .cc-cal-agenda-title,
+    body.dashboard-mode .cc-cal-badge-num {
+      font-family: var(--s-display) !important;
+      font-variant-numeric: tabular-nums;
+    }
+    body.dashboard-mode .cc-cal-agenda { border: 1px solid var(--s-line) !important; box-shadow: none !important; }
+    body.dashboard-mode .cc-cal-agenda-head { background: var(--s-surface) !important; border-bottom: 1px solid var(--s-line) !important; }
+    body.dashboard-mode .cc-cal-legend { background: var(--s-surface-hover) !important; border-top: 1px solid var(--s-line) !important; }
+    body.dashboard-mode .cc-badge-card {
+      background: var(--s-surface-hover);
+      border: 1px solid var(--s-line);
+      border-radius: 10px;
+      padding: 16px;
+      transition: transform 180ms var(--s-ease), border-color 180ms var(--s-ease);
+    }
+    body.dashboard-mode .cc-badge-card:hover { transform: translateY(-2px); border-color: var(--s-brass-line); }
+
+    /* Responsive student shell */
+    @media (max-width: 960px) {
+      .s-app-shell { grid-template-columns: 1fr; }
+      .s-sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: min(272px, 84vw);
+        transform: translateX(-104%);
+        transition: transform 220ms var(--s-ease);
+      }
+      .s-sidebar.is-open { transform: translateX(0); }
+      .s-sidebar-close,
+      .s-mobile-menu-btn { display: inline-flex; }
+      .s-metrics-sheet { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .s-metric-cell:nth-child(2n) { border-right: none; }
+      .s-metric-cell:nth-child(-n+4) { border-bottom: 1px solid var(--s-line); }
+      .s-metric-cell:last-child { grid-column: span 2; border-right: none; border-bottom: none; }
+      body.dashboard-mode .cc-overview-grid { grid-template-columns: 1fr !important; }
+    }
+    @media (max-width: 600px) {
+      .s-topbar-date { display: none; }
+    }
   </style>
 </head>
 <body>
 
-  <!-- Left Hero Panel -->
-  <aside class="left-panel" data-para-waves="navy" data-para-size="hero">
-    <a href="start.html" class="brand-top">
-      <img src="images/ccws_badge.png" alt="CCWS Crest" class="brand-crest" />
-      <div>
-        <div class="brand-title">Cambridge Court World School</div>
-        <div class="brand-sub">Scholar Space</div>
-      </div>
+  <header class="lg-topbar">
+    <a href="start.html" class="lg-brand-pill" data-trans-color="#1b2a3a" data-trans-label="Returning to Gateway...">
+      <img src="images/ccws_badge.png" alt="CCWS Crest" />
+      <span class="lg-brand-word">CCWS<span>Clubs</span></span>
     </a>
+  </header>
 
-    <div class="hero-center">
-      <h1 class="hero-title">Student Member Portal</h1>
-      <p class="hero-desc">Sign in with your school enrollment number and the club password issued offline by your mentor.</p>
-      <div class="offline-note">
-        Not a member yet? Attend the next club session or speak with your club mentor during club hours to receive this term's member password.
+  <!-- Left Sketchbook Doodle & Society Pass Panel -->
+  <aside class="left-panel lg-stage" id="lgStage">
+    <canvas id="lgCanvas" aria-hidden="true"></canvas>
+
+    <svg class="lg-doodles" viewBox="0 0 560 460" fill="none" aria-hidden="true">
+      <path class="lg-doodle-draw" d="M 28 118 C 72 34, 152 24, 178 68 C 194 96, 154 114, 138 92 C 122 68, 168 28, 250 42"
+        stroke="rgba(15,28,41,0.28)" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="5 6" />
+      <g class="lg-doodle-float">
+        <path d="M 248 42 L 222 33 L 229 44 L 226 53 Z" fill="#ffffff" stroke="#0f1c29" stroke-width="1.5" stroke-linejoin="round" />
+      </g>
+      <text x="415" y="64" class="lg-doodle-note" transform="rotate(-8 415 64)">yours!</text>
+      <path class="lg-doodle-draw" d="M 436 74 Q 446 106, 412 122" stroke="#8b1d2c" stroke-width="1.8" stroke-linecap="round" fill="none" />
+      <path class="lg-doodle-draw" d="M 422 112 L 410 123 L 424 127" stroke="#8b1d2c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+      <g class="lg-doodle-wiggle" stroke="#b88c28" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M 52 340 L 55 353 L 68 356 L 55 359 L 52 372 L 49 359 L 36 356 L 49 353 Z" fill="rgba(184,140,40,0.18)" />
+      </g>
+      <circle cx="84" cy="378" r="3.5" fill="none" stroke="rgba(15,28,41,0.26)" stroke-width="1.6" />
+      <g class="lg-doodle-float" transform="translate(468, 342) rotate(-28)">
+        <rect x="0" y="0" width="54" height="12" rx="3" fill="#ffffff" stroke="#0f1c29" stroke-width="1.6" />
+        <path d="M 54 0 L 67 6 L 54 12 Z" fill="#f5e6be" stroke="#0f1c29" stroke-width="1.6" stroke-linejoin="round" />
+        <path d="M 63 4 L 67 6 L 63 8 Z" fill="#0f1c29" />
+        <line x1="10" y1="0" x2="10" y2="12" stroke="#8b1d2c" stroke-width="2" />
+      </g>
+      <path class="lg-doodle-draw" d="M 192 384 Q 240 398, 286 382 T 378 386" stroke="rgba(184,140,40,0.5)" stroke-width="2.2" stroke-linecap="round" fill="none" />
+    </svg>
+
+    <div class="lg-pass-wrap">
+      <div class="lg-pass" id="lgPass">
+        <div class="lg-pass-sheen" id="lgSheen"></div>
+        <svg class="lg-pass-wave" viewBox="0 0 400 220" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0,220 C120,160 220,40 400,10 L400,220 Z" />
+        </svg>
+        <div class="lg-pass-top">
+          <div>
+            <div class="lg-pass-school">Cambridge Court World School</div>
+            <div class="lg-pass-year">Society Pass · 2026–27</div>
+          </div>
+          <img src="images/ccws_badge.png" alt="" class="lg-pass-crest" />
+        </div>
+        <div class="lg-pass-mid">
+          <div class="lg-pass-club" id="lgPassClub">CCWS <em>Clubs.</em></div>
+        </div>
+        <div class="lg-pass-bottom">
+          <div>
+            <div class="lg-pass-id-label">Enrollment No.</div>
+            <div class="lg-pass-id-val" id="lgPassId">2026-CCWS-___</div>
+          </div>
+          <div class="lg-pass-seal" id="lgPassSeal" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+          </div>
+        </div>
       </div>
     </div>
 
-    <a href="start.html" class="back-home">Return to Selection Portal</a>
+    <span class="lg-doodle-hint" aria-hidden="true">psst — click anywhere to doodle</span>
+
+    <svg class="lg-edge-wave" viewBox="0 0 60 900" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M60,0 C12,240 12,660 60,900 L60,0 Z" fill="#ffffff" />
+    </svg>
   </aside>
 
   <!-- Right Panel -->
   <main class="right-panel">
     <!-- Login View -->
     <div class="panel-view" id="loginView">
-      <h2 class="login-heading">Member Sign In</h2>
-      <p class="login-sub">Enter your enrollment number, select your club, and enter your teacher-issued password.</p>
+      <h2 class="lg-title">Member <em>Sign In.</em></h2>
+      <p class="lg-subtitle">Enter your enrollment number, select your society, and enter your mentor-issued password.</p>
 
       <form id="studentLoginForm">
         <div class="form-group">
@@ -922,7 +1816,7 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="clubSelect">Club</label>
+          <label class="form-label" for="clubSelect">Society</label>
           <select id="clubSelect" class="form-select" required>
             <option value="" disabled selected>Select your club</option>
             <option value="teded">TedEd</option>
@@ -937,103 +1831,162 @@
 
         <div class="form-group">
           <label class="form-label" for="passwordInput">Club Member Password</label>
-          <input type="password" id="passwordInput" class="form-input" placeholder="Password from your club mentor" autocomplete="current-password" required />
+          <div class="lg-input-wrap">
+            <input type="password" id="passwordInput" class="form-input lg-input-pw" placeholder="Password from your club mentor" autocomplete="current-password" required />
+            <button type="button" class="lg-pw-toggle" id="pwToggle" aria-label="Show password">
+              <svg id="eyeIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+            </button>
+          </div>
         </div>
 
         <button type="submit" class="btn-submit" id="loginSubmitBtn">Enter Student Space</button>
         <div class="error-banner" id="loginError"></div>
       </form>
+
+      <div class="lg-foot">
+        <span>Cambridge Court World School</span>
+        <a href="explore.html" data-trans-color="#1b2a3a" data-trans-label="Exploring Societies...">Browse clubs &rarr;</a>
+      </div>
     </div>
 
-    <!-- Authenticated Full-Width Member Hub (Matches Mentor Workspace) -->
+    <!-- Authenticated Student Workspace (Matches Mentor Shell + Lighter Touch) -->
     <div class="member-hub" id="memberHub">
-      <header class="student-dash-header">
-        <div class="s-header-inner">
-          <a href="start.html" class="s-header-logo">
-            <img src="images/favicon.jpg" alt="CCWS" style="border-radius:50%; background:#ffffff; padding:2px; object-fit:contain;" />
-            <div>Cambridge<span>Clubs</span></div>
-          </a>
-          <div class="s-header-actions">
-            <button type="button" class="s-head-action-btn" id="openCertModalBtn">Certificate</button>
-            <button type="button" class="s-head-action-btn" id="openChangePwBtn">Password</button>
-            <a href="start.html" class="s-head-action-btn">Home</a>
-            <button type="button" class="s-head-action-btn s-signout-btn" id="studentLogoutBtn">Sign out</button>
-          </div>
-        </div>
-      </header>
+      <div class="s-app-shell">
+        <div class="s-sidebar-backdrop" id="sSidebarBackdrop"></div>
 
-      <div class="dash-tabs-bar">
-        <button type="button" class="dash-tab-btn is-active" id="sTabOverview" onclick="switchStudentTab('overview')">Overview</button>
-        <button type="button" class="dash-tab-btn" id="sTabTasks" onclick="switchStudentTab('tasks')">Tasks &amp; Polls</button>
-        <button type="button" class="dash-tab-btn" id="sTabCalendar" onclick="switchStudentTab('calendar')">Calendar &amp; Attendance</button>
-        <button type="button" class="dash-tab-btn" id="sTabResources" onclick="switchStudentTab('resources')">Resources</button>
-        <button type="button" class="dash-tab-btn" id="sTabChat" onclick="switchStudentTab('chat')">Group &amp; Mentor Chat <span id="sChatTabBadge" class="cc-unread-pill" style="display:none;margin-left:5px;">0</span></button>
-        <button type="button" class="dash-tab-btn" id="sTabActivities" onclick="switchStudentTab('activities')">Club Activities</button>
-        <button type="button" class="dash-tab-btn" id="sTabBadges" onclick="switchStudentTab('badges')">Badges</button>
-      </div>
+        <aside class="s-sidebar" id="sSidebar" aria-label="Student Portal Navigation">
+          <svg class="s-sidebar-arc" viewBox="0 0 310 310" fill="none" aria-hidden="true">
+            <ellipse cx="135" cy="175" rx="138" ry="68" transform="rotate(-22 135 175)" stroke="#f4f1ea" stroke-width="0.9" />
+            <ellipse cx="135" cy="175" rx="106" ry="90" transform="rotate(18 135 175)" stroke="#c99a2e" stroke-width="0.85" stroke-dasharray="3 6" />
+            <circle cx="235" cy="102" r="3" fill="#c99a2e" />
+          </svg>
 
-      <div class="student-workspace-wrap">
-        <!-- Tab 1: Overview Brief & Recent Club Activity -->
-        <div id="sViewOverview" class="para-tab-animate">
-          <div class="cc-club-hero-banner" id="studentHeroBanner">
-            <div class="cc-club-hero-inner">
-              <div>
-                <h1 class="cc-club-greeting" id="sHeroGreeting">Welcome back</h1>
-                <p class="cc-club-sub" id="hubClubMeta"></p>
+          <div class="s-sidebar-head">
+            <a href="start.html" class="s-brand">
+              <img src="images/favicon.jpg" alt="CCWS" />
+              <div style="min-width:0;">
+                <div class="s-brand-name">CambridgeClubs</div>
+                <div class="s-brand-sub" id="sRailClubMeta">Student Space</div>
               </div>
-            </div>
+            </a>
+            <button type="button" class="s-sidebar-close" id="sSidebarCloseBtn" aria-label="Close navigation">&times;</button>
           </div>
 
-          <div class="cc-overview-stats">
-            <div class="cc-ov-stat" onclick="switchStudentTab('tasks')">
-              <div class="cc-ov-stat-label">Pending Tasks</div>
-              <div class="cc-ov-stat-val" id="sStatOpenTasks">—</div>
-              <div class="cc-ov-stat-hint">Submit or mark done →</div>
-            </div>
-            <div class="cc-ov-stat" onclick="switchStudentTab('tasks')">
-              <div class="cc-ov-stat-label">Your Submissions</div>
-              <div class="cc-ov-stat-val" id="sStatSubmitted">—</div>
-              <div class="cc-ov-stat-hint">Completed items →</div>
-            </div>
-            <div class="cc-ov-stat" onclick="switchStudentTab('calendar')">
-              <div class="cc-ov-stat-label">Attendance</div>
-              <div class="cc-ov-stat-val" id="sStatAttendance">—</div>
-              <div class="cc-ov-stat-hint">Sessions &amp; check-in →</div>
-            </div>
-            <div class="cc-ov-stat" onclick="switchStudentTab('tasks')">
-              <div class="cc-ov-stat-label">Live Club Polls</div>
-              <div class="cc-ov-stat-val" id="sStatPolls">—</div>
-              <div class="cc-ov-stat-hint">Vote with members →</div>
-            </div>
-            <div class="cc-ov-stat" onclick="switchStudentTab('activities')">
-              <div class="cc-ov-stat-label">Club Activities</div>
-              <div class="cc-ov-stat-val" id="sStatActivities">—</div>
-              <div class="cc-ov-stat-hint" id="sStatActHint">Published moments →</div>
-            </div>
+          <div class="s-club-switch-wrap">
+            <select id="studentClubSwitcher" aria-label="Switch club"></select>
           </div>
 
-          <div class="cc-overview-grid">
-            <div class="cc-brief-card">
-              <div class="cc-brief-head">
-                <span class="cc-brief-title">Recent Stuff in Your Club</span>
-                <button type="button" class="cc-brief-link" onclick="switchStudentTab('activities')">View Activities</button>
-              </div>
-              <div class="cc-brief-list" id="sOverviewRecent">
-                <div style="padding:20px; color:#64748B; font-size:13.5px;">Loading latest club updates…</div>
+          <nav class="s-sidebar-nav" id="sSidebarNav">
+            <div class="s-nav-group">
+              <div class="s-nav-group-label">My Club</div>
+              <button type="button" class="dash-tab-btn is-active" id="sTabOverview" onclick="switchStudentTab('overview')">Overview</button>
+              <button type="button" class="dash-tab-btn" id="sTabTasks" onclick="switchStudentTab('tasks')">Tasks &amp; Polls</button>
+              <button type="button" class="dash-tab-btn" id="sTabCalendar" onclick="switchStudentTab('calendar')">Calendar &amp; Check-In</button>
+              <button type="button" class="dash-tab-btn" id="sTabActivities" onclick="switchStudentTab('activities')">Club Activities</button>
+            </div>
+            <div class="s-nav-group">
+              <div class="s-nav-group-label">Connect</div>
+              <button type="button" class="dash-tab-btn" id="sTabChat" onclick="switchStudentTab('chat')">Chat <span id="sChatTabBadge" class="cc-unread-pill" style="display:none;">0</span></button>
+              <button type="button" class="dash-tab-btn" id="sTabResources" onclick="switchStudentTab('resources')">Resources</button>
+              <button type="button" class="dash-tab-btn" id="sTabBadges" onclick="switchStudentTab('badges')">Badges</button>
+            </div>
+          </nav>
+
+          <div class="s-sidebar-foot">
+            <div class="s-profile-row">
+              <div class="s-profile-avatar" id="sRailInitials">ST</div>
+              <div style="min-width:0;">
+                <div class="s-profile-name" id="sRailName">Student Member</div>
+                <div class="s-profile-role" id="sRailEnroll">Member Pass</div>
               </div>
             </div>
-
-            <div class="cc-brief-card">
-              <div class="cc-brief-head">
-                <span class="cc-brief-title">Your Submissions &amp; Next Up</span>
-                <button type="button" class="cc-brief-link" onclick="switchStudentTab('tasks')">Open Tasks</button>
-              </div>
-              <div class="cc-brief-list" id="sOverviewSubmissions">
-                <div style="padding:20px; color:#64748B; font-size:13.5px;">Checking your tasks &amp; submissions…</div>
-              </div>
+            <div class="s-rail-btns">
+              <button type="button" class="s-rail-btn" id="openCertModalBtn" style="grid-column: span 2;">Certificate</button>
+              <a href="start.html" class="s-rail-btn">Home</a>
+              <button type="button" class="s-rail-btn is-signout" id="studentLogoutBtn">Sign out</button>
             </div>
           </div>
-        </div>
+        </aside>
+
+        <div class="s-main-col">
+          <header class="s-topbar">
+            <div class="s-topbar-left">
+              <button type="button" class="s-mobile-menu-btn" id="sMobileNavBtn" aria-label="Open navigation">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+              </button>
+              <span class="s-topbar-title" id="sTopbarTitle">Overview</span>
+            </div>
+            <span class="s-topbar-date" id="sTopbarDate"></span>
+          </header>
+
+          <div class="student-workspace-wrap">
+            <!-- Tab 1: Overview Brief & Recent Club Activity -->
+            <div id="sViewOverview" class="para-tab-animate">
+              <div class="s-ov-header" id="studentHeroBanner">
+                <div>
+                  <h1 class="cc-club-greeting" id="sHeroGreeting">Welcome back</h1>
+                  <p class="cc-club-sub" id="hubClubMeta"></p>
+                </div>
+                <div class="s-ov-actions">
+                  <button type="button" class="s-btn-secondary" onclick="switchStudentTab('calendar')">Check In</button>
+                  <button type="button" class="s-btn-secondary" onclick="switchStudentTab('chat')">Open Chat</button>
+                  <button type="button" class="s-btn-primary" onclick="switchStudentTab('tasks')">My Tasks</button>
+                </div>
+              </div>
+
+              <div class="s-metrics-sheet" role="region" aria-label="Your club stats">
+                <button type="button" class="s-metric-cell" onclick="switchStudentTab('tasks')">
+                  <span class="s-metric-label">Pending Tasks</span>
+                  <span class="s-metric-val" id="sStatOpenTasks">—</span>
+                  <span class="s-metric-hint">Submit or mark done &rarr;</span>
+                </button>
+                <button type="button" class="s-metric-cell" onclick="switchStudentTab('tasks')">
+                  <span class="s-metric-label">Submissions</span>
+                  <span class="s-metric-val" id="sStatSubmitted">—</span>
+                  <span class="s-metric-hint">Completed items &rarr;</span>
+                </button>
+                <button type="button" class="s-metric-cell" onclick="switchStudentTab('calendar')">
+                  <span class="s-metric-label">Attendance</span>
+                  <span class="s-metric-val" id="sStatAttendance">—</span>
+                  <span class="s-metric-hint">Sessions &amp; check-in &rarr;</span>
+                </button>
+                <button type="button" class="s-metric-cell" onclick="switchStudentTab('tasks')">
+                  <span class="s-metric-label">Live Polls</span>
+                  <span class="s-metric-val" id="sStatPolls">—</span>
+                  <span class="s-metric-hint">Vote with members &rarr;</span>
+                </button>
+                <button type="button" class="s-metric-cell" onclick="switchStudentTab('activities')">
+                  <span class="s-metric-label">Activities</span>
+                  <span class="s-metric-val" id="sStatActivities">—</span>
+                  <span class="s-metric-hint" id="sStatActHint">Club highlights &rarr;</span>
+                </button>
+              </div>
+
+              <div class="cc-overview-grid">
+                <div class="cc-brief-card">
+                  <div class="cc-brief-head">
+                    <span class="cc-brief-title">Club Updates</span>
+                    <button type="button" class="cc-brief-link" onclick="switchStudentTab('activities')">View all</button>
+                  </div>
+                  <div class="cc-brief-list" id="sOverviewRecent">
+                    <div style="padding:20px; color:#525c68; font-size:13.5px;">Loading latest club updates…</div>
+                  </div>
+                </div>
+
+                <div class="cc-brief-card">
+                  <div class="cc-brief-head">
+                    <span class="cc-brief-title">Up Next for You</span>
+                    <button type="button" class="cc-brief-link" onclick="switchStudentTab('tasks')">Open tasks</button>
+                  </div>
+                  <div class="cc-brief-list" id="sOverviewSubmissions">
+                    <div style="padding:20px; color:#525c68; font-size:13.5px;">Checking your tasks &amp; submissions…</div>
+                  </div>
+                </div>
+              </div>
+            </div>
 
         <!-- Tab 2: My Tasks & Polls -->
         <div id="sViewTasks" style="display:none;">
@@ -1083,7 +2036,9 @@
               </div>
               <form class="s-chat-form" id="sChatForm" autocomplete="off">
                 <input type="file" id="sChatFileInput" style="display:none;" onchange="onStudentFileSelect(this)" />
-                <button type="button" class="s-chat-attach-btn" onclick="document.getElementById('sChatFileInput').click()" title="Attach file (max 15MB)">📎</button>
+                <button type="button" class="s-chat-attach-btn" onclick="document.getElementById('sChatFileInput').click()" title="Attach file (max 15MB)" aria-label="Attach file">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                </button>
                 <input type="text" id="sChatInput" placeholder="Write a message to your club..." maxlength="1000" />
                 <button type="submit" class="s-chat-send-btn" id="sChatSendBtn">Send</button>
               </form>
@@ -1162,42 +2117,13 @@
         </div>
       </div>
 
-      <!-- Change Password Modal -->
-      <div class="cc-join-backdrop" id="sChangePwBackdrop">
-        <div class="cc-join-card" onclick="event.stopPropagation()">
-          <div class="cc-join-head">
-            <div>
-              <h3 class="cc-join-title">Change Personal Password</h3>
-              <p style="margin:4px 0 0;font-size:0.8rem;opacity:0.86;">Update the sign-in password for your club account.</p>
-            </div>
-            <button type="button" class="cc-join-close" id="closeChangePwBtn" aria-label="Close">&times;</button>
-          </div>
-          <form class="cc-join-body" id="sChangePwForm" autocomplete="off">
-            <div id="sChangePwStatus" class="cc-join-status"></div>
-            <div class="cc-join-field">
-              <label for="sCurrentPwInput">Current Password</label>
-              <input type="password" id="sCurrentPwInput" required />
-            </div>
-            <div class="cc-join-field">
-              <label for="sNewPwInput">New Password (min 4 characters)</label>
-              <input type="password" id="sNewPwInput" minlength="4" maxlength="64" required />
-            </div>
-            <div class="cc-join-field">
-              <label for="sConfirmPwInput">Confirm New Password</label>
-              <input type="password" id="sConfirmPwInput" minlength="4" maxlength="64" required />
-            </div>
-            <button type="submit" class="cc-join-submit" id="sChangePwSubmitBtn">Update Password</button>
-          </form>
-        </div>
-      </div>
-
       <!-- Printable Official CCWS Certificate Modal -->
       <div class="cc-cert-backdrop" id="ccCertBackdrop">
         <div class="cc-cert-sheet" onclick="event.stopPropagation()">
           <span class="cc-cert-ribbon">Cambridge School Whitefield &middot; Co-Curricular Recognition</span>
-          <h2 style="font-family:'Playfair Display',Georgia,serif;font-size:2rem;margin:16px 0 6px;color:#1B2A3A;">Certificate of Participation</h2>
-          <p style="font-size:0.9rem;color:#64748B;margin-bottom:20px;">This officially certifies that</p>
-          <div id="certStudentName" style="font-family:'Playfair Display',Georgia,serif;font-size:1.75rem;font-weight:700;color:#8B1D2C;margin-bottom:4px;">Student Name</div>
+          <h2 style="font-family:'Degular',-apple-system,sans-serif;font-size:2rem;margin:16px 0 6px;color:#0f1c29;">Certificate of Participation</h2>
+          <p style="font-size:0.9rem;color:#525c68;margin-bottom:20px;">This officially certifies that</p>
+          <div id="certStudentName" style="font-family:'Hello Organichand',Georgia,serif;font-size:2.3rem;font-weight:400;color:#8b1d2c;margin-bottom:4px;">Student Name</div>
           <div id="certStudentMeta" style="font-size:0.85rem;color:#475569;margin-bottom:20px;">Enrollment No.</div>
           <p style="font-size:0.95rem;color:#334155;line-height:1.6;max-width:540px;margin:0 auto 20px;">
             has been an active, contributing member of <strong id="certClubName">Cambridge Club</strong>,
@@ -1216,11 +2142,257 @@
         </div>
       </div>
 
-      <div class="cc-bottom-waves" id="studentBottomWaves" data-para-waves="club-bottom" data-para-size="bottom"></div>
-    </div>
+        </div><!-- /.s-main-col -->
+      </div><!-- /.s-app-shell -->
+    </div><!-- /#memberHub -->
   </main>
 
-  <script type="module" src="js/student/student-app.js"></script>
+  <script>
+    (() => {
+      const CLUBS = {
+        teded: { first: 'Ted', em: 'Ed.', color: '#8b1d2c', rgb: '139, 29, 44' },
+        robotics: { first: 'Robot', em: 'ics.', color: '#1b2a3a', rgb: '27, 42, 58' },
+        cookery: { first: 'Cook', em: 'ery.', color: '#9a5812', rgb: '154, 88, 18' },
+        theatre: { first: 'Thea', em: 'tre.', color: '#8b1d2c', rgb: '139, 29, 44' },
+        eco: { first: 'Eco', em: 'Lab.', color: '#1f4e3d', rgb: '31, 78, 61' },
+        technocrates: { first: 'Sci', em: 'ence.', color: '#1b3b5c', rgb: '27, 59, 92' },
+        literary: { first: 'Liter', em: 'ary.', color: '#6b2c20', rgb: '107, 44, 32' }
+      };
+      const CLUB_ICONS = {
+        teded: '<path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/>',
+        robotics: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+        cookery: '<path d="M6 12h12a6 6 0 0 1-12 0z"/><path d="M9 5c0 2 2 2 2 4M15 5c0 2-2 2-2 4"/>',
+        theatre: '<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/>',
+        eco: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z"/><path d="M2 21c0-3 1.85-5.36 5.08-6"/>',
+        technocrates: '<circle cx="12" cy="12" r="2"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(35 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(-35 12 12)"/>',
+        literary: '<path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>'
+      };
+      const STAMP_SVGS = [
+        '<path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z" fill="currentColor" opacity="0.22" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
+        '<path d="M4 12c4-8 12-8 16 0-4 8-12 8-16 0z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2" fill="currentColor"/>',
+        '<path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
+        '<path d="M12 3a9 9 0 1 0 9 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
+      ];
+
+      const root = document.documentElement;
+      const clubSelect = document.getElementById('clubSelect');
+      const enrollInput = document.getElementById('enrollmentInput');
+      const pwInput = document.getElementById('passwordInput');
+      const pwToggle = document.getElementById('pwToggle');
+      const eyeIcon = document.getElementById('eyeIcon');
+      const passEl = document.getElementById('lgPass');
+      const sheenEl = document.getElementById('lgSheen');
+      const passClub = document.getElementById('lgPassClub');
+      const passId = document.getElementById('lgPassId');
+      const passSeal = document.getElementById('lgPassSeal');
+      const stageEl = document.getElementById('lgStage');
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let activeRgb = [139, 29, 44];
+      let stampIdx = 0;
+
+      clubSelect?.addEventListener('change', () => {
+        const club = CLUBS[(clubSelect.value || '').toLowerCase()];
+        if (!club) return;
+        root.style.setProperty('--accent', club.color);
+        root.style.setProperty('--accent-rgb', club.rgb);
+        activeRgb = club.rgb.split(',').map((n) => parseInt(n.trim(), 10));
+        if (passClub) passClub.innerHTML = `${club.first}<em>${club.em}</em>`;
+        if (passSeal && CLUB_ICONS[(clubSelect.value || '').toLowerCase()]) {
+          passSeal.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${CLUB_ICONS[(clubSelect.value || '').toLowerCase()]}</svg>`;
+        }
+        passEl?.classList.remove('is-pop');
+        void passEl?.offsetWidth;
+        passEl?.classList.add('is-pop');
+      });
+
+      enrollInput?.addEventListener('input', () => {
+        if (passId) passId.textContent = enrollInput.value.trim().toUpperCase() || '2026-CCWS-___';
+      });
+
+      function syncSecret() {
+        const isSecret = document.activeElement === pwInput && pwInput.type === 'password' && pwInput.value.length > 0;
+        passEl?.classList.toggle('is-secret', isSecret);
+      }
+      pwInput?.addEventListener('focus', syncSecret);
+      pwInput?.addEventListener('blur', () => passEl?.classList.remove('is-secret'));
+      pwInput?.addEventListener('input', syncSecret);
+
+      pwToggle?.addEventListener('click', () => {
+        const show = pwInput.type === 'password';
+        pwInput.type = show ? 'text' : 'password';
+        pwToggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        if (eyeIcon) {
+          eyeIcon.innerHTML = show
+            ? '<path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.8 21.8 0 0 1 5.06-5.94"></path><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 7 11 7a21.8 21.8 0 0 1-2.16 3.19"></path><line x1="1" y1="1" x2="23" y2="23"></line>'
+            : '<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path><circle cx="12" cy="12" r="3"></circle>';
+        }
+        syncSecret();
+      });
+
+      if (stageEl && !reduced) {
+        stageEl.addEventListener('click', (e) => {
+          if (e.target.closest('.lg-pass')) return;
+          const r = stageEl.getBoundingClientRect();
+          const el = document.createElement('div');
+          el.className = 'lg-ink-stamp';
+          el.style.left = `${e.clientX - r.left}px`;
+          el.style.top = `${e.clientY - r.top}px`;
+          el.style.color = stampIdx % 3 === 0 ? '#8b1d2c' : stampIdx % 3 === 1 ? '#b88c28' : '#0f1c29';
+          el.innerHTML = `<svg width="26" height="26" viewBox="0 0 24 24">${STAMP_SVGS[stampIdx % STAMP_SVGS.length]}</svg>`;
+          stampIdx++;
+          stageEl.appendChild(el);
+          setTimeout(() => el.remove(), 980);
+        });
+      }
+
+      let tx = 0, ty = 0, rx = 0, ry = 0;
+      if (!reduced && stageEl) {
+        stageEl.addEventListener('pointermove', (e) => {
+          const r = stageEl.getBoundingClientRect();
+          const nx = (e.clientX - r.left) / r.width - 0.5;
+          const ny = (e.clientY - r.top) / r.height - 0.5;
+          ty = nx * 10;
+          tx = -ny * 8;
+          if (sheenEl) {
+            sheenEl.style.setProperty('--sx', `${((nx + 0.5) * 100).toFixed(1)}%`);
+            sheenEl.style.setProperty('--sy', `${((ny + 0.5) * 100).toFixed(1)}%`);
+          }
+        }, { passive: true });
+        stageEl.addEventListener('pointerleave', () => { tx = 0; ty = 0; });
+      }
+
+      const canvas = document.getElementById('lgCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      let w = 0, h = 0, dpr = 1, time = 0;
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const r = stageEl.getBoundingClientRect();
+        w = r.width;
+        h = r.height;
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function drawQuietLines() {
+        ctx.clearRect(0, 0, w, h);
+        const lines = [
+          { yOff: 0.28, amp: 46, freq: 1.35, alpha: 0.08, rgb: [15, 28, 41], phase: time * 0.28 },
+          { yOff: 0.54, amp: 60, freq: 1.15, alpha: 0.14, rgb: activeRgb, phase: -time * 0.34 },
+          { yOff: 0.78, amp: 42, freq: 1.5, alpha: 0.12, rgb: [184, 140, 40], phase: time * 0.24 }
+        ];
+        lines.forEach((ln) => {
+          ctx.beginPath();
+          for (let x = 0; x <= w; x += 16) {
+            const nx = x / Math.max(1, w);
+            const y = h * ln.yOff + Math.sin(nx * Math.PI * ln.freq + ln.phase) * ln.amp;
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = `rgba(${ln.rgb[0]}, ${ln.rgb[1]}, ${ln.rgb[2]}, ${ln.alpha})`;
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+        });
+      }
+
+      let raf = 0;
+      function tick() {
+        if (document.hidden || document.body.classList.contains('dashboard-mode')) { raf = 0; return; }
+        time += 0.012;
+        rx += (tx - rx) * 0.08;
+        ry += (ty - ry) * 0.08;
+        if (!reduced && passEl) {
+          passEl.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+        }
+        drawQuietLines();
+        raf = requestAnimationFrame(tick);
+      }
+
+      resize();
+      window.addEventListener('resize', resize);
+      if (reduced) drawQuietLines();
+      else {
+        raf = requestAnimationFrame(tick);
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden && !raf) raf = requestAnimationFrame(tick);
+        });
+      }
+    })();
+  </script>
+  <script>
+    (() => {
+      const dateEl = document.getElementById('sTopbarDate');
+      if (dateEl) {
+        dateEl.textContent = new Date().toLocaleDateString('en-IN', {
+          weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+        });
+      }
+
+      const sidebar = document.getElementById('sSidebar');
+      const backdrop = document.getElementById('sSidebarBackdrop');
+      const openNav = () => { sidebar?.classList.add('is-open'); backdrop?.classList.add('is-open'); };
+      const closeNav = () => { sidebar?.classList.remove('is-open'); backdrop?.classList.remove('is-open'); };
+      document.getElementById('sMobileNavBtn')?.addEventListener('click', openNav);
+      document.getElementById('sSidebarCloseBtn')?.addEventListener('click', closeNav);
+      backdrop?.addEventListener('click', closeNav);
+
+      const TITLES = {
+        sTabOverview: 'Overview',
+        sTabTasks: 'Tasks & Polls',
+        sTabCalendar: 'Calendar & Check-In',
+        sTabActivities: 'Club Activities',
+        sTabChat: 'Chat',
+        sTabResources: 'Resources',
+        sTabBadges: 'Badges'
+      };
+      const titleEl = document.getElementById('sTopbarTitle');
+      const nav = document.getElementById('sSidebarNav');
+      const syncTitle = () => {
+        const active = document.querySelector('#sSidebarNav .dash-tab-btn.is-active');
+        if (active && titleEl && TITLES[active.id]) titleEl.textContent = TITLES[active.id];
+      };
+      if (nav) {
+        nav.addEventListener('click', (e) => {
+          if (e.target.closest('.dash-tab-btn')) {
+            closeNav();
+            requestAnimationFrame(syncTitle);
+          }
+        });
+        new MutationObserver(syncTitle).observe(nav, { attributes: true, subtree: true, attributeFilter: ['class'] });
+      }
+
+      const syncProfile = () => {
+        const tok = localStorage.getItem('ccws_student_token') || '';
+        let payload = null;
+        try {
+          const part = tok.split('.')[1];
+          if (part) payload = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/')));
+        } catch {}
+        const name = payload?.studentName || payload?.name || document.querySelector('#sHeroGreeting .cc-club-name-accent')?.textContent?.trim() || 'Student Member';
+        const enr = payload?.enrollmentNo || 'Member Pass';
+        const clubMeta = (document.getElementById('hubClubMeta')?.textContent || '').split('·')[0]?.trim();
+        const rName = document.getElementById('sRailName');
+        const rEnr = document.getElementById('sRailEnroll');
+        const rClub = document.getElementById('sRailClubMeta');
+        const rInit = document.getElementById('sRailInitials');
+        if (rName && name) rName.textContent = name;
+        if (rEnr) rEnr.textContent = enr;
+        if (rClub && clubMeta) rClub.textContent = clubMeta;
+        if (rInit && name) {
+          const parts = name.trim().split(/\s+/).filter(Boolean);
+          rInit.textContent = parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : name.slice(0, 2).toUpperCase();
+        }
+      };
+      const metaEl = document.getElementById('hubClubMeta');
+      if (metaEl) new MutationObserver(syncProfile).observe(metaEl, { childList: true, characterData: true, subtree: true });
+      const greetEl = document.getElementById('sHeroGreeting');
+      if (greetEl) new MutationObserver(syncProfile).observe(greetEl, { childList: true, subtree: true });
+      syncProfile();
+    })();
+  </script>
+  <script type="module" src="js/student/student.js"></script>
   <script src="page-transitions.js"></script>
 </body>
 </html>

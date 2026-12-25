@@ -348,7 +348,6 @@ function renderHub(data) {
 
 function initClubSelect() {
   if (!clubSelect) return;
-  enhanceCustomSelect(clubSelect, { variant: 'default' });
 }
 
 function initPasswordChangeModal() {
@@ -403,7 +402,7 @@ async function initClubsAndSession() {
     const slug = getActiveSchoolSlug();
     const clubs = await apiRequest(`/api/clubs${slug ? `?school=${encodeURIComponent(slug)}` : ''}`, { authScope: 'student' });
     if (Array.isArray(clubs) && clubs.length && clubSelect) {
-      clubSelect.innerHTML = '<option value="" selected>All My Clubs (Auto-detect)</option>';
+      clubSelect.innerHTML = '<option value="" disabled selected>Select your society...</option>';
       clubs.forEach(c => {
         const opt = document.createElement('option');
         opt.value = (c.clubId || '').toLowerCase();
@@ -427,8 +426,6 @@ async function initClubsAndSession() {
 
   if (clubSelect) {
     syncCustomSelect(clubSelect);
-    clubSelect.addEventListener('change', () => applyStudentClubWaves(clubSelect.value));
-    if (clubSelect.value) applyStudentClubWaves(clubSelect.value);
   }
 
   const existingToken = getToken('student');
@@ -480,7 +477,7 @@ document.getElementById('studentLogoutBtn')?.addEventListener('click', async () 
   document.body.classList.remove('dashboard-mode');
   if (memberHub) memberHub.style.display = 'none';
   if (loginView) loginView.style.display = 'block';
-  applyStudentClubWaves(clubSelect ? clubSelect.value : 'student');
+  document.body.style.background = '';
 });
 
 Object.assign(window, {

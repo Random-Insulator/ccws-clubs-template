@@ -1988,7 +1988,7 @@ app.post("/api/mentor/members", requireAuth, async (req, res) => {
     const grade = String(req.body?.grade || "").trim();
     const section = String(req.body?.section || "").trim().toUpperCase();
     const role = ["member", "president", "vice_president"].includes(req.body?.role) ? req.body.role : "member";
-    const house = req.body?.house ? await db.houses.resolveHouseName(req.body.house, req.mentor.schoolId || "ccws") : "";
+    const house = ""; // House assignment is managed by school administrators only.
     const rawPassword = String(req.body?.password || "").trim();
     const finalPassword = rawPassword.length >= 4 ? rawPassword : generateReadableStudentPassword(clubId);
 
@@ -2162,12 +2162,17 @@ app.patch("/api/student/portfolio-visibility", requireStudentAuth, async (req, r
   }
 });
 
-// PUT /api/mentor/members/:enrollmentNo/house — assign or update school house for Inter-House Cup
-app.put("/api/mentor/members/:enrollmentNo/house", requireAuth, async (req, res) => {
+// PUT /api/mentor/members/:enrollmentNo/house — restricted to school administrators
+app.put("/api/mentor/members/:enrollmentNo/house", requireAuth, (_req, res) => {
+  return res.status(403).json({ error: "Only school administrators can assign or change student houses." });
+});
+
+// PUT /api/admin/members/:clubId/:enrollmentNo/house — admin assigns or updates school house
+app.put("/api/admin/members/:clubId/:enrollmentNo/house", requireAdmin, async (req, res) => {
   try {
     await connectDB();
-    const clubId = req.mentor.clubId.toLowerCase();
-    const schoolId = req.mentor.schoolId || "ccws";
+    const clubId = String(req.params.clubId || "").trim().toLowerCase();
+    const schoolId = req.admin.schoolId || "ccws";
     const enrollmentNo = normalizeEnrollmentNo(decodeURIComponent(req.params.enrollmentNo));
     const rawHouse = String(req.body?.house || "").trim();
     const house = rawHouse ? await db.houses.resolveHouseName(rawHouse, schoolId) : "";
@@ -2178,9 +2183,9 @@ app.put("/api/mentor/members/:enrollmentNo/house", requireAuth, async (req, res)
     await db.logAuditEvent({
       schoolId,
       clubId,
-      actorRole: "mentor",
-      actorId: req.mentor.mentorName || clubId,
-      actorLabel: req.mentor.mentorName || "Club Mentor",
+      actorRole: "admin",
+      actorId: req.admin.username || "admin",
+      actorLabel: req.admin.username || "School Admin",
       action: "member.house_updated",
       targetType: "club_member",
       targetId: enrollmentNo,
@@ -3548,17 +3553,9 @@ app.post("/api/student/events/:id/rsvp", requireStudentAuth, async (req, res) =>
 
 // ─── Student Self-Service Password Change ──────────────────────────────────────
 
-app.post("/api/student/change-password", requireStudentAuth, async (req, res) => {
-  try {
-    await connectDB();
-    const schoolId = req.student.schoolId || "ccws";
-    const clubId = req.student.clubId.toLowerCase();
-    const enrollmentNo = req.student.enrollmentNo;
-    const currentPassword = String(req.body?.currentPassword || "");
-    const newPassword = String(req.body?.newPassword || "").trim();
-
-    if (!currentPassword) {
-      return res.status(400).json({ error: "Current password is required." });
+app.post("/api/student/change-password", requireStudentAuth, (_req, res) => {
+  return res.status(403).json({ error: "Students cannot change their own passwords. Ask your club mentor to reset it." });
+});
     }
     if (newPassword.length < 4 || newPassword.length > 64) {
       return res.status(400).json({ error: "New password must be 4–64 characters long." });

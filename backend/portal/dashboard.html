@@ -3,1543 +3,1629 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mentor Dashboard — CambridgeClubs</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/portal/portal-theme.css" />
+  <meta name="theme-color" content="#0f1c29" />
+  <title>Mentor Workspace — CambridgeClubs</title>
+  <link rel="icon" href="/images/favicon.jpg" type="image/jpeg" />
   <link rel="stylesheet" href="/parabolic-motion.css" />
-  <script src="/cc-calendar.js"></script>
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    @font-face {
+      font-family: 'Degular';
+      src: url('/fonts/Degular-Bold.woff2') format('woff2');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg: #f6f4ee;
+      --bg-subtle: #efece3;
+      --surface: #ffffff;
+      --surface-hover: #fbfaf7;
+      --navy: #0f1c29;
+      --navy-soft: #1a2c3e;
+      --navy-line: rgba(255, 255, 255, 0.1);
+      --crimson: #8b1d2c;
+      --crimson-hover: #731623;
+      --crimson-tint: #f8ecee;
+      --crimson-line: rgba(139, 29, 44, 0.22);
+      --brass: #c99a2e;
+      --brass-ink: #7a580b;
+      --brass-tint: #faf3e1;
+      --brass-line: rgba(160, 120, 24, 0.28);
+      --forest: #165b36;
+      --forest-tint: #eaf4ee;
+      --forest-line: rgba(22, 91, 54, 0.24);
+      --sky-ink: #1e4b6d;
+      --sky-tint: #edf4f9;
+      --sky-line: rgba(30, 75, 109, 0.22);
+      --ink: #0f1c29;
+      --ink-2: #334155;
+      --muted: #525c68;
+      --muted-2: #5b6572;
+      --line: rgba(15, 28, 41, 0.1);
+      --line-strong: rgba(15, 28, 41, 0.18);
+      --radius-sm: 6px;
+      --radius: 10px;
+      --radius-lg: 14px;
+      --shadow-pop: 0 12px 32px rgba(15, 28, 41, 0.14), 0 2px 6px rgba(15, 28, 41, 0.06);
+      --shadow-drawer: -12px 0 40px rgba(15, 28, 41, 0.14);
+      --font-display: 'Degular', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --rail-w: 248px;
+      --topbar-h: 58px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    ::selection {
+      background: rgba(201, 154, 46, 0.28);
+      color: var(--ink);
+    }
 
     html {
-      background: #F8FAFC;
+      background: var(--bg);
+      color-scheme: light;
     }
 
     body {
       min-height: 100vh;
-      background: #F8FAFC;
-      font-family: 'Inter', 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-      color: #0F172A;
-      position: relative;
+      background: var(--bg) !important;
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
       overflow-x: hidden;
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Watermark logo background aligned with main website */
-    body::before,
-    body::after {
+    a {
+      color: inherit;
+      text-underline-offset: 3px;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+    }
+
+    button:focus-visible,
+    a:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible {
+      outline: 2px solid var(--crimson);
+      outline-offset: 2px;
+    }
+
+    /* Subtle native scrollbars */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(15, 28, 41, 0.16); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(15, 28, 41, 0.28); }
+
+    /* Neutralize legacy parabolic-motion.css heavy spacing, invisible-before-reveal & hover-bounce */
+    .dash-section-anim,
+    .student-workspace-wrap {
+      padding-bottom: 56px !important;
+    }
+    .para-tab-animate {
+      animation: sectionFade 180ms var(--ease) both !important;
+    }
+    .para-ready,
+    .para-ready.v2-revealed,
+    .saas-panel,
+    .act-panel {
+      opacity: 1 !important;
+      transform: none !important;
+      animation: none !important;
+    }
+    .activity-row:hover,
+    .task-row:hover,
+    .club-row:hover {
+      transform: none !important;
+      box-shadow: none !important;
+    }
+    .cc-native-hidden {
+      display: none !important;
+    }
+    @keyframes sectionFade {
+      from { opacity: 0.9; transform: translateY(4px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── App Shell ──────────────────────────────────────────────────── */
+    .app-shell {
+      display: grid;
+      grid-template-columns: var(--rail-w) minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    /* ── Left Oxford Navy Sidebar Rail ──────────────────────────────── */
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      background: var(--navy);
+      color: #f4f1ea;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid rgba(15, 28, 41, 0.2);
+      z-index: 90;
+      overflow: hidden;
+    }
+
+    .sidebar-arc {
+      position: absolute;
+      left: -40px;
+      bottom: -36px;
+      width: 320px;
+      height: 320px;
+      pointer-events: none;
+      opacity: 0.18;
+      z-index: 0;
+    }
+
+    .sidebar-head {
+      position: relative;
+      z-index: 2;
+      padding: 20px 18px 18px;
+      border-bottom: 1px solid var(--navy-line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .sidebar-brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      text-decoration: none;
+      min-width: 0;
+    }
+
+    .sidebar-crest {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: #ffffff;
+      padding: 3px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .sidebar-brand-text {
+      min-width: 0;
+    }
+
+    .sidebar-brand-name {
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: #ffffff;
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sidebar-club-meta {
+      font-size: 12px;
+      color: rgba(244, 241, 234, 0.74);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+
+    .sidebar-close-btn {
+      display: none;
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      border: 1px solid var(--navy-line);
+      background: transparent;
+      color: rgba(244, 241, 234, 0.8);
+      font-size: 16px;
+      cursor: pointer;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .sidebar-nav {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .nav-group {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .nav-group-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: rgba(244, 241, 234, 0.68);
+      padding: 0 10px 6px;
+    }
+
+    .dash-tab-btn {
+      appearance: none;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 11px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: rgba(244, 241, 234, 0.82);
+      font-size: 13.5px;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      transition: background 140ms var(--ease), color 140ms var(--ease);
+      position: relative;
+    }
+
+    .dash-tab-btn:hover {
+      background: rgba(255, 255, 255, 0.07);
+      color: #ffffff;
+    }
+
+    .dash-tab-btn.is-active {
+      background: rgba(255, 255, 255, 0.11);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .dash-tab-btn.is-active::after {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--brass);
+      flex-shrink: 0;
+      order: 2;
+    }
+
+    .dash-tab-btn:has(.cc-unread-pill[style*="inline"], .tab-unread-badge).is-active::after {
       display: none;
     }
 
-    /* ── Header ─────────────────────────── */
-    header {
+    .dash-tab-btn:focus-visible {
+      outline-color: var(--brass);
+    }
+
+    .cc-unread-pill,
+    .tab-unread-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 19px;
+      height: 19px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: var(--crimson);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+    }
+
+    .sidebar-foot {
+      position: relative;
+      z-index: 2;
+      padding: 14px 12px 16px;
+      border-top: 1px solid var(--navy-line);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .mentor-profile-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 2px 8px;
+    }
+
+    .mentor-initials {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: rgba(201, 154, 46, 0.18);
+      border: 1px solid rgba(201, 154, 46, 0.35);
+      color: #edd082;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .mentor-profile-meta {
+      min-width: 0;
+    }
+
+    .mentor-profile-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: #f4f1ea;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mentor-profile-role {
+      font-size: 11.5px;
+      color: rgba(244, 241, 234, 0.72);
+    }
+
+    .sidebar-foot-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .rail-action-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.04);
+      color: rgba(244, 241, 234, 0.84);
+      font-size: 12px;
+      font-weight: 500;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background 140ms var(--ease), color 140ms var(--ease), border-color 140ms var(--ease);
+    }
+
+    .rail-action-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+
+    .rail-action-btn.is-signout:hover {
+      background: rgba(139, 29, 44, 0.45);
+      border-color: rgba(235, 160, 170, 0.4);
+      color: #ffffff;
+    }
+
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 28, 41, 0.46);
+      z-index: 85;
+    }
+    .sidebar-backdrop.is-open { display: block; }
+
+    /* ── Right Main Workspace ───────────────────────────────────────── */
+    .workspace-column {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
       position: sticky;
       top: 0;
-      z-index: 100;
-      background: rgba(255, 255, 255, 0.92);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border-bottom: 1px solid #E2E8F0;
-    }
-    .header-inner {
-      width: 100%;
-      max-width: 100%;
-      margin: 0;
-      padding: 0 28px;
-      height: 64px;
+      z-index: 50;
+      height: var(--topbar-h);
+      background: rgba(246, 244, 238, 0.92);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+      padding: 0 clamp(18px, 3vw, 36px);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
-      box-sizing: border-box;
     }
-    .logo {
-      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-      font-size: 1.25rem;
-      font-weight: 800;
-      letter-spacing: -0.025em;
-      color: #0F172A;
+
+    .topbar-left {
       display: flex;
       align-items: center;
       gap: 12px;
+      min-width: 0;
+    }
+
+    .mobile-nav-btn {
+      display: none;
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .topbar-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-date {
+      font-size: 12.5px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
-    .logo img {
-      width: 36px;
-      height: 36px;
-    }
-    .logo span { color: var(--club-color, #8b1d2c); font-weight: 800; }
-    .logo .cool-clubs {
-      font-family: 'Inter', sans-serif;
-      font-size: 0.82rem;
-      font-weight: 600;
-      color: var(--club-color, #475569);
-      border-left: 1px solid #E2E8F0;
-      padding-left: 11px;
-      margin-left: 1px;
-    }
-    .header-actions { display: flex; align-items: center; gap: 8px; }
-    .head-action-btn {
-      font-family: 'Inter', 'DM Sans', sans-serif;
-      font-size: 0.82rem;
-      font-weight: 500;
-      color: #475569;
-      text-decoration: none;
-      padding: 6px 13px;
-      border-radius: 7px;
-      border: 1px solid #E2E8F0;
-      background: #fff;
-      cursor: pointer;
-      transition: all 0.14s ease;
-      white-space: nowrap;
-    }
-    .head-action-btn:hover { color: #0F172A; border-color: #CBD5E1; background: #F8FAFC; }
-    .signout-btn:hover { border-color: #FECACA; color: #991B1B; background: #FEF2F2; }
-    .logout-btn {
-      background: #ffffff;
-      border: 1px solid #E2E8F0;
-      border-radius: 7px;
-      padding: 6px 12px;
-      color: #334155;
-      font-family: 'Inter', 'DM Sans', sans-serif;
-      font-size: 0.8rem;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.14s ease;
-    }
-    .logout-btn:hover { background: #FEF2F2; color: #991B1B; border-color: #FECACA; }
 
-    /* ── Main layout ─────────────────────── */
-    main { max-width: 1150px; margin: 0 auto; padding: 24px; display: block; }
-    @media (max-width: 800px) {
-      .header-inner { padding: 0 16px; height: 54px; }
+    .workspace-body {
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: clamp(24px, 3vw, 36px) clamp(18px, 3vw, 36px) 0;
     }
 
-    @media (max-width: 640px) {
-      .header-inner { height: 52px; padding: 0 14px; }
-      /* header simplified */
-      main { padding: 16px 14px; }
+    /* Section visibility defaults */
+    #overviewMain { display: block; }
+    #activitiesMain,
+    #membersMain,
+    #tasksMain,
+    #calendarMain,
+    #resourcesMain,
+    #messagesMain {
+      display: none;
+      margin: 0;
+      padding: 0;
+      max-width: none;
     }
 
-    /* ── Cards ──────────────────────────── */
-    .card {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 14px;
-      padding: 24px;
-      box-shadow: 0 2px 10px rgba(15, 28, 41, 0.04);
+    /* ── Overview (Quiet Editorial Greeting + Unified Ledger) ───────── */
+    .ov-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
     }
-    .card-title {
-      font-family: 'DM Sans', sans-serif;
-      font-size: 1.05rem;
-      font-weight: 600;
-      color: #1b2a3a;
-      margin-bottom: 18px;
+
+    .cc-club-greeting {
+      font-family: var(--font-display);
+      font-size: clamp(26px, 3vw, 32px);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.12;
+      color: var(--ink);
+    }
+
+    .cc-club-name-accent {
+      color: var(--crimson) !important;
+    }
+
+    .cc-club-sub {
+      margin-top: 6px;
+      font-size: 14px;
+      color: var(--muted);
+      max-width: 62ch;
+    }
+
+    .ov-quick-actions {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Unified 4-column metric ledger (one sheet, hairline dividers) */
+    .ov-metrics-sheet {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      margin-bottom: 22px;
+      overflow: hidden;
+    }
+
+    .ov-metric-cell {
+      appearance: none;
+      border: none;
+      background: transparent;
+      text-align: left;
+      padding: 18px 20px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: background 140ms var(--ease);
+      border-right: 1px solid var(--line);
+    }
+
+    .ov-metric-cell:last-child {
+      border-right: none;
+    }
+
+    .ov-metric-cell:hover {
+      background: var(--surface-hover);
+    }
+
+    .ov-metric-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .ov-metric-val {
+      font-family: var(--font-display);
+      font-size: 30px;
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+
+    .ov-metric-hint {
+      font-size: 12px;
+      color: var(--muted-2);
+      margin-top: 4px;
+    }
+
+    .ov-metric-cell:hover .ov-metric-hint {
+      color: var(--crimson);
+    }
+
+    /* 2-column ledger cards */
+    .cc-overview-grid {
+      display: grid !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 18px !important;
+      align-items: start;
+    }
+
+    .cc-brief-card {
+      background: var(--surface) !important;
+      border: 1px solid var(--line) !important;
+      border-top: 1px solid var(--line) !important;
+      border-radius: var(--radius) !important;
+      box-shadow: none !important;
+      overflow: hidden;
+      animation: none !important;
+    }
+
+    .cc-brief-card:hover {
+      transform: none !important;
+      box-shadow: none !important;
+    }
+
+    .cc-brief-head {
+      padding: 15px 20px !important;
+      border-bottom: 1px solid var(--line) !important;
+      background: var(--surface) !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 12px !important;
+    }
+
+    .cc-brief-title {
+      font-size: 14px !important;
+      font-weight: 600 !important;
+      color: var(--ink) !important;
       letter-spacing: -0.01em;
     }
-    .card-title svg { width: 19px; height: 19px; color: #1b2a3a; }
 
-    /* ── Form ────────────────────────────── */
-    label { display: block; font-size: 0.76rem; font-weight: 500; color: #334155; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px; margin-top: 14px; }
-    label:first-of-type { margin-top: 0; }
-    input[type="text"], input[type="date"], select, textarea {
-      width: 100%; padding: 10px 13px;
-      background: #ffffff; border: 1.5px solid #cbd5e1;
-      border-radius: 10px; color: #0f172a;
-      font-family: 'DM Sans', sans-serif; font-size: 0.9rem; font-weight: 400; outline: none;
-      transition: border-color 0.14s ease, box-shadow 0.14s ease;
-    }
-    select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%231b2a3a' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; }
-    select option { background: #ffffff; color: #0f172a; }
-    input:focus, select:focus, textarea:focus { border-color: #8b1d2c; box-shadow: 0 0 0 3px rgba(139, 29, 44, 0.12); }
-    textarea { resize: vertical; min-height: 80px; }
-
-    /* File drop zone */
-    .file-zone {
-      margin-top: 14px;
-      border: 2px dashed #cbd5e1;
-      background: #f8fafc;
-      border-radius: 12px;
-      padding: 22px;
-      text-align: center;
+    .cc-brief-link {
+      appearance: none;
+      background: transparent !important;
+      border: 1px solid var(--line) !important;
+      border-radius: var(--radius-sm) !important;
+      padding: 5px 10px !important;
+      font-size: 12px !important;
+      font-weight: 500 !important;
+      color: var(--ink-2) !important;
       cursor: pointer;
-      transition: border-color 0.15s ease, background 0.15s ease;
-      position: relative;
-    }
-    .file-zone:hover, .file-zone.drag-over { border-color: #1b2a3a; background: #edf1f6; }
-    .file-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
-    .file-zone-icon { font-size: 2rem; margin-bottom: 6px; }
-    .file-zone-text { font-size: 0.88rem; color: #475569; font-weight: 600; }
-    .file-zone-name { font-size: 0.85rem; color: #1b2a3a; margin-top: 6px; font-weight: 700; }
-
-    /* Preview image */
-    #imgPreview { display: none; width: 100%; height: 160px; object-fit: cover; border-radius: 10px; margin-top: 12px; border: 1px solid #cbd5e1; }
-
-    /* ── Crop modal ──────────────────────────── */
-    #cropModal {
-      display: none;
-      position: fixed; inset: 0; z-index: 9999;
-      background: rgba(15, 28, 41, 0.82);
-      align-items: center; justify-content: center;
-    }
-    #cropModal.open { display: flex; }
-
-    .crop-box {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 16px;
-      padding: 24px;
-      width: min(760px, 96vw);
-      display: flex; flex-direction: column; gap: 16px;
-      box-shadow: 0 20px 50px rgba(15, 28, 41, 0.25);
-    }
-    .crop-title {
-      font-family: 'Inter', 'DM Sans', sans-serif;
-      font-size: 1.05rem; font-weight: 600; color: #0F172A;
-      display: flex; align-items: center; justify-content: space-between;
-    }
-    .crop-title small { font-size: 0.78rem; color: #475569; font-weight: 500; font-family: 'DM Sans', sans-serif; }
-
-    #cropStage {
-      position: relative;
-      width: 100%; aspect-ratio: 16/10;
-      background: #0f1c29;
-      border-radius: 12px;
-      overflow: hidden;
-      cursor: grab;
-      touch-action: none;
-      user-select: none;
-    }
-    #cropStage.dragging { cursor: grabbing; }
-    #cropCanvas {
-      display: block; width: 100%; height: 100%;
-      image-rendering: auto;
-    }
-    #cropFrame {
-      position: absolute; inset: 0;
-      border: 2px solid #ffffff;
-      border-radius: 12px;
-      pointer-events: none;
-      box-shadow: 0 0 0 9999px rgba(0,0,0,0.45);
-    }
-    #cropFrame::before {
-      border-left:  1px solid rgba(255,255,255,0.25);
-      border-right: 1px solid rgba(255,255,255,0.25);
-      left: 33.3%; right: 33.3%;
-    }
-    #cropFrame::after {
-      border-top:    1px solid rgba(255,255,255,0.25);
-      border-bottom: 1px solid rgba(255,255,255,0.25);
-      top: 33.3%; bottom: 33.3%;
+      transition: background 140ms var(--ease), border-color 140ms var(--ease), color 140ms var(--ease);
     }
 
-    .crop-controls {
-      display: flex; align-items: center; gap: 14px;
+    .cc-brief-link:hover {
+      background: var(--bg) !important;
+      border-color: var(--line-strong) !important;
+      color: var(--ink) !important;
     }
-    .crop-controls label { margin: 0; font-size: 0.78rem; color: #1b2a3a; white-space: nowrap; text-transform: none; letter-spacing: 0; }
-    #zoomSlider {
-      flex: 1; appearance: none; height: 6px;
-      background: #e2e8f0; border-radius: 3px; outline: none;
-      cursor: pointer;
-    }
-    #zoomSlider::-webkit-slider-thumb {
-      appearance: none; width: 18px; height: 18px;
-      border-radius: 50%; background: #8b1d2c; cursor: pointer;
-    }
-    #zoomVal { font-size: 0.82rem; color: #1b2a3a; font-weight: 700; width: 36px; text-align: right; }
-    .crop-actions { display: flex; gap: 12px; }
-    .crop-cancel {
-      flex: 1; padding: 12px;
-      background: #ffffff; border: 1.5px solid #cbd5e1;
-      border-radius: 10px; color: #1b2a3a;
-      font-family: 'DM Sans', sans-serif; font-size: 0.9rem; font-weight: 700; cursor: pointer;
-      transition: background 0.14s ease;
-    }
-    .crop-cancel:hover { background: #f1f5f9; }
-    .crop-confirm {
-      flex: 2; padding: 12px;
-      background: #8b1d2c;
-      border: none; border-radius: 10px;
-      color: #ffffff; font-family: 'DM Sans', sans-serif; font-size: 0.9rem; font-weight: 700;
-      cursor: pointer; transition: background 0.14s ease;
-    }
-    .crop-confirm:hover { background: #a12334; }
 
-    .submit-btn {
-      width: 100%; margin-top: 18px;
-      padding: 13px; background: #8b1d2c;
-      border: none; border-radius: 10px;
-      color: #ffffff; font-family: 'DM Sans', sans-serif; font-size: 0.95rem; font-weight: 700;
-      cursor: pointer;
-      transition: background 0.14s ease, transform 0.14s cubic-bezier(0.2, 0.9, 0.25, 1);
+    .cc-brief-list {
+      padding: 0 !important;
     }
-    .submit-btn:hover { background: #a12334; transform: translateY(-1px); }
-    .submit-btn:active { transform: scale(0.985); }
-    .submit-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
 
-    /* Status message */
-    .status-msg {
-      display: none;
-      margin-top: 14px; padding: 11px 14px;
-      border-radius: 10px; font-size: 0.88rem; font-weight: 600;
+    .cc-brief-row {
+      display: flex !important;
+      align-items: flex-start !important;
+      justify-content: space-between !important;
+      gap: 14px !important;
+      padding: 14px 20px !important;
+      border-bottom: 1px solid var(--line) !important;
+      transition: background 140ms var(--ease);
     }
-    .status-msg.success { display: block; color: #065f46; background: #ecfdf5; border: 1px solid #6ee7b7; }
-    .status-msg.error   { display: block; color: #991b1b; background: #fef2f2; border: 1px solid #fca5a5; }
 
-    /* ── Activities & Gallery: SaaS Listing ─────────────────── */
+    .cc-brief-row:last-child {
+      border-bottom: none !important;
+    }
+
+    .cc-brief-row:hover {
+      background: var(--surface-hover) !important;
+    }
+
+    .cc-brief-row-title {
+      font-size: 13.5px !important;
+      font-weight: 600 !important;
+      color: var(--ink) !important;
+      line-height: 1.35;
+    }
+
+    .cc-brief-row-meta {
+      font-size: 12px !important;
+      color: var(--muted) !important;
+      margin-top: 3px !important;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cc-brief-note {
+      margin-top: 6px !important;
+      padding: 7px 10px !important;
+      border-radius: var(--radius-sm) !important;
+      background: var(--bg) !important;
+      border: 1px solid var(--line) !important;
+      border-left: 1px solid var(--line) !important;
+      font-size: 12.5px !important;
+      color: var(--ink-2) !important;
+      line-height: 1.45;
+    }
+
+    .cc-brief-pill {
+      display: inline-flex !important;
+      align-items: center !important;
+      padding: 3px 9px !important;
+      border-radius: 999px !important;
+      font-size: 11px !important;
+      font-weight: 600 !important;
+      white-space: nowrap !important;
+      background: var(--bg-subtle) !important;
+      color: var(--ink-2) !important;
+      border: 1px solid var(--line) !important;
+      flex-shrink: 0;
+    }
+
+    .cc-brief-pill.is-done {
+      background: var(--forest-tint) !important;
+      color: var(--forest) !important;
+      border-color: var(--forest-line) !important;
+    }
+
+    .cc-brief-pill.is-pending {
+      background: var(--brass-tint) !important;
+      color: var(--brass-ink) !important;
+      border-color: var(--brass-line) !important;
+    }
+
+    /* ── Panels (Shared Surface Language Across All Tabs) ───────────── */
+    .saas-panel,
     .act-panel {
-      background: #FFFFFF;
-      border: 1px solid #E2E8F0;
-      border-top: 2.5px solid var(--club-color, #8B1D2C);
-      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: none;
       overflow: hidden;
     }
+
+    .saas-panel-header,
     .act-panel-header {
-      padding: 20px 24px;
-      border-bottom: 1px solid #E2E8F0;
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--line);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
       flex-wrap: wrap;
-      background: #FFFFFF;
+      background: var(--surface);
     }
+
+    .saas-title-group {
+      min-width: 0;
+    }
+
+    .saas-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .saas-title {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+      line-height: 1.25;
+    }
+
+    .saas-subtitle {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .saas-count-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      color: var(--ink-2);
+      border: 1px solid var(--line);
+      font-size: 11.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ── Buttons (Unified Mature Vocabulary) ────────────────────────── */
+    .saas-btn-primary,
+    .act-btn-create {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--crimson);
+      background: var(--crimson);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.2;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 140ms var(--ease), border-color 140ms var(--ease), transform 120ms var(--ease);
+    }
+
+    .saas-btn-primary:hover,
+    .act-btn-create:hover {
+      background: var(--crimson-hover);
+      border-color: var(--crimson-hover);
+    }
+
+    .saas-btn-primary:active,
+    .act-btn-create:active {
+      transform: scale(0.985);
+    }
+
+    .saas-btn-primary:disabled,
+    .act-btn-create:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .saas-btn-secondary {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.2;
+      white-space: nowrap;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background 140ms var(--ease), border-color 140ms var(--ease);
+    }
+
+    .saas-btn-secondary:hover {
+      background: var(--bg);
+      border-color: rgba(15, 28, 41, 0.28);
+    }
+
+    .saas-btn-danger {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid #991b1b;
+      background: #991b1b;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 140ms var(--ease);
+    }
+    .saas-btn-danger:hover { background: #7f1d1d; }
+
+    .delete-btn {
+      appearance: none;
+      width: 30px;
+      height: 30px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 140ms var(--ease), color 140ms var(--ease), border-color 140ms var(--ease);
+    }
+    .delete-btn:hover {
+      background: var(--crimson-tint);
+      color: var(--crimson);
+      border-color: var(--crimson-line);
+    }
+    .delete-btn svg { width: 15px; height: 15px; }
+
+    /* ── Toolbars, Search & Selects ─────────────────────────────────── */
+    .saas-toolbar,
     .act-toolbar-controls {
       display: flex;
       align-items: center;
       gap: 10px;
       flex-wrap: wrap;
     }
+
+    .saas-toolbar {
+      padding: 12px 22px;
+      border-bottom: 1px solid var(--line);
+      background: var(--surface-hover);
+    }
+
+    .saas-panel-header .saas-toolbar {
+      padding: 0;
+      border-bottom: none;
+      background: transparent;
+    }
+
+    .saas-search-wrap,
     .act-search-wrap {
       position: relative;
-      min-width: 210px;
+      display: flex;
+      align-items: center;
+      min-width: 220px;
+      flex: 1;
+      max-width: 320px;
     }
+
+    .saas-search-wrap svg,
     .act-search-wrap svg {
       position: absolute;
       left: 11px;
-      top: 50%;
-      transform: translateY(-50%);
       width: 15px;
       height: 15px;
-      color: #94A3B8;
+      color: var(--muted-2);
       pointer-events: none;
     }
-    #activitiesMain .act-search-input {
+
+    .saas-search-input,
+    .act-search-input {
       width: 100%;
-      padding: 7px 12px 7px 34px;
-      font-size: 0.84rem;
-      font-weight: 400;
-      color: #0F172A;
-      background: #FFFFFF;
-      border: 1px solid #E2E8F0;
-      border-radius: 7px;
+      height: 36px;
+      padding: 0 12px 0 34px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13px;
       outline: none;
-    }
-    #activitiesMain .act-filter-select {
-      width: auto;
-      min-width: 145px;
-      padding: 7px 30px 7px 11px;
-      font-size: 0.84rem;
-      font-weight: 400;
-      color: #334155;
-      background-color: #FFFFFF;
-      border: 1px solid #E2E8F0;
-      border-radius: 7px;
-      outline: none;
-      cursor: pointer;
-    }
-    #activitiesMain input:focus,
-    #activitiesMain select:focus,
-    #uploadActivityDrawer input:focus,
-    #uploadActivityDrawer select:focus,
-    #uploadActivityDrawer textarea:focus {
-      border-color: #1E293B !important;
-      box-shadow: 0 0 0 3px rgba(30, 41, 59, 0.08) !important;
-    }
-    .act-btn-create,
-    #uploadActivityDrawer button[type="submit"].act-btn-create {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 8px 14px;
-      border-radius: 8px;
-      border: 1px solid #1E293B;
-      background: #1E293B !important;
-      color: #FFFFFF !important;
-      font-family: 'Inter', 'DM Sans', sans-serif;
-      font-size: 0.84rem;
-      font-weight: 500;
-      cursor: pointer;
-      box-shadow: none !important;
-      transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
-    }
-    .act-btn-create:hover {
-      background: #0F172A !important;
-      border-color: #0F172A !important;
-      transform: translateY(-1px);
-    }
-    #uploadActivityDrawer {
-      border-top: 2.5px solid #8B1D2C;
-    }
-    #uploadActivityDrawer button[type="submit"].act-btn-create {
-      background: #8B1D2C !important;
-      border-color: #8B1D2C !important;
-    }
-    #uploadActivityDrawer button[type="submit"].act-btn-create:hover {
-      background: #A12334 !important;
-      border-color: #A12334 !important;
-    }
-    #uploadActivityDrawer .file-zone {
-      padding: 18px 16px;
-      margin-top: 8px;
-      border: 1.5px dashed #CBD5E1;
-      background: #FAFAFA;
-    }
-    #uploadActivityDrawer .file-zone:hover,
-    #uploadActivityDrawer .file-zone.drag-over {
-      border-color: #8B1D2C;
-      background: #FEF9FA;
-    }
-    .upload-graphic-circle {
-      width: 40px;
-      height: 40px;
-      border-radius: 999px;
-      background: #FDF2F4;
-      border: 1px solid #F4D0D6;
-      color: #8B1D2C;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 8px;
-    }
-    .upload-graphic-circle svg {
-      width: 19px;
-      height: 19px;
-    }
-    .act-btn-create:disabled,
-    #uploadActivityDrawer button[type="submit"].act-btn-create:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-      transform: none;
+      transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease);
     }
 
+    .saas-search-input::placeholder,
+    .act-search-input::placeholder { color: var(--muted-2); }
+
+    .saas-search-input:focus,
+    .act-search-input:focus {
+      border-color: var(--navy);
+      box-shadow: 0 0 0 3px rgba(15, 28, 41, 0.08);
+    }
+
+    .saas-filter-select,
+    .act-filter-select {
+      height: 36px;
+      padding: 0 10px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13px;
+    }
+
+    /* ── Loading & Empty States ─────────────────────────────────────── */
+    .loading,
+    .empty-state {
+      padding: 36px 22px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13.5px;
+    }
+
+    .empty-state .empty-icon {
+      display: none;
+    }
+
+    .empty-state strong {
+      display: block;
+      color: var(--ink);
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+
+    /* ── Activities List ────────────────────────────────────────────── */
     .activity-row {
       display: flex;
-      gap: 18px;
-      align-items: center;
-      padding: 18px 24px;
-      background: #FFFFFF;
-      border-bottom: 1px solid #E2E8F0;
-      transition: background 0.12s ease;
+      align-items: flex-start;
+      gap: 16px;
+      padding: 16px 22px;
+      border-bottom: 1px solid var(--line);
+      transition: background 140ms var(--ease);
     }
+
     .activity-row:last-child { border-bottom: none; }
-    .activity-row:hover { background: #FEF9FA; }
+    .activity-row:hover { background: var(--surface-hover); }
 
     .act-thumb-wrap {
       position: relative;
       width: 108px;
       height: 76px;
-      flex-shrink: 0;
-      border-radius: 8px;
+      border-radius: var(--radius-sm);
       overflow: hidden;
-      border: 1px solid #E2E8F0;
-      background: #F1F5F9;
-      cursor: zoom-in;
-      transition: border-color 0.14s ease;
+      flex-shrink: 0;
+      background: var(--bg-subtle);
+      border: 1px solid var(--line);
+      cursor: pointer;
     }
-    .act-thumb-wrap:hover { border-color: #E5B8BF; }
+
     .act-thumb-img {
       width: 100%;
       height: 100%;
       object-fit: cover;
       display: block;
-      transition: transform 0.2s ease;
     }
-    .act-thumb-wrap:hover .act-thumb-img { transform: scale(1.03); }
+
     .act-thumb-count {
       position: absolute;
-      bottom: 5px;
-      right: 5px;
-      background: rgba(15, 23, 42, 0.72);
-      color: #FFFFFF;
-      font-size: 0.68rem;
-      font-weight: 500;
+      right: 6px;
+      bottom: 6px;
       padding: 2px 6px;
-      border-radius: 5px;
-      line-height: 1.2;
-      pointer-events: none;
+      border-radius: 4px;
+      background: rgba(15, 28, 41, 0.8);
+      color: #ffffff;
+      font-size: 10.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
     }
+
     .activity-thumb-ph {
       width: 108px;
       height: 76px;
-      border-radius: 8px;
-      background: #F1F5F9;
-      border: 1px solid #E2E8F0;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 11px;
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      color: #64748B;
     }
-    .activity-body { flex: 1; min-width: 0; }
+
+    .activity-body {
+      flex: 1;
+      min-width: 0;
+    }
+
     .act-title-line {
       display: flex;
-      align-items: baseline;
+      align-items: center;
       gap: 10px;
       flex-wrap: wrap;
     }
+
     .activity-title {
-      font-family: 'Inter', 'DM Sans', sans-serif;
-      font-size: 0.96rem;
+      font-size: 14.5px;
       font-weight: 600;
-      color: #0F172A;
-      letter-spacing: -0.01em;
-      line-height: 1.35;
+      color: var(--ink);
     }
-    .act-date {
-      font-size: 0.78rem;
-      font-weight: 400;
-      color: #64748B;
-      white-space: nowrap;
+
+    .activity-desc {
+      margin-top: 4px;
+      font-size: 13px;
+      color: var(--muted);
+      max-width: 72ch;
+      line-height: 1.45;
     }
-    .act-pills-row {
+
+    .activity-meta,
+    .act-meta-row {
+      margin-top: 8px;
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
       flex-wrap: wrap;
-      margin-top: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
     }
+
     .act-pill-tag {
       display: inline-flex;
-      align-items: center;
       padding: 2px 8px;
       border-radius: 999px;
-      font-size: 0.72rem;
+      background: var(--bg-subtle);
+      border: 1px solid var(--line);
+      color: var(--ink-2);
+      font-size: 11.5px;
       font-weight: 500;
-      background: #F1F5F9;
-      color: #475569;
-      border: 1px solid #E2E8F0;
     }
+
     .act-pill-status {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 2px 8px;
+      padding: 2px 9px;
       border-radius: 999px;
-      font-size: 0.72rem;
-      font-weight: 500;
+      font-size: 11.5px;
+      font-weight: 600;
+      border: 1px solid var(--line);
     }
-    .act-pill-status.approved {
-      background: #ECFDF5;
-      color: #166534;
-      border: 1px solid #BBF7D0;
-    }
-    .act-pill-status.pending {
-      background: #FFFBEB;
-      color: #92400E;
-      border: 1px solid #FDE68A;
-    }
-    .act-pill-status.removal {
-      background: #FEF2F2;
-      color: #991B1B;
-      border: 1px solid #FECACA;
-    }
-    .activity-desc {
-      font-size: 0.83rem;
-      font-weight: 400;
-      color: #64748B;
-      line-height: 1.48;
-      margin-top: 6px;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
+    .act-pill-status.approved { background: var(--forest-tint); color: var(--forest); border-color: var(--forest-line); }
+    .act-pill-status.pending { background: var(--brass-tint); color: var(--brass-ink); border-color: var(--brass-line); }
+    .act-pill-status.removal { background: var(--crimson-tint); color: var(--crimson); border-color: var(--crimson-line); }
 
-    .act-row-actions {
+    .activity-actions {
       display: flex;
       align-items: center;
       gap: 6px;
       flex-shrink: 0;
-      opacity: 0.45;
-      transition: opacity 0.14s ease;
-    }
-    .activity-row:hover .act-row-actions,
-    .act-row-actions:focus-within {
-      opacity: 1;
-    }
-    .delete-btn {
-      width: 32px;
-      height: 32px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      background: transparent;
-      border: 1px solid transparent;
-      cursor: pointer;
-      color: #64748B;
-      border-radius: 7px;
-      transition: all 0.14s ease;
-      flex-shrink: 0;
-    }
-    .delete-btn:hover:not(:disabled) {
-      background: #FEF2F2;
-      color: #DC2626;
-      border-color: #FECACA;
-    }
-    .delete-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .delete-btn svg { width: 15px; height: 15px; }
-
-    @media (max-width: 640px) {
-      .activity-row { align-items: flex-start; flex-wrap: wrap; padding: 16px; }
-      .act-thumb-wrap, .activity-thumb-ph { width: 88px; height: 64px; }
-      .act-row-actions { opacity: 1; margin-left: auto; }
     }
 
-    .empty-state { text-align: center; padding: 48px 24px; color: #64748B; font-size: 0.88rem; font-weight: 400; }
-    .empty-state svg { width: 42px; height: 42px; margin-bottom: 10px; opacity: 0.38; display: block; margin-inline: auto; color: #475569; }
-
-    .loading { text-align: center; padding: 36px; color: #64748B; font-size: 0.86rem; font-weight: 400; }
-
-    /* ── Top-Left Underline Navigation Tabs ─────────────────── */
-    .dash-tabs-bar {
-      max-width: 1150px;
-      margin: 18px auto 0;
-      padding: 0 24px;
+    /* ── Members Page (Calm, Airy Registrar Layout) ─────────────────── */
+    .mem-page-head {
       display: flex;
-      gap: 24px;
-      border-bottom: 1px solid #E2E8F0;
-      overflow-x: auto;
-      overflow-y: hidden;
-      scrollbar-width: none;
-    }
-    .dash-tabs-bar::-webkit-scrollbar { display: none; }
-    .dash-tab-btn {
-      padding: 10px 2px 11px;
-      border: none;
-      border-bottom: 2.5px solid transparent;
-      margin-bottom: 0;
-      background: transparent;
-      color: #64748B;
-      font-family: 'Inter', 'DM Sans', sans-serif;
-      font-size: 0.88rem;
-      font-weight: 500;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: color 0.14s ease, border-color 0.14s ease;
-    }
-    .dash-tab-btn:hover {
-      color: #0F172A;
-    }
-    .dash-tab-btn.is-active {
-      color: #0F172A;
-      font-weight: 600;
-      border-bottom-color: var(--club-color, #8B1D2C);
-    }
-    #overviewMain {
-      max-width: 1150px;
-      margin: 0 auto;
-      padding: 24px;
-    }
-    #activitiesMain {
-      display: none;
-    }
-    .dash-section-anim {
-      animation: dashSnap 0.24s cubic-bezier(0.2, 0.9, 0.25, 1) both;
-    }
-    @keyframes dashSnap {
-      from { opacity: 0; transform: translateY(8px); }
-      to   { opacity: 1; transform: translateY(0); }
-    }
-    /* ── Members Directory: Linear/Stripe SaaS UI ── */
-    #membersMain {
-      max-width: 1150px;
-      margin: 0 auto;
-      padding: 24px;
-      display: none;
-    }
-    .saas-panel {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-top: 2.5px solid var(--club-color, #8b1d2c);
-      border-radius: 10px;
-      overflow: hidden;
-    }
-    .saas-panel-header {
-      padding: 20px 24px;
-      border-bottom: 1px solid #e2e8f0;
-      display: flex;
-      align-items: center;
+      align-items: flex-end;
       justify-content: space-between;
-      gap: 16px;
+      gap: 20px;
       flex-wrap: wrap;
-      background: #ffffff;
+      margin-bottom: 18px;
     }
-    .saas-title-group {
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
+    .mem-page-title {
+      font-family: var(--font-display);
+      font-size: clamp(26px, 2.8vw, 32px);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.1;
+      color: var(--ink);
     }
-    .saas-title-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .saas-title {
-      font-family: 'DM Sans', sans-serif;
-      font-size: 1.05rem;
-      font-weight: 600;
-      color: #0f172a;
-      letter-spacing: -0.015em;
-      margin: 0;
-    }
-    .saas-subtitle {
-      font-size: 0.82rem;
-      color: #64748b;
-      font-weight: 400;
-    }
-    .saas-count-badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 2px 8px;
-      border-radius: 99px;
-      font-size: 0.72rem;
-      font-weight: 500;
-      background: #fdf2f4;
-      color: #8b1d2c;
-      border: 1px solid #f4d0d6;
+    .mem-page-meta {
+      margin-top: 5px;
+      font-size: 13.5px;
+      color: var(--muted);
       font-variant-numeric: tabular-nums;
     }
-    .saas-btn-primary,
-    #addMemberDrawer button[type="submit"].saas-btn-primary {
-      display: inline-flex;
+    .mem-head-actions {
+      display: flex;
       align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 8px 14px;
-      border-radius: 8px;
-      border: 1px solid #18181b;
-      background: #18181b !important;
-      color: #ffffff !important;
-      font-family: 'DM Sans', sans-serif;
-      font-size: 0.84rem;
-      font-weight: 500;
-      cursor: pointer;
-      box-shadow: none !important;
-      transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+      gap: 8px;
     }
-    .saas-btn-primary:hover,
-    #addMemberDrawer button[type="submit"].saas-btn-primary:hover {
-      background: #27272a !important;
-      border-color: #27272a !important;
-      transform: translateY(-1px);
-    }
-    .saas-btn-primary:active { transform: translateY(0); }
-    .saas-btn-secondary {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 8px 14px;
-      border-radius: 8px;
-      border: 1px solid #e2e8f0;
-      background: #ffffff;
-      color: #334155;
-      font-family: 'DM Sans', sans-serif;
-      font-size: 0.84rem;
-      font-weight: 500;
-      cursor: pointer;
-      transition: background 0.14s ease, border-color 0.14s ease;
-    }
-    .saas-btn-secondary:hover { background: #f8fafc; border-color: #cbd5e1; }
-    .saas-btn-danger {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 8px 14px;
-      border-radius: 8px;
-      border: 1px solid #dc2626;
-      background: #dc2626;
-      color: #ffffff;
-      font-family: 'DM Sans', sans-serif;
-      font-size: 0.84rem;
-      font-weight: 500;
-      cursor: pointer;
-      transition: background 0.14s ease, border-color 0.14s ease;
-    }
-    .saas-btn-danger:hover { background: #b91c1c; border-color: #b91c1c; }
 
-    /* Toolbar */
-    .saas-toolbar {
-      padding: 12px 24px;
-      border-bottom: 1px solid #e2e8f0;
-      background: #f8fafc;
+    .mem-subnav {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 18px;
+    }
+    .mem-subtab {
+      appearance: none;
+      position: relative;
+      background: transparent;
+      border: none;
+      padding: 10px 2px 12px;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: color 140ms var(--ease);
+    }
+    .mem-subtab:hover { color: var(--ink); }
+    .mem-subtab.is-active {
+      color: var(--ink);
+      font-weight: 600;
+    }
+    .mem-subtab.is-active::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 2px;
+      background: var(--crimson);
+    }
+    .mem-subtab-count {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .mem-subtab.is-active .mem-subtab-count { color: var(--crimson); }
+
+    .mem-pane { display: none; }
+    .mem-pane.is-active { display: block; }
+
+    .mem-filterbar {
+      padding: 12px 22px;
+      border-bottom: 1px solid var(--line);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
       flex-wrap: wrap;
-    }
-    .saas-search-wrap {
-      position: relative;
-      flex: 1;
-      min-width: 220px;
-      max-width: 360px;
-    }
-    .saas-search-wrap svg {
-      position: absolute;
-      left: 11px;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 15px;
-      height: 15px;
-      color: #94a3b8;
-      pointer-events: none;
-    }
-    #membersMain .saas-search-input {
-      width: 100%;
-      padding: 7px 12px 7px 34px;
-      font-size: 0.84rem;
-      font-weight: 400;
-      color: #0f172a;
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 7px;
-      outline: none;
-    }
-    #membersMain .saas-filter-select {
-      width: auto;
-      min-width: 150px;
-      padding: 7px 30px 7px 11px;
-      font-size: 0.84rem;
-      font-weight: 400;
-      color: #334155;
-      background-color: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 7px;
-      outline: none;
-      cursor: pointer;
-    }
-    #membersMain input:focus,
-    #membersMain select:focus,
-    #addMemberDrawer input:focus,
-    #addMemberDrawer select:focus {
-      border-color: #0f172a !important;
-      box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08) !important;
+      background: var(--surface);
     }
 
-    /* Data Table */
     .saas-table-wrap {
       width: 100%;
       overflow-x: auto;
     }
+
     .saas-table {
       width: 100%;
       border-collapse: collapse;
+      min-width: 680px;
+    }
+
+    .saas-table th {
       text-align: left;
-    }
-    .saas-table thead th {
-      padding: 10px 16px;
-      font-size: 0.72rem;
+      padding: 11px 16px;
+      font-size: 11.5px;
       font-weight: 500;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: #64748b;
-      background: #ffffff;
-      border-bottom: 1px solid #e2e8f0;
+      color: var(--muted);
+      background: var(--surface-hover);
+      border-bottom: 1px solid var(--line);
       white-space: nowrap;
     }
-    .saas-table thead th:first-child,
-    .saas-table tbody td:first-child { padding-left: 24px; }
-    .saas-table thead th:last-child,
-    .saas-table tbody td:last-child { padding-right: 24px; text-align: right; }
-    .saas-table tbody tr {
-      border-bottom: 1px solid #f1f5f9;
-      transition: background 0.12s ease;
-    }
-    .saas-table tbody tr:last-child { border-bottom: none; }
-    .saas-table tbody tr:hover { background: #fef9fa; }
-    .saas-table tbody tr.is-revoked { opacity: 0.6; }
-    .saas-table tbody td {
-      padding: 12px 16px;
-      font-size: 0.86rem;
-      color: #334155;
+
+    .saas-table th:first-child,
+    .saas-table td:first-child { padding-left: 22px; }
+    .saas-table th:last-child,
+    .saas-table td:last-child { padding-right: 18px; text-align: right; width: 52px; }
+
+    .saas-table td {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      font-size: 13.5px;
+      color: var(--ink);
       vertical-align: middle;
-      white-space: nowrap;
     }
+
+    .saas-table tbody tr:last-child td { border-bottom: none; }
+    .saas-table tbody tr:hover td { background: var(--surface-hover); }
+    .saas-table tbody tr.is-revoked { opacity: 0.52; }
 
     .member-cell {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
+      min-width: 220px;
     }
+
     .member-avatar {
-      width: 28px;
-      height: 28px;
-      border-radius: 999px;
-      background: #fdf4f5;
-      border: 1px solid #f2d5da;
-      color: #8b1d2c;
-      font-size: 0.72rem;
-      font-weight: 600;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--bg-subtle);
+      color: var(--navy);
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      letter-spacing: 0.02em;
     }
-    .member-name {
-      font-weight: 500;
-      color: #0f172a;
-      font-size: 0.875rem;
+    .saas-table tbody tr:has(.role-president) .member-avatar {
+      background: var(--crimson-tint);
+      color: var(--crimson);
     }
-    .enroll-mono {
-      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.8rem;
-      color: #334155;
-      letter-spacing: 0.01em;
+    .saas-table tbody tr:has(.role-vice_president) .member-avatar {
+      background: var(--brass-tint);
+      color: var(--brass-ink);
     }
-    .grade-text {
-      font-size: 0.84rem;
-      color: #475569;
+
+    .member-info {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
     }
+    .member-name { font-size: 14px; font-weight: 600; color: var(--ink); line-height: 1.3; }
+    .member-sub { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; line-height: 1.3; }
+
+    /* Quiet read-only house indicator (Admin-managed) */
+    .house-readonly {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      color: var(--ink-2);
+      white-space: nowrap;
+    }
+    .house-readonly.is-unassigned { color: var(--muted-2); }
+    .house-dot {
+      width: 6.5px;
+      height: 6.5px;
+      border-radius: 50%;
+      background: #94a3b8;
+      flex-shrink: 0;
+    }
+    .house-readonly[data-house="amber"] .house-dot { background: #b48312; }
+    .house-readonly[data-house="emerald"] .house-dot { background: #1d6b41; }
+    .house-readonly[data-house="ruby"] .house-dot { background: #9b2234; }
+    .house-readonly[data-house="sapphire"] .house-dot { background: #265c85; }
+
+    /* Plain tabular attendance percentage (no noisy pill bubble) */
+    .att-figure {
+      font-size: 13px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .att-figure.is-empty { color: var(--muted-2); font-weight: 400; }
+    .att-figure.is-good { color: var(--forest); }
+    .att-figure.is-mid { color: var(--brass-ink); }
+    .att-figure.is-low { color: var(--crimson); }
+
     .status-dot-wrap {
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      font-size: 0.82rem;
-      color: #475569;
+      font-size: 13px;
+      color: var(--muted);
+      white-space: nowrap;
     }
+
     .status-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 999px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #94a3b8;
       flex-shrink: 0;
     }
-    .status-dot.is-active { background: #10b981; }
-    .status-dot.is-pending { background: #cbd5e1; }
-    .status-dot.is-revoked { background: #ef4444; }
+    .status-dot.active,
+    .status-dot.is-active { background: var(--forest); }
+    .status-dot.revoked,
+    .status-dot.is-revoked { background: var(--crimson); }
+    .status-dot.pending,
+    .status-dot.is-pending { background: #94a3b8; }
 
-    /* Inline Role Pill Dropdown */
-    .role-pill-select {
-      width: auto !important;
-      padding: 4px 26px 4px 10px !important;
-      border-radius: 999px !important;
-      font-size: 0.76rem !important;
-      font-weight: 500 !important;
-      border: 1px solid #e2e8f0 !important;
-      cursor: pointer;
-      background-position: right 9px center !important;
-      background-size: 10px !important;
-      line-height: 1.3;
-    }
-    .role-pill-select.role-member {
-      background-color: #f8fafc;
-      color: #334155;
-      border-color: #e2e8f0 !important;
-    }
-    .role-pill-select.role-vice_president {
-      background-color: #fff1f2;
-      color: #9f1239;
-      border-color: #fecdd3 !important;
-    }
-    .role-pill-select.role-president {
-      background-color: #fefce8;
-      color: #854d0e;
-      border-color: #fde047 !important;
+    .house-note-foot {
+      padding: 10px 22px;
+      border-top: 1px solid var(--line);
+      background: var(--surface-hover);
+      font-size: 12px;
+      color: var(--muted);
     }
 
-    /* Three-dot action button & floating menu */
     .row-menu-btn {
+      appearance: none;
       width: 30px;
       height: 30px;
-      border-radius: 7px;
+      border-radius: var(--radius-sm);
       border: 1px solid transparent;
       background: transparent;
-      color: #64748b;
+      color: var(--muted);
+      cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      cursor: pointer;
-      transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+      transition: background 140ms var(--ease), color 140ms var(--ease);
     }
-    .row-menu-btn:hover, .row-menu-btn.is-open {
-      background: #f1f5f9;
-      color: #0f172a;
-      border-color: #e2e8f0;
+    .row-menu-btn:hover,
+    .row-menu-btn.is-open {
+      background: var(--bg-subtle);
+      color: var(--ink);
     }
+
     #rowActionMenu {
-      position: fixed;
-      z-index: 1100;
-      min-width: 176px;
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 9px;
-      padding: 5px;
-      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
       display: none;
+      position: fixed;
+      z-index: 600;
+      min-width: 190px;
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+      padding: 6px;
+      box-shadow: var(--shadow-pop);
     }
-    #rowActionMenu.open { display: block; animation: menuPop 0.12s ease both; }
-    @keyframes menuPop {
-      from { opacity: 0; transform: translateY(-4px) scale(0.98); }
-      to   { opacity: 1; transform: translateY(0) scale(1); }
-    }
+    #rowActionMenu.open,
+    #rowActionMenu.is-open { display: block; }
+
     .row-menu-item {
+      appearance: none;
       width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
       padding: 8px 10px;
       border: none;
-      border-radius: 6px;
+      border-radius: var(--radius-sm);
       background: transparent;
-      color: #334155;
-      font-family: 'DM Sans', sans-serif;
-      font-size: 0.82rem;
+      color: var(--ink);
+      font-size: 13px;
       font-weight: 500;
       text-align: left;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      cursor: pointer;
-      transition: background 0.1s ease, color 0.1s ease;
-    }
-    .row-menu-item:hover { background: #f8fafc; color: #0f172a; }
-    .row-menu-item.danger { color: #dc2626; }
-    .row-menu-item.danger:hover { background: #fef2f2; color: #b91c1c; }
-    .row-menu-divider { height: 1px; background: #f1f5f9; margin: 4px 0; }
-
-    /* Slide-over Drawer */
-    .saas-drawer-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 1050;
-      background: rgba(15, 23, 42, 0.25);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.18s ease;
-    }
-    .saas-drawer-backdrop.open { opacity: 1; pointer-events: auto; }
-    .saas-drawer {
-      position: fixed;
-      top: 0;
-      right: 0;
-      bottom: 0;
-      z-index: 1060;
-      width: min(420px, 100vw);
-      background: #ffffff;
-      border-left: 1px solid #e2e8f0;
-      display: flex;
-      flex-direction: column;
-      transform: translateX(100%);
-      transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.25, 1);
-    }
-    .saas-drawer.open { transform: translateX(0); }
-    .saas-drawer-header {
-      padding: 20px 24px;
-      border-bottom: 1px solid #e2e8f0;
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .saas-drawer-close {
-      width: 30px;
-      height: 30px;
-      border-radius: 7px;
-      border: 1px solid transparent;
-      background: transparent;
-      color: #64748b;
-      font-size: 1.1rem;
-      line-height: 1;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .saas-drawer-close:hover { background: #f1f5f9; color: #0f172a; }
-    .saas-drawer-body {
-      padding: 20px 24px 16px;
-      flex: 0 1 auto;
-      overflow-y: auto;
-    }
-    .saas-drawer-body label {
-      font-size: 0.78rem;
-      font-weight: 500;
-      color: #334155;
-      text-transform: none;
-      letter-spacing: 0;
-      margin-top: 14px;
-      margin-bottom: 6px;
-    }
-    .saas-drawer-body label:first-of-type { margin-top: 0; }
-    .saas-drawer-body input, .saas-drawer-body select, .saas-drawer-body textarea {
-      border-radius: 8px;
-      border: 1px solid #e2e8f0;
-      padding: 9px 12px;
-      font-size: 0.875rem;
-      font-family: inherit;
-    }
-    .saas-drawer-footer {
-      padding: 16px 24px 20px;
-      border-top: 1px solid #f1f5f9;
-      background: #ffffff;
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 10px;
-    }
-
-    /* Confirmation Modal */
-    .saas-modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 1150;
-      background: rgba(15, 23, 42, 0.3);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-    }
-    .saas-modal-backdrop.open { display: flex; animation: menuPop 0.14s ease both; }
-    .saas-modal {
-      width: min(410px, 100%);
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      padding: 22px 24px;
-      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.1);
-    }
-    .saas-modal-title {
-      font-size: 1rem;
-      font-weight: 600;
-      color: #0f172a;
-      margin-bottom: 8px;
-    }
-    .saas-modal-desc {
-      font-size: 0.86rem;
-      color: #475569;
-      line-height: 1.5;
-      margin-bottom: 20px;
-    }
-    .saas-modal-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 10px;
-    }
-
-    /* ── Custom Oxford Navy Dropdowns (#1B2A3A) ──────────────── */
-    .cc-select-wrap {
-      position: relative;
-      display: block;
-      width: 100%;
-    }
-    .cc-select-wrap.is-inline {
-      display: inline-block;
-      width: auto;
-    }
-    .cc-native-hidden {
-      position: absolute !important;
-      opacity: 0 !important;
-      pointer-events: none !important;
-      width: 1px !important;
-      height: 1px !important;
-      margin: 0 !important;
-      padding: 0 !important;
-      border: 0 !important;
-      overflow: hidden !important;
-    }
-    .cc-select-trigger {
-      width: 100%;
-      display: inline-flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 9px 12px;
-      background: #FFFFFF;
-      border: 1px solid #E2E8F0;
-      border-radius: 8px;
-      color: #0F172A;
-      font-family: inherit;
-      font-size: 0.875rem;
-      font-weight: 400;
-      text-align: left;
-      cursor: pointer;
-      transition: border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
-    }
-    .cc-select-trigger:hover { border-color: #CBD5E1; }
-    .cc-select-trigger.is-open,
-    .cc-select-trigger:focus-visible {
-      outline: none;
-      border-color: #1B2A3A !important;
-      box-shadow: 0 0 0 3px rgba(27, 42, 58, 0.14) !important;
-    }
-    .cc-select-trigger.is-filter {
-      padding: 7px 11px;
-      font-size: 0.84rem;
-      border-radius: 7px;
-      min-width: 145px;
-      color: #334155;
-    }
-    .cc-select-trigger.is-cal-pill {
-      padding: 7px 12px;
-      background: #F1F5F9;
-      border-color: transparent;
-      border-radius: 9px;
-      font-size: 0.88rem;
-      font-weight: 500;
-      color: #1B2A3A;
-      min-width: 96px;
-    }
-    .cc-select-trigger.is-cal-pill:hover {
-      background: #E2E8F0;
-      border-color: transparent;
-    }
-    .cc-select-trigger.is-pill {
-      width: auto;
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 0.76rem;
-      font-weight: 500;
-      gap: 6px;
-      line-height: 1.3;
-    }
-    .cc-select-trigger.is-pill.role-member {
-      background: #F8FAFC;
-      color: #334155;
-      border-color: #E2E8F0;
-    }
-    .cc-select-trigger.is-pill.role-vice_president {
-      background: #FFF1F2;
-      color: #9F1239;
-      border-color: #FECDD3;
-    }
-    .cc-select-trigger.is-pill.role-president {
-      background: #FEFCE8;
-      color: #854D0E;
-      border-color: #FDE047;
-    }
-    .cc-select-trigger:disabled { opacity: 0.55; cursor: not-allowed; }
-    .cc-select-chevron {
-      width: 14px;
-      height: 14px;
-      flex-shrink: 0;
-      color: #1B2A3A;
-      transition: transform 0.14s ease;
-    }
-    .cc-select-trigger.is-open .cc-select-chevron { transform: rotate(180deg); }
-
-    #ccSelectMenu {
-      position: fixed;
-      z-index: 1500;
-      background: #FFFFFF;
-      border: 1px solid #CBD5E1;
-      border-radius: 10px;
-      padding: 5px;
-      box-shadow: 0 12px 30px rgba(27, 42, 58, 0.14);
-      display: none;
-      max-height: 270px;
-      overflow-y: auto;
-    }
-    #ccSelectMenu.open {
-      display: block;
-      animation: menuPop 0.12s ease both;
-    }
-    .cc-select-option {
-      width: 100%;
-      padding: 8px 11px;
-      border: none;
-      border-radius: 7px;
-      background: transparent;
-      color: #1E293B;
-      font-family: inherit;
-      font-size: 0.85rem;
-      font-weight: 400;
-      text-align: left;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      cursor: pointer;
-      transition: background 0.1s ease, color 0.1s ease;
-    }
-    .cc-select-option.is-selected {
-      background: #EEF3F8;
-      color: #1B2A3A;
-      font-weight: 600;
-    }
-    .cc-select-option:hover,
-    .cc-select-option.is-focused {
-      background: #1B2A3A;
-      color: #FFFFFF;
-    }
-    .cc-select-check {
-      width: 14px;
-      height: 14px;
-      flex-shrink: 0;
-      opacity: 0;
-    }
-    .cc-select-option.is-selected .cc-select-check { opacity: 1; }
-
-    /* ── Custom Date Picker & Calendar unified in /parabolic-motion.css ── */
-
-    /* Toast Notification */
-    #saasToastContainer {
-      position: fixed;
-      bottom: 24px;
-      left: 24px;
-      z-index: 1250;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      max-width: min(390px, calc(100vw - 32px));
-    }
-    .saas-toast {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 14px 16px;
-      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 12px;
-      animation: dashSnap 0.18s cubic-bezier(0.2, 0.9, 0.25, 1) both;
-    }
-    .saas-toast-title {
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: #0f172a;
-    }
-    .saas-toast-sub {
-      font-size: 0.8rem;
-      color: #64748b;
-      margin-top: 2px;
-    }
-    .saas-toast.is-error { border-color: #fecaca; background: #fef2f2; }
-    .saas-toast.is-error .saas-toast-title { color: #991b1b; }
-    .saas-toast-code-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-top: 8px;
-    }
-    .saas-toast-code {
-      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.84rem;
-      font-weight: 500;
-      color: #0f172a;
-      background: #f1f5f9;
-      border: 1px solid #e2e8f0;
-      padding: 4px 10px;
-      border-radius: 6px;
-      letter-spacing: 0.02em;
-    }
-    .saas-copy-btn {
-      padding: 4px 10px;
-      border-radius: 6px;
-      border: 1px solid #18181b;
-      background: #18181b;
-      color: #ffffff;
-      font-family: 'DM Sans', sans-serif;
-      font-size: 0.76rem;
-      font-weight: 500;
       cursor: pointer;
     }
-    .saas-copy-btn:hover { background: #27272a; }
-    .saas-toast-close {
-      border: none;
-      background: transparent;
-      color: #94a3b8;
-      cursor: pointer;
-      font-size: 1rem;
-      line-height: 1;
-      padding: 2px;
-    }
-    .saas-toast-close:hover { color: #0f172a; }
+    .row-menu-item:hover { background: var(--bg); }
+    .row-menu-item.danger { color: #991b1b; }
+    .row-menu-item.danger:hover { background: var(--crimson-tint); }
+    .row-menu-divider { height: 1px; background: var(--line); margin: 4px 0; }
 
-    /* ── Tasks, Polls, Calendar, Resources & Club Messages Workspace ── */
-    #tasksMain, #messagesMain, #calendarMain, #resourcesMain {
-      max-width: 1150px;
-      margin: 0 auto;
-      padding: 24px;
-      display: none;
-    }
-    .cc-att-mark-btn {
-      padding: 4px 10px;
-      border-radius: 7px;
-      border: 1px solid #CBD5E1;
-      background: #F8FAFC;
-      color: #334155;
-      font-family: inherit;
-      font-size: 0.74rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .cc-att-mark-btn.is-present { background: #166534; border-color: #166534; color: #FFFFFF; }
-    .cc-att-mark-btn.is-absent { background: #DC2626; border-color: #DC2626; color: #FFFFFF; }
-    .cc-att-mark-btn.is-excused { background: #D97706; border-color: #D97706; color: #FFFFFF; }
+    /* Join Requests & Badges */
     .cc-join-req-row {
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
-      gap: 14px;
-      padding: 15px 22px;
-      border-bottom: 1px solid #F1F5F9;
+      gap: 16px;
       flex-wrap: wrap;
+      padding: 16px 22px;
+      border-bottom: 1px solid var(--line);
     }
     .cc-join-req-row:last-child { border-bottom: none; }
+
+    .cc-badge-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 14px;
+    }
+
+    .cc-badge-card {
+      background: var(--surface-hover);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+    }
+
+    /* ── Tasks, Polls, Attendance & Resources Rows ──────────────────── */
     .task-row {
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
       gap: 16px;
-      padding: 16px 24px;
-      border-bottom: 1px solid #F1F5F9;
-      transition: background 0.12s ease;
+      padding: 16px 22px;
+      border-bottom: 1px solid var(--line);
+      transition: background 140ms var(--ease);
     }
     .task-row:last-child { border-bottom: none; }
-    .task-row:hover { background: #FEF9FA; }
-    .task-title { font-size: 0.94rem; font-weight: 600; color: #0F172A; }
-    .task-desc { font-size: 0.83rem; color: #64748B; margin-top: 4px; line-height: 1.48; }
-    .task-meta-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
-    .task-chip {
-      display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px;
-      border-radius: 999px; font-size: 0.72rem; font-weight: 500;
-      background: #F1F5F9; color: #334155; border: 1px solid #E2E8F0;
-    }
-    .task-chip.high { background: #FEF2F2; color: #991B1B; border-color: #FECACA; }
-    .task-chip.done { background: #ECFDF5; color: #166534; border-color: #BBF7D0; }
-    .task-chip.prog { background: #EFF6FF; color: #1D4ED8; border-color: #BFDBFE; }
+    .task-row:hover { background: var(--surface-hover); }
 
-    .poll-card {
-      padding: 18px 24px;
-      border-bottom: 1px solid #F1F5F9;
+    .task-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--ink);
     }
-    .poll-card:last-child { border-bottom: none; }
-    .poll-bar-wrap {
-      position: relative;
-      padding: 8px 12px;
-      border: 1px solid #E2E8F0;
-      border-radius: 8px;
+
+    .task-desc {
+      margin-top: 4px;
+      font-size: 13px;
+      color: var(--muted);
+      max-width: 72ch;
+    }
+
+    .task-meta-row {
       margin-top: 8px;
-      overflow: hidden;
-      background: #FFFFFF;
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      font-size: 0.83rem;
-    }
-    .poll-bar-fill {
-      position: absolute; inset: 0 auto 0 0;
-      background: rgba(27, 42, 58, 0.08);
-      pointer-events: none;
-      transition: width 0.25s ease;
-    }
-
-    /* 2-Pane Club Messaging Inbox — Aligned with Club SaaS Panels */
-    .msg-subtabs {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 14px;
+      gap: 6px;
       flex-wrap: wrap;
     }
-    .msg-subtab-btn {
-      padding: 8px 16px;
-      border-radius: 9px;
-      border: 1px solid #E2E8F0;
-      background: #FFFFFF;
-      color: #475569;
-      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-      font-size: 0.84rem;
-      font-weight: 600;
+
+    .task-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--line);
+      color: var(--ink-2);
+      font-size: 11.5px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+    .task-chip.done { background: var(--forest-tint); color: var(--forest); border-color: var(--forest-line); }
+    .task-chip.high { background: var(--crimson-tint); color: var(--crimson); border-color: var(--crimson-line); font-weight: 600; }
+
+    .poll-card {
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--line);
+    }
+    .poll-card:last-child { border-bottom: none; }
+
+    .poll-bar-wrap {
+      position: relative;
+      width: 100%;
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-hover);
+      border: 1px solid var(--line);
+      overflow: hidden;
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+    .poll-bar-fill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      background: rgba(15, 28, 41, 0.08);
+      transition: width 300ms var(--ease);
+    }
+
+    /* Attendance roll call */
+    .cc-att-mark-btn {
+      appearance: none;
+      padding: 5px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink-2);
+      font-size: 12px;
+      font-weight: 500;
       cursor: pointer;
-      transition: all 0.14s ease;
+      transition: background 120ms var(--ease), color 120ms var(--ease), border-color 120ms var(--ease);
     }
-    .msg-subtab-btn:hover {
-      border-color: var(--club-color, #8B1D2C);
-      color: #0F172A;
+    .cc-att-mark-btn:hover { background: var(--bg); }
+    .cc-att-mark-btn.is-present { background: var(--forest); border-color: var(--forest); color: #ffffff; }
+    .cc-att-mark-btn.is-late { background: var(--sky-ink); border-color: var(--sky-ink); color: #ffffff; }
+    .cc-att-mark-btn.is-absent { background: var(--crimson); border-color: var(--crimson); color: #ffffff; }
+    .cc-att-mark-btn.is-excused { background: #9a6d10; border-color: #9a6d10; color: #ffffff; }
+    .cc-att-mark-btn.is-unmarked { background: var(--bg-subtle); border-color: var(--line-strong); color: var(--ink); }
+
+    .cc-roll-sticky-bar {
+      position: sticky;
+      bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+      padding: 12px 14px;
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-pop);
     }
+
+    /* ── Messages Workspace ─────────────────────────────────────────── */
+    .msg-subtabs {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      margin-bottom: 16px;
+    }
+
+    .msg-subtab-btn {
+      appearance: none;
+      padding: 7px 14px;
+      border: none;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 140ms var(--ease), color 140ms var(--ease);
+    }
+    .msg-subtab-btn:hover { color: var(--ink); }
     .msg-subtab-btn.is-active {
-      background: var(--club-color, #8B1D2C);
-      border-color: var(--club-color, #8B1D2C);
-      color: #FFFFFF;
+      background: var(--surface);
+      color: var(--ink);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(15, 28, 41, 0.08);
     }
-    .msg-subtab-btn.is-active .tab-unread-badge {
-      background: #FFFFFF;
-      color: var(--club-color, #8B1D2C);
-    }
+
     .inbox-shell {
       display: grid;
-      grid-template-columns: 280px 1fr;
-      min-height: 560px;
-      background: #FFFFFF;
-      border: 1px solid #E2E8F0;
-      border-top: 2.5px solid var(--club-color, #8B1D2C);
-      border-radius: 12px;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      grid-template-columns: 280px minmax(0, 1fr);
+      min-height: 540px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
       overflow: hidden;
     }
+
     .inbox-sidebar {
-      border-right: 1px solid #E2E8F0;
-      background: #F8FAFC;
+      border-right: 1px solid var(--line);
+      background: var(--surface-hover);
+      overflow-y: auto;
+      padding: 12px 8px;
       display: flex;
       flex-direction: column;
-      overflow-y: auto;
-      max-height: 640px;
+      gap: 3px;
     }
+
     .inbox-side-label {
-      padding: 14px 16px 6px;
-      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-      font-size: 0.68rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: #64748B;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 10px 10px 4px;
     }
+
     .inbox-chan-btn {
+      appearance: none;
       width: 100%;
-      padding: 10px 16px;
-      border: none;
-      border-left: 3px solid transparent;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
       background: transparent;
+      padding: 9px 10px;
       text-align: left;
-      font-family: inherit;
       cursor: pointer;
       display: flex;
       flex-direction: column;
       gap: 2px;
-      transition: background 0.14s ease, border-color 0.14s ease;
+      transition: background 120ms var(--ease), border-color 120ms var(--ease);
     }
-    .inbox-chan-btn:hover { background: #EEF2F7; }
+    .inbox-chan-btn:hover { background: var(--bg); }
     .inbox-chan-btn.is-active {
-      background: #FFFFFF;
-      border-left-color: var(--club-color, #8B1D2C);
+      background: var(--surface);
+      border-color: var(--line);
     }
-    .inbox-chan-name {
-      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-      font-size: 0.85rem;
-      font-weight: 700;
-      color: #0F172A;
-    }
-    .inbox-chan-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      width: 100%;
-    }
-    .inbox-chan-time {
-      font-size: 0.68rem;
-      font-weight: 500;
-      color: #94A3B8;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
+
+    .inbox-chan-top,
     .inbox-chan-bottom {
       display: flex;
       align-items: center;
@@ -1547,88 +1633,67 @@
       gap: 8px;
       width: 100%;
     }
-    .inbox-chan-preview { font-size: 0.75rem; color: #64748B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
-    .inbox-chan-btn.is-unread .inbox-chan-preview {
-      color: #0F172A;
-      font-weight: 600;
-    }
-    .inbox-chan-btn.is-unread .inbox-chan-time {
-      color: var(--club-color, #8B1D2C);
-      font-weight: 700;
-    }
-    .inbox-unread-dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: var(--club-color, #8B1D2C);
-      flex-shrink: 0;
-    }
-    .tab-unread-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 18px;
-      height: 18px;
-      padding: 0 5px;
-      margin-left: 6px;
-      border-radius: 999px;
-      background: var(--club-color, #8B1D2C);
-      color: #FFFFFF;
-      font-size: 0.68rem;
-      font-weight: 700;
-      line-height: 1;
-      vertical-align: middle;
-    }
+    .inbox-chan-name { font-size: 13px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .inbox-chan-time { font-size: 11px; color: var(--muted-2); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+    .inbox-chan-preview { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .inbox-unread-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--crimson); flex-shrink: 0; }
 
     .inbox-main {
       display: flex;
       flex-direction: column;
-      height: 640px;
-      background: #FFFFFF;
+      min-width: 0;
+      min-height: 0;
     }
+
     .inbox-head {
-      padding: 16px 22px;
-      border-bottom: 1px solid #E2E8F0;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--line);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      background: #FFFFFF;
+      flex-wrap: wrap;
     }
+
     .inbox-oversight-pill {
-      display: none;
-      font-size: 0.72rem;
-      font-weight: 700;
-      padding: 4px 10px;
+      padding: 3px 10px;
       border-radius: 999px;
-      background: rgba(var(--club-rgb, 139, 29, 44), 0.10);
-      color: var(--club-color, #8B1D2C);
-      white-space: nowrap;
+      background: var(--bg-subtle);
+      border: 1px solid var(--line);
+      color: var(--ink-2);
+      font-size: 11.5px;
+      font-weight: 600;
     }
+
     .inbox-pinned {
-      padding: 10px 22px;
-      background: rgba(var(--club-rgb, 139, 29, 44), 0.06);
-      border-bottom: 1px solid rgba(var(--club-rgb, 139, 29, 44), 0.16);
-      font-size: 0.8rem;
-      color: var(--club-color, #8B1D2C);
-      display: none;
+      background: var(--brass-tint);
+      border-bottom: 1px solid var(--brass-line);
+      color: var(--brass-ink);
+      font-size: 12.5px;
+      padding: 9px 20px;
+      display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
+    .inbox-pinned strong { margin-right: 2px; }
+    .inbox-pinned:empty { display: none; }
+
     .inbox-feed {
       flex: 1;
       overflow-y: auto;
-      padding: 18px 22px;
+      padding: 18px 20px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 14px;
+      max-height: 460px;
     }
+
     .chat-msg-row {
       display: flex;
       flex-direction: column;
       align-items: flex-start;
       gap: 4px;
-      max-width: 82%;
+      max-width: 78%;
     }
     .chat-msg-row.is-me {
       align-self: flex-end;
@@ -1638,254 +1703,985 @@
       display: flex;
       align-items: center;
       gap: 6px;
-      font-size: 0.72rem;
-      color: #64748B;
+      font-size: 11.5px;
+      color: var(--muted);
     }
     .chat-role-pill {
       padding: 1px 6px;
       border-radius: 4px;
-      font-size: 0.66rem;
+      background: var(--bg-subtle);
+      color: var(--ink-2);
+      font-size: 10.5px;
       font-weight: 600;
-      background: #F1F5F9;
-      color: #334155;
     }
-    .chat-role-pill.mentor { background: #1B2A3A; color: #FFFFFF; }
-    .chat-role-pill.president { background: #FEFCE8; color: #854D0E; }
-    .chat-role-pill.vice_president { background: #FFF1F2; color: #9F1239; }
     .chat-bubble {
-      padding: 10px 14px;
-      border-radius: 12px;
-      background: #F8FAFC;
-      border: 1px solid #E2E8F0;
-      font-size: 0.87rem;
-      color: #0F172A;
-      line-height: 1.5;
-      white-space: pre-wrap;
+      padding: 10px 13px;
+      border-radius: var(--radius);
+      background: var(--bg);
+      border: 1px solid var(--line);
+      color: var(--ink);
+      font-size: 13.5px;
+      line-height: 1.45;
       word-break: break-word;
     }
     .chat-msg-row.is-me .chat-bubble {
-      background: var(--club-color, #1B2A3A);
-      color: #FFFFFF;
-      border-color: var(--club-color, #1B2A3A);
+      background: var(--navy);
+      border-color: var(--navy);
+      color: #f4f1ea;
     }
-    .inbox-oversight-footer {
-      display: none;
-      padding: 12px 20px;
-      border-top: 1px solid #E2E8F0;
-      background: #F8FAFC;
-      font-size: 0.8rem;
-      color: #64748B;
-      text-align: center;
-    }
-    .inbox-attach-btn {
-      padding: 9px 12px;
-      border-radius: 8px;
-      border: 1px solid #CBD5E1;
-      background: #FFFFFF;
-      color: #475569;
-      font-family: inherit;
-      font-size: 0.95rem;
-      font-weight: 600;
+    .chat-msg-actions { display: flex; gap: 10px; }
+    .chat-mini-btn {
+      background: none;
+      border: none;
+      font-size: 11.5px;
+      color: var(--muted);
       cursor: pointer;
-      transition: all 0.14s ease;
     }
-    .inbox-attach-btn:hover { border-color: var(--club-color, #1B2A3A); color: var(--club-color, #1B2A3A); }
+    .chat-mini-btn:hover { color: var(--crimson); text-decoration: underline; }
+
+    .chat-att { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+    .chat-att-img { max-width: 240px; border-radius: var(--radius-sm); display: block; }
+    .chat-att-file { font-size: 12px; text-decoration: underline; }
+
     .inbox-attach-preview {
       display: none;
-      padding: 8px 20px;
-      background: #F1F5F9;
-      border-top: 1px solid #E2E8F0;
-      font-size: 0.8rem;
-      color: #0F172A;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 20px;
+      border-top: 1px solid var(--line);
+      background: var(--bg-subtle);
+      font-size: 12px;
+      color: var(--ink-2);
+    }
+    .inbox-attach-preview.open,
+    .inbox-attach-preview.is-visible { display: flex; }
+
+    .inbox-composer {
+      padding: 12px 16px;
+      border-top: 1px solid var(--line);
+      background: var(--surface-hover);
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .inbox-attach-btn {
+      appearance: none;
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink-2);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .inbox-attach-btn:hover { border-color: var(--navy); color: var(--navy); }
+
+    .inbox-composer input[type="text"] {
+      flex: 1;
+      height: 36px;
+      padding: 0 12px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13.5px;
+      outline: none;
+    }
+    .inbox-composer input[type="text"]:focus {
+      border-color: var(--navy);
+      box-shadow: 0 0 0 3px rgba(15, 28, 41, 0.08);
+    }
+
+    .inbox-oversight-footer {
+      padding: 10px 20px;
+      border-top: 1px solid var(--line);
+      background: var(--surface-hover);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* ── Slide-over Drawers ─────────────────────────────────────────── */
+    .saas-drawer-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 28, 41, 0.36);
+      z-index: 400;
+    }
+    .saas-drawer-backdrop.open,
+    .saas-drawer-backdrop.is-open { display: block; }
+
+    .saas-drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: min(440px, 100vw);
+      background: var(--surface);
+      border-left: 1px solid var(--line-strong);
+      box-shadow: var(--shadow-drawer);
+      z-index: 410;
+      display: flex;
+      flex-direction: column;
+      visibility: hidden;
+      pointer-events: none;
+      transform: translateX(108%);
+      transition: transform 220ms var(--ease), visibility 220ms;
+    }
+    .saas-drawer.open,
+    .saas-drawer.is-open {
+      visibility: visible;
+      pointer-events: auto;
+      transform: translateX(0);
+    }
+
+    .saas-drawer-header {
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .saas-drawer-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .saas-drawer-close {
+      appearance: none;
+      width: 30px;
+      height: 30px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 15px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .saas-drawer-close:hover { background: var(--bg); color: var(--ink); }
+
+    .saas-drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 22px 24px;
+    }
+    .saas-drawer-body label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-2);
+      margin: 14px 0 6px;
+    }
+    .saas-drawer-body label:first-child { margin-top: 0; }
+    .saas-drawer-body input[type="text"],
+    .saas-drawer-body input[type="url"],
+    .saas-drawer-body input[type="file"],
+    .saas-drawer-body select,
+    .saas-drawer-body textarea,
+    .cc-date-trigger {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13.5px;
+      outline: none;
+      transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease);
+    }
+    .saas-drawer-body textarea {
+      min-height: 88px;
+      resize: vertical;
+      line-height: 1.45;
+    }
+    .saas-drawer-body input:focus,
+    .saas-drawer-body select:focus,
+    .saas-drawer-body textarea:focus {
+      border-color: var(--navy);
+      box-shadow: 0 0 0 3px rgba(15, 28, 41, 0.08);
+    }
+    .cc-date-trigger {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .saas-drawer-footer {
+      padding: 14px 22px;
+      border-top: 1px solid var(--line);
+      background: var(--surface-hover);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .file-zone {
+      position: relative;
+      border: 1px dashed var(--line-strong);
+      border-radius: var(--radius);
+      background: var(--surface-hover);
+      padding: 20px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 140ms var(--ease), background 140ms var(--ease);
+    }
+    .file-zone:hover,
+    .file-zone.drag-over { border-color: var(--navy); background: var(--bg); }
+    .file-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .upload-graphic-circle {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--bg-subtle);
+      color: var(--ink-2);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 8px;
+    }
+    .upload-graphic-circle svg { width: 18px; height: 18px; }
+
+    .status-msg {
+      display: none;
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+    }
+    .status-msg.error { display: block; background: var(--crimson-tint); color: var(--crimson); border: 1px solid var(--crimson-line); }
+    .status-msg.success { display: block; background: var(--forest-tint); color: var(--forest); border: 1px solid var(--forest-line); }
+
+    /* ── Custom Select Dropdown (shared components.js) ──────────────── */
+    .cc-select-wrap { position: relative; width: 100%; }
+    .cc-select-wrap.is-inline { width: auto; display: inline-block; }
+    .cc-select-trigger {
+      width: 100%;
+      height: 36px;
+      padding: 0 10px 0 12px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 500;
+      display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-    }
-    .inbox-attach-preview button {
-      border: none; background: transparent; color: #64748B; font-size: 1rem; font-weight: 700; cursor: pointer;
-    }
-    .chat-att { margin-top: 6px; display: flex; flex-direction: column; gap: 5px; }
-    .chat-att-img {
-      max-width: 240px; max-height: 190px; border-radius: 8px; object-fit: cover; display: block;
-      border: 1px solid rgba(15, 23, 42, 0.08);
-    }
-    .chat-att-file {
-      display: inline-flex; align-items: center; gap: 8px; padding: 7px 10px;
-      border-radius: 8px; background: rgba(255, 255, 255, 0.92); border: 1px solid rgba(15, 23, 42, 0.12);
-      color: #0F172A; text-decoration: none; font-size: 0.8rem; font-weight: 600;
-    }
-    .chat-att-file:hover { text-decoration: underline; }
-    .chat-att-size { font-size: 0.72rem; font-weight: 500; color: #64748B; }
-    .chat-msg-actions {
-      display: flex;
-      gap: 8px;
-      opacity: 0;
-      transition: opacity 0.12s ease;
-    }
-    .chat-msg-row:hover .chat-msg-actions { opacity: 1; }
-    .chat-mini-btn {
-      border: none;
-      background: transparent;
-      font-size: 0.7rem;
-      color: #64748B;
       cursor: pointer;
     }
-    .chat-mini-btn:hover { color: #8B1D2C; text-decoration: underline; }
+    .cc-select-trigger:hover { border-color: rgba(15, 28, 41, 0.3); }
+    .cc-select-trigger.is-open { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(15, 28, 41, 0.08); }
+    .cc-select-trigger.is-pill { height: 28px; padding: 0 9px; font-size: 12px; border-radius: 999px; }
+    .cc-select-trigger.is-pill.role-president { background: var(--crimson-tint); color: var(--crimson); border-color: var(--crimson-line); }
+    .cc-select-trigger.is-pill.role-vice_president { background: var(--brass-tint); color: var(--brass-ink); border-color: var(--brass-line); }
+    .cc-select-trigger.is-pill.role-member { background: var(--bg-subtle); color: var(--ink-2); border-color: var(--line); }
+    .cc-select-chevron { width: 14px; height: 14px; color: var(--muted); transition: transform 160ms var(--ease); flex-shrink: 0; }
+    .cc-select-trigger.is-open .cc-select-chevron { transform: rotate(180deg); }
 
-    .inbox-composer {
-      padding: 14px 20px;
-      border-top: 1px solid #E2E8F0;
-      background: #F8FAFC;
+    #ccSelectMenu {
+      display: none;
+      position: fixed;
+      z-index: 700;
+      min-width: 170px;
+      max-height: 280px;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+      padding: 5px;
+      box-shadow: var(--shadow-pop);
+    }
+    #ccSelectMenu.open,
+    #ccSelectMenu.is-open { display: block; }
+    .cc-select-option {
+      appearance: none;
+      width: 100%;
+      padding: 8px 10px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--ink);
+      font-size: 13px;
+      text-align: left;
       display: flex;
-      gap: 10px;
       align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
     }
-    .inbox-composer input {
-      flex: 1;
-      padding: 10px 14px;
-      border: 1px solid #CBD5E1;
-      border-radius: 8px;
-      background: #FFFFFF;
-      font-family: inherit;
-      font-size: 0.88rem;
-      outline: none;
+    .cc-select-option:hover,
+    .cc-select-option.is-focused { background: var(--bg); }
+    .cc-select-option.is-selected { font-weight: 600; color: var(--crimson); }
+    .cc-select-check { width: 14px; height: 14px; opacity: 0; }
+    .cc-select-option.is-selected .cc-select-check { opacity: 1; }
+
+    /* ── Confirmation Modal ─────────────────────────────────────────── */
+    .saas-modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 800;
+      background: rgba(15, 28, 41, 0.45);
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
     }
-    .inbox-composer input:focus {
-      border-color: #1B2A3A !important;
-      box-shadow: 0 0 0 3px rgba(27, 42, 58, 0.12) !important;
+    .saas-modal-backdrop.open,
+    .saas-modal-backdrop.is-open { display: flex; }
+    .saas-modal {
+      width: min(420px, 100%);
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      box-shadow: var(--shadow-pop);
     }
-    #assignTaskDrawer, #createPollDrawer { border-top: 2.5px solid #8B1D2C; }
-    @media (max-width: 860px) {
-      .inbox-shell { grid-template-columns: 1fr; }
-      .inbox-sidebar { max-height: 220px; border-right: none; border-bottom: 1px solid #E2E8F0; }
+    .saas-modal-title { font-size: 16px; font-weight: 600; color: var(--ink); }
+    .saas-modal-desc { margin-top: 8px; font-size: 13.5px; color: var(--muted); line-height: 1.5; }
+    .saas-modal-actions { margin-top: 20px; display: flex; justify-content: flex-end; gap: 8px; }
+
+    /* ── Crop Modal ─────────────────────────────────────────────────── */
+    #cropModal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      background: rgba(15, 28, 41, 0.72);
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    #cropModal.open { display: flex; }
+    .crop-box {
+      width: min(520px, 100%);
+      background: var(--surface);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      box-shadow: var(--shadow-pop);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .crop-title { font-size: 16px; font-weight: 600; color: var(--ink); display: flex; flex-direction: column; gap: 2px; }
+    .crop-title small { font-size: 12.5px; color: var(--muted); font-weight: 400; }
+    #cropStage {
+      position: relative;
+      width: 100%;
+      height: 300px;
+      background: #0f1c29;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      cursor: grab;
+    }
+    #cropStage.dragging { cursor: grabbing; }
+    #cropCanvas { display: block; width: 100%; height: 100%; }
+    #cropFrame {
+      position: absolute;
+      inset: 22px;
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 0 999px rgba(15, 28, 41, 0.45);
+      pointer-events: none;
+    }
+    .crop-controls { display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: var(--ink-2); }
+    .crop-controls input[type="range"] { flex: 1; accent-color: var(--crimson); }
+    .crop-actions { display: flex; justify-content: flex-end; gap: 8px; }
+    .crop-cancel {
+      padding: 8px 14px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong);
+      background: var(--surface); color: var(--ink); font-size: 13px; cursor: pointer;
+    }
+    .crop-confirm {
+      padding: 8px 14px; border-radius: var(--radius-sm); border: 1px solid var(--crimson);
+      background: var(--crimson); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+
+    /* ── Toast Notifications ────────────────────────────────────────── */
+    #saasToastContainer {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 950;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .saas-toast {
+      pointer-events: auto;
+      min-width: 260px;
+      max-width: 360px;
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      box-shadow: var(--shadow-pop);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .saas-toast.is-error { background: var(--crimson-tint); border-color: var(--crimson-line); }
+    .saas-toast-title { font-size: 13px; font-weight: 600; color: var(--ink); }
+    .saas-toast.is-error .saas-toast-title { color: var(--crimson); }
+    .saas-toast-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .saas-toast-code-row { margin-top: 6px; display: flex; align-items: center; gap: 8px; }
+    .saas-toast-code { font-family: var(--font-mono); font-size: 13px; font-weight: 700; color: var(--ink); }
+    .saas-toast-close { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px; }
+
+    /* ── Harmonize Calendar Board & Typography ──────────────────────── */
+    .cc-cal-card {
+      border: 1px solid var(--line) !important;
+      border-radius: var(--radius) !important;
+      box-shadow: none !important;
+      background: var(--surface) !important;
+    }
+    .cc-cal-top {
+      background: var(--navy) !important;
+      padding: 16px 20px !important;
+    }
+    .cc-cal-title {
+      font-family: var(--font-display) !important;
+      font-size: 19px !important;
+      font-weight: 700 !important;
+      letter-spacing: -0.02em !important;
+      color: #ffffff !important;
+    }
+    .cc-cal-sub {
+      font-family: var(--font-sans) !important;
+      font-size: 12.5px !important;
+      color: rgba(244, 241, 234, 0.72) !important;
+    }
+    .cc-cal-month-row {
+      padding: 14px 20px 10px !important;
+      border-bottom: 1px solid var(--line) !important;
+    }
+    .cc-cal-month-label {
+      font-family: var(--font-display) !important;
+      font-size: 17px !important;
+      font-weight: 700 !important;
+      letter-spacing: -0.015em !important;
+      color: var(--ink) !important;
+      font-variant-numeric: tabular-nums;
+    }
+    .cc-cal-nav {
+      border: 1px solid var(--line-strong) !important;
+      background: var(--surface) !important;
+      color: var(--ink) !important;
+      border-radius: var(--radius-sm) !important;
+      font-family: var(--font-sans) !important;
+    }
+    .cc-cal-nav:hover { background: var(--bg) !important; }
+    .cc-cal-weekdays {
+      font-family: var(--font-sans) !important;
+      font-size: 11px !important;
+      letter-spacing: 0.04em !important;
+    }
+    .cc-cal-day {
+      font-family: var(--font-sans) !important;
+      font-variant-numeric: tabular-nums;
+    }
+    .cc-cal-agenda {
+      border: 1px solid var(--line) !important;
+      border-radius: var(--radius) !important;
+      box-shadow: none !important;
+      background: var(--surface) !important;
+    }
+    .cc-cal-agenda-head {
+      padding: 15px 20px !important;
+      background: var(--surface) !important;
+      border-bottom: 1px solid var(--line) !important;
+    }
+    .cc-cal-agenda-title {
+      font-family: var(--font-display) !important;
+      font-size: 17px !important;
+      font-weight: 700 !important;
+      letter-spacing: -0.015em !important;
+      color: var(--ink) !important;
+      font-variant-numeric: tabular-nums;
+    }
+    .cc-cal-legend {
+      border-top: 1px solid var(--line) !important;
+      background: var(--surface-hover) !important;
+      font-family: var(--font-sans) !important;
+      color: var(--muted) !important;
+    }
+    .cc-cal-badge-mon { font-family: var(--font-sans) !important; }
+    .cc-cal-badge-num { font-family: var(--font-display) !important; font-variant-numeric: tabular-nums; }
+    .cc-cal-board .cc-cal-card { border: 1px solid var(--line) !important; }
+    .cc-cal-agenda-body .empty-state,
+    .cc-cal-empty { font-family: var(--font-sans) !important; color: var(--muted) !important; }
+
+    /* ── Responsive ─────────────────────────────────────────────────── */
+    @media (max-width: 960px) {
+      .app-shell {
+        grid-template-columns: 1fr;
+      }
+      .sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: min(272px, 84vw);
+        transform: translateX(-102%);
+        transition: transform 220ms var(--ease);
+      }
+      .sidebar.is-open {
+        transform: translateX(0);
+      }
+      .sidebar-close-btn,
+      .mobile-nav-btn {
+        display: inline-flex;
+      }
+      .ov-metrics-sheet {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .ov-metric-cell:nth-child(2) { border-right: none; }
+      .ov-metric-cell:nth-child(1),
+      .ov-metric-cell:nth-child(2) { border-bottom: 1px solid var(--line); }
+      .cc-overview-grid {
+        grid-template-columns: 1fr !important;
+      }
+      .inbox-shell {
+        grid-template-columns: 1fr;
+      }
+      .inbox-sidebar {
+        max-height: 210px;
+        border-right: none;
+        border-bottom: 1px solid var(--line);
+      }
+    }
+
+    @media (max-width: 600px) {
+      .ov-metrics-sheet {
+        grid-template-columns: 1fr 1fr;
+      }
+      .ov-metric-cell { padding: 14px 16px; }
+      .ov-metric-val { font-size: 25px; }
+      .activity-row { flex-direction: column; }
+      .act-thumb-wrap, .activity-thumb-ph { width: 100%; height: 150px; }
+      .topbar-date { display: none; }
     }
   </style>
-
-  <link rel="icon" href="/images/favicon.jpg" type="image/jpeg">
 </head>
 <body>
-  <header>
-    <div class="header-inner">
-      <a href="/start.html" class="logo" style="text-decoration:none; color:inherit;">
-        <img src="/images/favicon.jpg" alt="CCWS" style="border-radius:50%; background:#ffffff; padding:2px; object-fit:contain;" />
-        <div>Cambridge<span>Clubs</span></div>
-      </a>
-      <div class="header-actions">
-        <a href="/start.html" class="head-action-btn">Home</a>
-        <button class="head-action-btn signout-btn" id="logoutBtn">Sign out</button>
+  <div class="app-shell">
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <!-- ── Left Oxford Navy Navigation Rail ───────────────────────── -->
+    <aside class="sidebar" id="sidebar" aria-label="Mentor Workspace Navigation">
+      <svg class="sidebar-arc" viewBox="0 0 320 320" fill="none" aria-hidden="true">
+        <ellipse cx="140" cy="180" rx="145" ry="72" transform="rotate(-24 140 180)" stroke="#f4f1ea" stroke-width="0.9" />
+        <ellipse cx="140" cy="180" rx="115" ry="96" transform="rotate(16 140 180)" stroke="#c99a2e" stroke-width="0.8" stroke-dasharray="3 6" />
+        <circle cx="140" cy="180" r="142" stroke="#f4f1ea" stroke-width="0.5" stroke-opacity="0.5" />
+        <circle cx="242" cy="108" r="2.8" fill="#c99a2e" />
+      </svg>
+
+      <div class="sidebar-head">
+        <a href="/start.html" class="sidebar-brand">
+          <img src="/images/favicon.jpg" alt="CCWS" class="sidebar-crest" />
+          <div class="sidebar-brand-text">
+            <div class="sidebar-brand-name">CambridgeClubs</div>
+            <div class="sidebar-club-meta" id="railClubMeta">Mentor Workspace</div>
+          </div>
+        </a>
+        <button type="button" class="sidebar-close-btn" id="sidebarCloseBtn" aria-label="Close navigation">&times;</button>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebarNav">
+        <div class="nav-group">
+          <div class="nav-group-label">Workspace</div>
+          <button type="button" class="dash-tab-btn is-active" id="dashTabOverview" onclick="switchDashSection('overview')">Overview</button>
+          <button type="button" class="dash-tab-btn" id="dashTabCalendar" onclick="switchDashSection('calendar')">Calendar &amp; Attendance</button>
+          <button type="button" class="dash-tab-btn" id="dashTabMembers" onclick="switchDashSection('members')">Members <span id="mMembersPendingBadge" class="cc-unread-pill" style="display:none;">0</span></button>
+          <button type="button" class="dash-tab-btn" id="dashTabActivities" onclick="switchDashSection('activities')">Activities &amp; Gallery</button>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-label">Operations</div>
+          <button type="button" class="dash-tab-btn" id="dashTabTasks" onclick="switchDashSection('tasks')">Tasks &amp; Polls</button>
+          <button type="button" class="dash-tab-btn" id="dashTabMessages" onclick="switchDashSection('messages')">Messages</button>
+          <button type="button" class="dash-tab-btn" id="dashTabResources" onclick="switchDashSection('resources')">Resources</button>
+        </div>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="mentor-profile-row">
+          <div class="mentor-initials" id="railMentorInitials">FM</div>
+          <div class="mentor-profile-meta">
+            <div class="mentor-profile-name" id="railMentorName">Faculty Mentor</div>
+            <div class="mentor-profile-role">Mentor Portal</div>
+          </div>
+        </div>
+        <div class="sidebar-foot-actions">
+          <a href="/start.html" class="rail-action-btn">Home</a>
+          <button type="button" class="rail-action-btn is-signout" id="logoutBtn">Sign out</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ── Main Workspace Column ──────────────────────────────────── -->
+    <div class="workspace-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-nav-btn" id="mobileNavBtn" aria-label="Open navigation">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <span class="topbar-title" id="topbarSectionTitle">Overview</span>
+        </div>
+        <span class="topbar-date" id="topbarDate"></span>
+      </header>
+
+      <div class="workspace-body">
+        <!-- ── Overview ─────────────────────────────────────────── -->
+        <section id="overviewMain" class="dash-section-anim">
+          <div class="ov-header" id="mentorHeroBanner">
+            <div>
+              <h1 class="cc-club-greeting" id="mHeroGreeting">Welcome back</h1>
+              <p class="cc-club-sub" id="mHeroSub">Summary of student submissions, pending approvals, and upcoming club activity.</p>
+            </div>
+            <div class="ov-quick-actions">
+              <button type="button" class="saas-btn-secondary" id="quickAttBtn">+ Take Attendance</button>
+              <button type="button" class="saas-btn-secondary" id="quickTaskBtn">+ Assign Task</button>
+              <button type="button" class="saas-btn-primary" id="quickActBtn">+ New Activity</button>
+            </div>
+          </div>
+
+          <div class="ov-metrics-sheet" role="region" aria-label="Club summary metrics">
+            <button type="button" class="ov-metric-cell" onclick="switchDashSection('tasks')">
+              <span class="ov-metric-label">Student Submissions</span>
+              <span class="ov-metric-val" id="mStatSubmissions">—</span>
+              <span class="ov-metric-hint">Tasks &amp; notes &rarr;</span>
+            </button>
+            <button type="button" class="ov-metric-cell" onclick="switchDashSection('activities')">
+              <span class="ov-metric-label">Published Activities</span>
+              <span class="ov-metric-val" id="mStatActivities">—</span>
+              <span class="ov-metric-hint" id="mStatActHint">Gallery &amp; club posts &rarr;</span>
+            </button>
+            <button type="button" class="ov-metric-cell" onclick="switchDashSection('members')">
+              <span class="ov-metric-label">Active Members</span>
+              <span class="ov-metric-val" id="mStatMembers">—</span>
+              <span class="ov-metric-hint">Roster &amp; leadership &rarr;</span>
+            </button>
+            <button type="button" class="ov-metric-cell" onclick="switchDashSection('tasks')">
+              <span class="ov-metric-label">Active Polls</span>
+              <span class="ov-metric-val" id="mStatMessages">—</span>
+              <span class="ov-metric-hint" id="mStatPollHint">Live student polls &rarr;</span>
+            </button>
+          </div>
+
+          <div class="cc-overview-grid">
+            <div class="cc-brief-card">
+              <div class="cc-brief-head">
+                <span class="cc-brief-title">Recent Student Submissions</span>
+                <button type="button" class="cc-brief-link" onclick="switchDashSection('tasks')">View tasks</button>
+              </div>
+              <div class="cc-brief-list" id="mOverviewSubmissions">
+                <div class="empty-state">Checking recent student submissions…</div>
+              </div>
+            </div>
+
+            <div class="cc-brief-card">
+              <div class="cc-brief-head">
+                <span class="cc-brief-title">Recent Club Activity</span>
+                <button type="button" class="cc-brief-link" onclick="switchDashSection('activities')">All activities</button>
+              </div>
+              <div class="cc-brief-list" id="mOverviewRecent">
+                <div class="empty-state">Loading recent club updates…</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── Activities & Gallery ─────────────────────────────── -->
+        <main id="activitiesMain" class="dash-section-anim">
+          <div class="act-panel">
+            <div class="act-panel-header">
+              <div class="saas-title-group">
+                <h2 class="saas-title">Activities &amp; Gallery</h2>
+                <p class="saas-subtitle" id="actCount">Your Activities (…)</p>
+              </div>
+
+              <div class="act-toolbar-controls">
+                <div class="act-search-wrap">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <input type="text" id="actSearchInput" class="act-search-input" placeholder="Search activities..." autocomplete="off" />
+                </div>
+                <select id="actTagFilter" class="act-filter-select" aria-label="Filter activities by category">
+                  <option value="all">All categories</option>
+                  <option value="Activity">Activity</option>
+                  <option value="Project">Project</option>
+                  <option value="Event">Event</option>
+                  <option value="Workshop">Workshop</option>
+                  <option value="Competition">Competition</option>
+                  <option value="Performance">Performance</option>
+                  <option value="Cook">Cook</option>
+                  <option value="Talk">Talk</option>
+                  <option value="Field Trip">Field Trip</option>
+                </select>
+                <button type="button" class="act-btn-create" id="openCreateActDrawerBtn">+ Create Activity</button>
+              </div>
+            </div>
+
+            <div id="actList"><div class="loading">Loading activities…</div></div>
+          </div>
+        </main>
+
+        <!-- ── Members & Leadership ─────────────────────────────── -->
+        <section id="membersMain" class="dash-section-anim">
+          <div class="mem-page-head">
+            <div>
+              <h1 class="mem-page-title">Members</h1>
+              <p class="mem-page-meta"><span id="memberCountBadge">0 active</span><span id="memLeaderMeta"></span></p>
+            </div>
+            <div class="mem-head-actions">
+              <button type="button" class="saas-btn-secondary" id="openAwardBadgeBtn" style="display:none;">+ Award Badge</button>
+              <button type="button" class="saas-btn-primary" id="openAddDrawerBtn">+ Add Member</button>
+            </div>
+          </div>
+
+          <div class="mem-subnav" role="tablist" aria-label="Member sections">
+            <button type="button" role="tab" class="mem-subtab is-active" data-mem-tab="roster" aria-selected="true">Roster</button>
+            <button type="button" role="tab" class="mem-subtab" data-mem-tab="applications" aria-selected="false">Applications <span class="mem-subtab-count" id="joinReqCountBadge">0</span></button>
+            <button type="button" role="tab" class="mem-subtab" data-mem-tab="badges" aria-selected="false">Badges <span class="mem-subtab-count" id="badgeCountBadge">0</span></button>
+          </div>
+
+          <div class="mem-pane is-active" id="memPaneRoster">
+            <div class="saas-panel">
+              <div class="mem-filterbar">
+                <div class="saas-search-wrap">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <input type="text" id="memberSearchInput" class="saas-search-input" placeholder="Search name or enrollment no..." autocomplete="off" />
+                </div>
+                <select id="memberRoleFilter" class="saas-filter-select" aria-label="Filter by role">
+                  <option value="all">All roles</option>
+                  <option value="president">President</option>
+                  <option value="vice_president">Vice President</option>
+                  <option value="member">Member</option>
+                </select>
+              </div>
+
+              <div class="saas-table-wrap">
+                <table class="saas-table">
+                  <thead>
+                    <tr>
+                      <th>Member</th>
+                      <th>House</th>
+                      <th>Attendance</th>
+                      <th>Status</th>
+                      <th>Role</th>
+                      <th aria-label="Actions"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="memberRosterBody">
+                    <tr><td colspan="6"><div class="loading">Loading club roster…</div></td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="house-note-foot">Student houses are managed by the school administrator.</div>
+            </div>
+          </div>
+
+          <div class="mem-pane" id="memPaneApplications">
+            <div class="saas-panel" id="joinRequestsPanel">
+              <div id="joinRequestsList"><div class="loading">Loading applications…</div></div>
+            </div>
+          </div>
+
+          <div class="mem-pane" id="memPaneBadges">
+            <div class="saas-panel" id="clubBadgesPanel">
+              <div id="clubBadgesList" style="padding:20px 22px;"><div class="loading">Loading badges…</div></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── Tasks & Polls ────────────────────────────────────── -->
+        <section id="tasksMain" class="dash-section-anim">
+          <div class="saas-panel">
+            <div class="saas-panel-header">
+              <div class="saas-title-group">
+                <div class="saas-title-row">
+                  <h2 class="saas-title">Assigned Tasks</h2>
+                  <span class="saas-count-badge" id="taskCountBadge">0 tasks</span>
+                </div>
+                <p class="saas-subtitle">Assign preparation work, competition milestones, or individual responsibilities.</p>
+              </div>
+              <button type="button" class="saas-btn-primary" id="openAssignTaskBtn">+ Assign Task</button>
+            </div>
+            <div id="taskListBody"><div class="loading">Loading tasks…</div></div>
+          </div>
+
+          <div class="saas-panel" style="margin-top:20px;">
+            <div class="saas-panel-header">
+              <div class="saas-title-group">
+                <div class="saas-title-row">
+                  <h2 class="saas-title">Club Polls</h2>
+                  <span class="saas-count-badge" id="pollCountBadge">0 polls</span>
+                </div>
+                <p class="saas-subtitle">Run quick votes on session topics, workshop timings, or event themes.</p>
+              </div>
+              <button type="button" class="saas-btn-secondary" id="openCreatePollBtn">+ New Poll</button>
+            </div>
+            <div id="pollListBody"><div class="loading">Loading polls…</div></div>
+          </div>
+        </section>
+
+        <!-- ── Calendar & Attendance ────────────────────────────── -->
+        <section id="calendarMain" class="dash-section-anim">
+          <div class="saas-panel" style="margin-bottom:20px;">
+            <div class="saas-panel-header">
+              <div class="saas-title-group">
+                <h2 class="saas-title">Club Calendar &amp; Events</h2>
+                <p class="saas-subtitle">Schedule workshops, meetings, and competitions — track student RSVPs.</p>
+              </div>
+              <div class="saas-toolbar">
+                <button type="button" class="saas-btn-secondary" id="openCreateAttDrawerBtn">+ New Attendance Session</button>
+                <button type="button" class="saas-btn-primary" id="openCreateEventDrawerBtn">+ New Event</button>
+              </div>
+            </div>
+            <div id="mentorCalendarBoard" style="padding:18px 22px;"></div>
+          </div>
+
+          <div class="saas-panel">
+            <div class="saas-panel-header">
+              <div class="saas-title-group">
+                <div class="saas-title-row">
+                  <h2 class="saas-title">Attendance Sessions &amp; Roll Call</h2>
+                  <span class="saas-count-badge" id="attCountBadge">0</span>
+                </div>
+                <p class="saas-subtitle">Share a 4-digit check-in code (valid 2 hours) or mark attendance directly.</p>
+              </div>
+            </div>
+            <div id="mentorAttendanceList"><div class="loading">Loading attendance sessions…</div></div>
+          </div>
+        </section>
+
+        <!-- ── Resources ────────────────────────────────────────── -->
+        <section id="resourcesMain" class="dash-section-anim">
+          <div class="saas-panel" style="margin-bottom:20px;">
+            <div class="saas-panel-header">
+              <div class="saas-title-group">
+                <div class="saas-title-row">
+                  <h2 class="saas-title">Pinned Club Resources &amp; Guides</h2>
+                  <span class="saas-count-badge" id="resCountBadge">0</span>
+                </div>
+                <p class="saas-subtitle">Rules, templates, slides, and reference links shared with every member.</p>
+              </div>
+              <div class="saas-toolbar">
+                <button type="button" class="saas-btn-primary" id="openCreateResDrawerBtn">+ Add Resource</button>
+              </div>
+            </div>
+            <div id="mentorResourcesList"><div class="loading">Loading resources…</div></div>
+          </div>
+
+          <div class="saas-panel">
+            <div class="saas-panel-header">
+              <div class="saas-title-group">
+                <h2 class="saas-title">Shared Chat Files Library</h2>
+                <p class="saas-subtitle">Attachments automatically indexed from the Club Group Chat.</p>
+              </div>
+            </div>
+            <div id="mentorChatFilesList"><div class="loading">Checking chat attachments…</div></div>
+          </div>
+        </section>
+
+        <!-- ── Messages ─────────────────────────────────────────── -->
+        <section id="messagesMain" class="dash-section-anim">
+          <div class="msg-subtabs">
+            <button type="button" class="msg-subtab-btn is-active" id="msgSubtabInbox" onclick="switchMessageSubtab('inbox')">Club &amp; Direct Messages</button>
+            <button type="button" class="msg-subtab-btn" id="msgSubtabPeer" onclick="switchMessageSubtab('peer')">Student-to-Student Messages</button>
+          </div>
+
+          <div id="msgInboxPane" class="inbox-shell">
+            <aside class="inbox-sidebar">
+              <div class="inbox-side-label">Club Channels</div>
+              <button type="button" class="inbox-chan-btn is-active" id="chanGroupBtn" onclick="selectMessageChannel('group', '')">
+                <span class="inbox-chan-name"># Club Group Chat</span>
+                <span class="inbox-chan-preview">Announcements &amp; member chat</span>
+              </button>
+              <div class="inbox-side-label">Direct Messages</div>
+              <div id="directThreadList"></div>
+            </aside>
+
+            <div class="inbox-main">
+              <div class="inbox-head">
+                <div>
+                  <h3 class="saas-title" id="inboxActiveTitle"># Club Group Chat</h3>
+                  <p class="saas-subtitle" id="inboxActiveSub">Visible to all active members of your club</p>
+                </div>
+              </div>
+              <div class="inbox-pinned" id="inboxPinnedBanner"></div>
+              <div class="inbox-feed" id="inboxFeed"><div class="loading">Loading messages…</div></div>
+              <div class="inbox-attach-preview" id="mentorAttachPreview">
+                <span id="mentorAttachPreviewLabel"></span>
+                <button type="button" onclick="clearMentorAttachment()" title="Remove file">&times;</button>
+              </div>
+              <form class="inbox-composer" id="msgComposerForm" autocomplete="off">
+                <input type="file" id="mentorChatFileInput" style="display:none;" onchange="onMentorFileSelect(this)" />
+                <button type="button" class="inbox-attach-btn" onclick="document.getElementById('mentorChatFileInput').click()" title="Attach file (max 15MB)" aria-label="Attach file">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                </button>
+                <input type="text" id="msgComposerInput" placeholder="Write a message to your club..." maxlength="1000" />
+                <button type="submit" class="saas-btn-primary" id="mentorSendBtn">Send</button>
+              </form>
+            </div>
+          </div>
+
+          <div id="msgPeerPane" class="inbox-shell" style="display:none;">
+            <aside class="inbox-sidebar">
+              <div class="inbox-side-label">Student Conversations</div>
+              <button type="button" class="inbox-chan-btn is-active" id="chanPeerAllBtn" onclick="selectPeerOversightThread('')">
+                <span class="inbox-chan-name">All Member Chats</span>
+                <span class="inbox-chan-preview">Complete student-to-student feed</span>
+              </button>
+              <div id="peerThreadList"></div>
+            </aside>
+
+            <div class="inbox-main">
+              <div class="inbox-head">
+                <div>
+                  <h3 class="saas-title" id="peerActiveTitle">All Member-to-Member Chats</h3>
+                  <p class="saas-subtitle" id="peerActiveSub">Broadcasted student messages · Students cannot delete these</p>
+                </div>
+                <span class="inbox-oversight-pill">Mentor Oversight · Read-only</span>
+              </div>
+              <div class="inbox-feed" id="peerFeed"><div class="loading">Loading student messages…</div></div>
+              <div class="inbox-oversight-footer">
+                Student-to-student messages are automatically broadcasted to mentors and cannot be deleted by students.
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
-  </header>
-
-  <div class="dash-tabs-bar">
-    <button type="button" class="dash-tab-btn is-active" id="dashTabOverview" onclick="switchDashSection('overview')">Overview</button>
-    <button type="button" class="dash-tab-btn" id="dashTabActivities" onclick="switchDashSection('activities')">Activities &amp; Gallery</button>
-    <button type="button" class="dash-tab-btn" id="dashTabMembers" onclick="switchDashSection('members')">Members &amp; Leadership <span id="mMembersPendingBadge" class="cc-unread-pill" style="display:none;margin-left:5px;">0</span></button>
-    <button type="button" class="dash-tab-btn" id="dashTabTasks" onclick="switchDashSection('tasks')">Tasks &amp; Polls</button>
-    <button type="button" class="dash-tab-btn" id="dashTabCalendar" onclick="switchDashSection('calendar')">Calendar &amp; Attendance</button>
-    <button type="button" class="dash-tab-btn" id="dashTabResources" onclick="switchDashSection('resources')">Resources</button>
-    <button type="button" class="dash-tab-btn" id="dashTabMessages" onclick="switchDashSection('messages')">Messages</button>
   </div>
 
-  <!-- ── Mentor Overview Brief & Recent Activity Hub ──────── -->
-  <section id="overviewMain" class="dash-section-anim">
-    <div class="cc-club-hero-banner" id="mentorHeroBanner">
-      <div class="cc-club-hero-inner">
-        <div>
-          <h1 class="cc-club-greeting" id="mHeroGreeting">Welcome back</h1>
-          <p class="cc-club-sub" id="mHeroSub">Here is what your students have submitted and what's happening in your club.</p>
-        </div>
-      </div>
-    </div>
-
-    <div class="cc-overview-stats">
-      <div class="cc-ov-stat" onclick="switchDashSection('tasks')">
-        <div class="cc-ov-stat-label">Student Submissions</div>
-        <div class="cc-ov-stat-val" id="mStatSubmissions">—</div>
-        <div class="cc-ov-stat-hint">Completed tasks &amp; notes →</div>
-      </div>
-      <div class="cc-ov-stat" onclick="switchDashSection('activities')">
-        <div class="cc-ov-stat-label">Recent Activities</div>
-        <div class="cc-ov-stat-val" id="mStatActivities">—</div>
-        <div class="cc-ov-stat-hint" id="mStatActHint">Gallery &amp; club posts →</div>
-      </div>
-      <div class="cc-ov-stat" onclick="switchDashSection('members')">
-        <div class="cc-ov-stat-label">Active Members</div>
-        <div class="cc-ov-stat-val" id="mStatMembers">—</div>
-        <div class="cc-ov-stat-hint">Roster &amp; leadership →</div>
-      </div>
-      <div class="cc-ov-stat" onclick="switchDashSection('tasks')">
-        <div class="cc-ov-stat-label">Active Polls</div>
-        <div class="cc-ov-stat-val" id="mStatMessages">—</div>
-        <div class="cc-ov-stat-hint" id="mStatPollHint">Live student polls →</div>
-      </div>
-    </div>
-
-    <div class="cc-overview-grid">
-      <div class="cc-brief-card">
-        <div class="cc-brief-head">
-          <span class="cc-brief-title">What Students Have Submitted</span>
-          <button type="button" class="cc-brief-link" onclick="switchDashSection('tasks')">Review in Tasks</button>
-        </div>
-        <div class="cc-brief-list" id="mOverviewSubmissions">
-          <div class="empty-state">Checking recent student submissions…</div>
-        </div>
-      </div>
-
-      <div class="cc-brief-card">
-        <div class="cc-brief-head">
-          <span class="cc-brief-title">Recent Stuff in Your Club</span>
-          <button type="button" class="cc-brief-link" onclick="switchDashSection('activities')">All Activities</button>
-        </div>
-        <div class="cc-brief-list" id="mOverviewRecent">
-          <div class="empty-state">Loading recent club updates…</div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <main id="activitiesMain" class="dash-section-anim">
-    <div class="act-panel">
-      <div class="act-panel-header">
-        <div class="saas-title-group">
-          <h2 class="saas-title">Activities &amp; Gallery</h2>
-          <p class="saas-subtitle" id="actCount">Your Activities (…)</p>
-        </div>
-
-        <div class="act-toolbar-controls">
-          <div class="act-search-wrap">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input type="text" id="actSearchInput" class="act-search-input" placeholder="Search activities..." autocomplete="off" />
-          </div>
-          <select id="actTagFilter" class="act-filter-select" aria-label="Filter activities by category">
-            <option value="all">All categories</option>
-            <option value="Activity">Activity</option>
-            <option value="Project">Project</option>
-            <option value="Event">Event</option>
-            <option value="Workshop">Workshop</option>
-            <option value="Competition">Competition</option>
-            <option value="Performance">Performance</option>
-            <option value="Cook">Cook</option>
-            <option value="Talk">Talk</option>
-            <option value="Field Trip">Field Trip</option>
-          </select>
-          <button type="button" class="act-btn-create" id="openCreateActDrawerBtn">+ Create Activity</button>
-        </div>
-      </div>
-
-      <div id="actList"><div class="loading">Loading activities…</div></div>
-    </div>
-  </main>
-
-  <!-- ── Upload Activity Slide-over Drawer ─────────────────── -->
+  <!-- ── Upload Activity Drawer ───────────────────────────────────── -->
   <div class="saas-drawer-backdrop" id="uploadActivityDrawerBackdrop"></div>
   <aside class="saas-drawer" id="uploadActivityDrawer" style="width:min(460px, 100vw);" role="dialog" aria-modal="true" aria-labelledby="uploadDrawerTitle">
     <div class="saas-drawer-header">
       <div>
         <h3 class="saas-title" id="uploadDrawerTitle">Upload New Activity</h3>
-        <p class="saas-subtitle" style="margin-top:4px;">Post a club update and up to 3 photos for approval.</p>
+        <p class="saas-subtitle" style="margin-top:3px;">Post a club update and up to 3 photos for approval.</p>
       </div>
-      <button type="button" class="saas-drawer-close" id="closeUploadDrawerBtn" aria-label="Close drawer">✕</button>
+      <button type="button" class="saas-drawer-close" id="closeUploadDrawerBtn" aria-label="Close drawer">&times;</button>
     </div>
     <form id="uploadForm" autocomplete="off" style="display:flex; flex-direction:column; flex:1; min-height:0;">
       <div class="saas-drawer-body">
@@ -1916,20 +2712,20 @@
         <textarea id="descInput" placeholder="Brief description of what happened…" autocomplete="off"></textarea>
 
         <label>Photos (Select up to 3 photos) *</label>
-        <p style="font-size:0.78rem; color:#64748B; margin:-2px 0 10px;">Photos are cropped and automatically compressed for fast web loading.</p>
-        <div id="maxPhotoWarning" style="display:none; padding:10px 12px; margin-bottom:10px; background:#fffbeb; border:1px solid #fde68a; color:#b45309; border-radius:8px; font-size:0.82rem; font-weight:500; line-height:1.4;"></div>
+        <p style="font-size:12px; color:var(--muted); margin:-2px 0 8px;">Photos are cropped and compressed for fast web loading.</p>
+        <div id="maxPhotoWarning" style="display:none; padding:9px 12px; margin-bottom:10px; background:var(--brass-tint); border:1px solid var(--brass-line); color:var(--brass-ink); border-radius:6px; font-size:12.5px;"></div>
         <div class="file-zone" id="fileZone">
           <input type="file" id="imageInput" name="images" accept="image/*" multiple required />
           <div class="upload-graphic-circle" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
           </div>
-          <div class="file-zone-text" style="font-size:0.84rem; font-weight:500;">Click or drag &amp; drop up to 3 photos</div>
+          <div class="file-zone-text" style="font-size:13px; font-weight:500;">Click or drag &amp; drop up to 3 photos</div>
           <div class="file-zone-name" id="fileName"></div>
         </div>
-        <div id="fileCountBadge" style="display:none;margin-top:10px;font-size:0.82rem;color:#334155;font-weight:600;"></div>
+        <div id="fileCountBadge" style="display:none;margin-top:8px;font-size:12.5px;color:var(--ink-2);font-weight:600;"></div>
         <div id="multiPreviewGrid" style="display:none; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap:10px; margin-top:12px;"></div>
         <img id="imgPreview" alt="Preview" style="display:none;" />
-        <div id="cropBadge" style="display:none;margin-top:8px;font-size:0.78rem;color:#166534;font-weight:500;">✓ Image cropped &amp; ready</div>
+        <div id="cropBadge" style="display:none;margin-top:8px;font-size:12px;color:var(--forest);font-weight:500;">Image cropped and ready</div>
 
         <div class="status-msg" id="statusMsg"></div>
       </div>
@@ -1940,188 +2736,15 @@
     </form>
   </aside>
 
-  <!-- ── Members & Leadership Workspace ─────────────────── -->
-  <section id="membersMain" class="dash-section-anim">
-    <div class="saas-panel">
-      <div class="saas-panel-header">
-        <div class="saas-title-group">
-          <div class="saas-title-row">
-            <h2 class="saas-title">Member Directory</h2>
-            <span class="saas-count-badge" id="memberCountBadge">0 active</span>
-          </div>
-          <p class="saas-subtitle">Manage club roster, leadership roles, and student sign-in credentials.</p>
-        </div>
-        <button type="button" class="saas-btn-primary" id="openAddDrawerBtn">+ Add Member</button>
-      </div>
-
-      <div class="saas-toolbar">
-        <div class="saas-search-wrap">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input type="text" id="memberSearchInput" class="saas-search-input" placeholder="Search by name or enrollment no..." autocomplete="off" />
-        </div>
-        <select id="memberRoleFilter" class="saas-filter-select" aria-label="Filter by role">
-          <option value="all">All roles</option>
-          <option value="president">President</option>
-          <option value="vice_president">Vice President</option>
-          <option value="member">Member</option>
-        </select>
-      </div>
-
-      <div class="saas-table-wrap">
-        <table class="saas-table">
-          <thead>
-            <tr>
-              <th>Member</th>
-              <th>Enrollment No.</th>
-              <th>Grade &amp; Section</th>
-              <th>Status</th>
-              <th>Role</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody id="memberRosterBody">
-            <tr><td colspan="6"><div class="loading">Loading club roster…</div></td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="saas-panel" style="margin-top: 20px;" id="joinRequestsPanel">
-      <div class="saas-panel-header">
-        <div class="saas-title-group">
-          <div class="saas-title-row">
-            <h2 class="saas-title">Pending Join Applications</h2>
-            <span class="saas-count-badge" id="joinReqCountBadge">0</span>
-          </div>
-          <p class="saas-subtitle">Approve students applying from the club page to auto-enroll them &amp; generate credentials</p>
-        </div>
-      </div>
-      <div id="joinRequestsList"><div class="loading">Loading applications…</div></div>
-    </div>
-
-    <div class="saas-panel" style="margin-top: 20px;" id="clubBadgesPanel">
-      <div class="saas-panel-header">
-        <div class="saas-title-group">
-          <div class="saas-title-row">
-            <h2 class="saas-title">Achievement Badges</h2>
-            <span class="saas-count-badge" id="badgeCountBadge">0</span>
-          </div>
-          <p class="saas-subtitle">Recognize standout members — badges appear on student profiles &amp; printable certificates</p>
-        </div>
-        <div class="saas-toolbar">
-          <button type="button" class="saas-btn-primary" id="openAwardBadgeBtn">+ Award Badge</button>
-        </div>
-      </div>
-      <div id="clubBadgesList" style="padding:18px 22px;"><div class="loading">Loading badges…</div></div>
-    </div>
-  </section>
-
-  <!-- ── Tasks & Polls Workspace ────────────────────────────── -->
-  <section id="tasksMain" class="dash-section-anim">
-    <div class="saas-panel">
-      <div class="saas-panel-header">
-        <div class="saas-title-group">
-          <div class="saas-title-row">
-            <h2 class="saas-title">Assigned Tasks</h2>
-            <span class="saas-count-badge" id="taskCountBadge">0 tasks</span>
-          </div>
-          <p class="saas-subtitle">Assign club prep, competition milestones, or individual responsibilities.</p>
-        </div>
-        <button type="button" class="saas-btn-primary" id="openAssignTaskBtn">+ Assign Task</button>
-      </div>
-      <div id="taskListBody"><div class="loading">Loading tasks…</div></div>
-    </div>
-
-    <div class="saas-panel" style="margin-top:24px;">
-      <div class="saas-panel-header">
-        <div class="saas-title-group">
-          <div class="saas-title-row">
-            <h2 class="saas-title">Club Polls</h2>
-            <span class="saas-count-badge" id="pollCountBadge">0 polls</span>
-          </div>
-          <p class="saas-subtitle">Run quick votes on session topics, workshop timings, or event themes.</p>
-        </div>
-        <button type="button" class="saas-btn-secondary" id="openCreatePollBtn">+ New Poll</button>
-      </div>
-      <div id="pollListBody"><div class="loading">Loading polls…</div></div>
-    </div>
-  </section>
-
-  <!-- ── Group, Direct & Member Oversight Workspace ───────── -->
-  <section id="messagesMain" class="dash-section-anim">
-    <div class="msg-subtabs">
-      <button type="button" class="msg-subtab-btn is-active" id="msgSubtabInbox" onclick="switchMessageSubtab('inbox')">Club &amp; Direct Messages</button>
-      <button type="button" class="msg-subtab-btn" id="msgSubtabPeer" onclick="switchMessageSubtab('peer')">Student-to-Student Messages</button>
-    </div>
-
-    <div id="msgInboxPane" class="inbox-shell">
-      <aside class="inbox-sidebar">
-        <div class="inbox-side-label">Club Channels</div>
-        <button type="button" class="inbox-chan-btn is-active" id="chanGroupBtn" onclick="selectMessageChannel('group', '')">
-          <span class="inbox-chan-name"># Club Group Chat</span>
-          <span class="inbox-chan-preview">Announcements &amp; member chat</span>
-        </button>
-        <div class="inbox-side-label">Direct Messages (Students)</div>
-        <div id="directThreadList"></div>
-      </aside>
-
-      <div class="inbox-main">
-        <div class="inbox-head">
-          <div>
-            <h3 class="saas-title" id="inboxActiveTitle"># Club Group Chat</h3>
-            <p class="saas-subtitle" id="inboxActiveSub">Visible to all active members of your club</p>
-          </div>
-        </div>
-        <div class="inbox-pinned" id="inboxPinnedBanner"></div>
-        <div class="inbox-feed" id="inboxFeed"><div class="loading">Loading messages…</div></div>
-        <div class="inbox-attach-preview" id="mentorAttachPreview">
-          <span id="mentorAttachPreviewLabel"></span>
-          <button type="button" onclick="clearMentorAttachment()" title="Remove file">×</button>
-        </div>
-        <form class="inbox-composer" id="msgComposerForm" autocomplete="off">
-          <input type="file" id="mentorChatFileInput" style="display:none;" onchange="onMentorFileSelect(this)" />
-          <button type="button" class="inbox-attach-btn" onclick="document.getElementById('mentorChatFileInput').click()" title="Attach file (max 15MB)">📎</button>
-          <input type="text" id="msgComposerInput" placeholder="Write a message to your club..." maxlength="1000" />
-          <button type="submit" class="saas-btn-primary" id="mentorSendBtn">Send</button>
-        </form>
-      </div>
-    </div>
-
-    <div id="msgPeerPane" class="inbox-shell" style="display:none;">
-      <aside class="inbox-sidebar">
-        <div class="inbox-side-label">Student Conversations</div>
-        <button type="button" class="inbox-chan-btn is-active" id="chanPeerAllBtn" onclick="selectPeerOversightThread('')">
-          <span class="inbox-chan-name">All Member Chats</span>
-          <span class="inbox-chan-preview">Complete student-to-student feed</span>
-        </button>
-        <div id="peerThreadList"></div>
-      </aside>
-
-      <div class="inbox-main">
-        <div class="inbox-head">
-          <div>
-            <h3 class="saas-title" id="peerActiveTitle">All Member-to-Member Chats</h3>
-            <p class="saas-subtitle" id="peerActiveSub">Broadcasted student messages · Students cannot delete these</p>
-          </div>
-          <span class="inbox-oversight-pill" style="display:inline-flex;">Mentor Oversight · Read-only</span>
-        </div>
-        <div class="inbox-feed" id="peerFeed"><div class="loading">Loading student messages…</div></div>
-        <div class="inbox-oversight-footer" style="display:block;">
-          Student-to-student messages are automatically broadcasted to mentors and cannot be deleted by students.
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ── Assign Task Slide-over Drawer ──────────────────────── -->
+  <!-- ── Assign Task Drawer ───────────────────────────────────────── -->
   <div class="saas-drawer-backdrop" id="assignTaskDrawerBackdrop"></div>
   <aside class="saas-drawer" id="assignTaskDrawer" role="dialog" aria-modal="true" aria-labelledby="assignTaskTitle">
     <div class="saas-drawer-header">
       <div>
         <h3 class="saas-title" id="assignTaskTitle">Assign Club Task</h3>
-        <p class="saas-subtitle" style="margin-top:4px;">Students see tasks assigned to them or the full club.</p>
+        <p class="saas-subtitle" style="margin-top:3px;">Students see tasks assigned to them or the full club.</p>
       </div>
-      <button type="button" class="saas-drawer-close" id="closeTaskDrawerBtn" aria-label="Close drawer">✕</button>
+      <button type="button" class="saas-drawer-close" id="closeTaskDrawerBtn" aria-label="Close drawer">&times;</button>
     </div>
     <form id="assignTaskForm" autocomplete="off" style="display:flex; flex-direction:column; flex:1; min-height:0;">
       <div class="saas-drawer-body">
@@ -2148,7 +2771,7 @@
 
         <label for="taskDescInput">Instructions</label>
         <textarea id="taskDescInput" placeholder="Details, materials needed, or notes…"></textarea>
-        <div class="status-msg" id="taskDrawerError" style="margin-top:12px;"></div>
+        <div class="status-msg" id="taskDrawerError"></div>
       </div>
       <div class="saas-drawer-footer">
         <button type="button" class="saas-btn-secondary" id="cancelTaskDrawerBtn">Cancel</button>
@@ -2157,15 +2780,15 @@
     </form>
   </aside>
 
-  <!-- ── Create Poll Slide-over Drawer ──────────────────────── -->
+  <!-- ── Create Poll Drawer ───────────────────────────────────────── -->
   <div class="saas-drawer-backdrop" id="createPollDrawerBackdrop"></div>
   <aside class="saas-drawer" id="createPollDrawer" role="dialog" aria-modal="true" aria-labelledby="createPollTitle">
     <div class="saas-drawer-header">
       <div>
         <h3 class="saas-title" id="createPollTitle">New Club Poll</h3>
-        <p class="saas-subtitle" style="margin-top:4px;">Members can vote right inside Student Space.</p>
+        <p class="saas-subtitle" style="margin-top:3px;">Members can vote directly inside Student Space.</p>
       </div>
-      <button type="button" class="saas-drawer-close" id="closePollDrawerBtn" aria-label="Close drawer">✕</button>
+      <button type="button" class="saas-drawer-close" id="closePollDrawerBtn" aria-label="Close drawer">&times;</button>
     </div>
     <form id="createPollForm" autocomplete="off" style="display:flex; flex-direction:column; flex:1; min-height:0;">
       <div class="saas-drawer-body">
@@ -2177,7 +2800,7 @@
         <input type="text" id="pollOpt2" placeholder="e.g., Ultrasonic Obstacle Bot" required />
         <label for="pollOpt3">Option 3 (Optional)</label>
         <input type="text" id="pollOpt3" placeholder="e.g., Open Hardware Build" />
-        <div class="status-msg" id="pollDrawerError" style="margin-top:12px;"></div>
+        <div class="status-msg" id="pollDrawerError"></div>
       </div>
       <div class="saas-drawer-footer">
         <button type="button" class="saas-btn-secondary" id="cancelPollDrawerBtn">Cancel</button>
@@ -2186,18 +2809,18 @@
     </form>
   </aside>
 
-  <!-- ── Row Action Dropdown (floating) ──────────────────── -->
+  <!-- ── Row Action Menu ──────────────────────────────────────────── -->
   <div id="rowActionMenu" role="menu" aria-hidden="true"></div>
 
-  <!-- ── Add Member Slide-over Drawer ────────────────────── -->
+  <!-- ── Add Member Drawer ────────────────────────────────────────── -->
   <div class="saas-drawer-backdrop" id="addMemberDrawerBackdrop"></div>
   <aside class="saas-drawer" id="addMemberDrawer" role="dialog" aria-modal="true" aria-labelledby="addDrawerTitle">
     <div class="saas-drawer-header">
       <div>
-        <h3 class="saas-title" id="addDrawerTitle">Add More Members</h3>
-        <p class="saas-subtitle" style="margin-top:4px;">Assign an enrollment ID and generate a sign-in code.</p>
+        <h3 class="saas-title" id="addDrawerTitle">Add Member</h3>
+        <p class="saas-subtitle" style="margin-top:3px;">Assign an enrollment ID and generate a sign-in code.</p>
       </div>
-      <button type="button" class="saas-drawer-close" id="closeAddDrawerBtn" aria-label="Close drawer">✕</button>
+      <button type="button" class="saas-drawer-close" id="closeAddDrawerBtn" aria-label="Close drawer">&times;</button>
     </div>
     <form id="addMemberForm" autocomplete="off" style="display:flex; flex-direction:column; flex:1; min-height:0;">
       <div class="saas-drawer-body">
@@ -2220,7 +2843,7 @@
           <option value="president">President</option>
         </select>
 
-        <div class="status-msg" id="addDrawerError" style="margin-top:14px;"></div>
+        <div class="status-msg" id="addDrawerError"></div>
       </div>
       <div class="saas-drawer-footer">
         <button type="button" class="saas-btn-secondary" id="cancelAddDrawerBtn">Cancel</button>
@@ -2229,83 +2852,12 @@
     </form>
   </aside>
 
-  <!-- ── Confirmation Modal ──────────────────────────────── -->
-  <div class="saas-modal-backdrop" id="saasConfirmBackdrop" role="dialog" aria-modal="true" aria-labelledby="saasConfirmTitle">
-    <div class="saas-modal">
-      <div class="saas-modal-title" id="saasConfirmTitle">Confirm action</div>
-      <div class="saas-modal-desc" id="saasConfirmDesc"></div>
-      <div class="saas-modal-actions">
-        <button type="button" class="saas-btn-secondary" id="saasConfirmCancel">Cancel</button>
-        <button type="button" class="saas-btn-danger" id="saasConfirmOk">Confirm</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ── Calendar, Events & Attendance Workspace ────────────── -->
-  <section id="calendarMain" class="dash-section-anim">
-    <div class="saas-panel" style="margin-bottom:20px;">
-      <div class="saas-panel-header">
-        <div class="saas-title-group">
-          <h2 class="saas-title">Uniform Club Calendar &amp; Events</h2>
-          <p class="saas-subtitle">Schedule workshops, meetings, &amp; competitions — track student RSVPs</p>
-        </div>
-        <div class="saas-toolbar">
-          <button type="button" class="saas-btn-secondary" id="openCreateAttDrawerBtn">+ New Attendance Session</button>
-          <button type="button" class="saas-btn-primary" id="openCreateEventDrawerBtn">+ New Event</button>
-        </div>
-      </div>
-      <div id="mentorCalendarBoard" style="padding:18px 22px;"></div>
-    </div>
-
-    <div class="saas-panel">
-      <div class="saas-panel-header">
-        <div class="saas-title-group">
-          <div class="saas-title-row">
-            <h2 class="saas-title">Attendance Sessions &amp; Roll Call</h2>
-            <span class="saas-count-badge" id="attCountBadge">0</span>
-          </div>
-          <p class="saas-subtitle">Share a 4-digit check-in code (valid 2 hours) or mark members Present / Absent / Excused directly</p>
-        </div>
-      </div>
-      <div id="mentorAttendanceList"><div class="loading">Loading attendance sessions…</div></div>
-    </div>
-  </section>
-
-  <!-- ── Shared Resources & Files Library ───────────────────── -->
-  <section id="resourcesMain" class="dash-section-anim">
-    <div class="saas-panel" style="margin-bottom:20px;">
-      <div class="saas-panel-header">
-        <div class="saas-title-group">
-          <div class="saas-title-row">
-            <h2 class="saas-title">Pinned Club Resources &amp; Guides</h2>
-            <span class="saas-count-badge" id="resCountBadge">0</span>
-          </div>
-          <p class="saas-subtitle">Rules, templates, slides, &amp; reference links shared with every member</p>
-        </div>
-        <div class="saas-toolbar">
-          <button type="button" class="saas-btn-primary" id="openCreateResDrawerBtn">+ Add Resource</button>
-        </div>
-      </div>
-      <div id="mentorResourcesList"><div class="loading">Loading resources…</div></div>
-    </div>
-
-    <div class="saas-panel">
-      <div class="saas-panel-header">
-        <div class="saas-title-group">
-          <h2 class="saas-title">Shared Chat Files Library</h2>
-          <p class="saas-subtitle">Attachments automatically indexed from the Club Group Chat</p>
-        </div>
-      </div>
-      <div id="mentorChatFilesList"><div class="loading">Checking chat attachments…</div></div>
-    </div>
-  </section>
-
-  <!-- ── Create Event Slide-over Drawer ─────────────────────── -->
+  <!-- ── Create Event Drawer ──────────────────────────────────────── -->
   <div class="saas-drawer-backdrop" id="createEventDrawerBackdrop"></div>
   <aside class="saas-drawer" id="createEventDrawer" role="dialog" aria-modal="true" aria-labelledby="createEventTitle">
     <div class="saas-drawer-header">
       <h3 class="saas-drawer-title" id="createEventTitle">Create Club Event</h3>
-      <button type="button" class="saas-drawer-close" id="closeEventDrawerBtn" aria-label="Close drawer">✕</button>
+      <button type="button" class="saas-drawer-close" id="closeEventDrawerBtn" aria-label="Close drawer">&times;</button>
     </div>
     <form id="createEventForm" autocomplete="off" style="display:flex; flex-direction:column; flex:1; min-height:0;">
       <div class="saas-drawer-body">
@@ -2327,7 +2879,7 @@
 
         <label for="eventDescInput">Details</label>
         <textarea id="eventDescInput" placeholder="Agenda, what to bring, or preparation notes…"></textarea>
-        <div class="status-msg" id="eventDrawerError" style="margin-top:12px;"></div>
+        <div class="status-msg" id="eventDrawerError"></div>
       </div>
       <div class="saas-drawer-footer">
         <button type="button" class="saas-btn-secondary" id="cancelEventDrawerBtn">Cancel</button>
@@ -2336,12 +2888,12 @@
     </form>
   </aside>
 
-  <!-- ── Create Attendance Session Drawer ───────────────────── -->
+  <!-- ── Create Attendance Session Drawer ─────────────────────────── -->
   <div class="saas-drawer-backdrop" id="createAttDrawerBackdrop"></div>
   <aside class="saas-drawer" id="createAttDrawer" role="dialog" aria-modal="true" aria-labelledby="createAttTitle">
     <div class="saas-drawer-header">
       <h3 class="saas-drawer-title" id="createAttTitle">New Attendance Session</h3>
-      <button type="button" class="saas-drawer-close" id="closeAttDrawerBtn" aria-label="Close drawer">✕</button>
+      <button type="button" class="saas-drawer-close" id="closeAttDrawerBtn" aria-label="Close drawer">&times;</button>
     </div>
     <form id="createAttForm" autocomplete="off" style="display:flex; flex-direction:column; flex:1; min-height:0;">
       <div class="saas-drawer-body">
@@ -2358,11 +2910,11 @@
         <label for="attTimeInput">Session Time</label>
         <input type="text" id="attTimeInput" placeholder="e.g., 3:30 PM" />
 
-        <label style="display:flex;align-items:center;gap:8px;margin-top:16px;text-transform:none;font-size:0.86rem;cursor:pointer;">
-          <input type="checkbox" id="attGenCodeCheck" checked style="width:auto;margin:0;" />
-          <span>Generate 4-digit Student Self Check-In Code (expires in 2 hours)</span>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:16px;font-weight:500;cursor:pointer;">
+          <input type="checkbox" id="attGenCodeCheck" checked style="width:auto;margin:0;accent-color:var(--crimson);" />
+          <span>Generate 4-digit check-in code (expires in 2 hours)</span>
         </label>
-        <div class="status-msg" id="attDrawerError" style="margin-top:12px;"></div>
+        <div class="status-msg" id="attDrawerError"></div>
       </div>
       <div class="saas-drawer-footer">
         <button type="button" class="saas-btn-secondary" id="cancelAttDrawerBtn">Cancel</button>
@@ -2371,12 +2923,12 @@
     </form>
   </aside>
 
-  <!-- ── Add Resource Slide-over Drawer ─────────────────────── -->
+  <!-- ── Add Resource Drawer ──────────────────────────────────────── -->
   <div class="saas-drawer-backdrop" id="createResDrawerBackdrop"></div>
   <aside class="saas-drawer" id="createResDrawer" role="dialog" aria-modal="true" aria-labelledby="createResTitle">
     <div class="saas-drawer-header">
       <h3 class="saas-drawer-title" id="createResTitle">Add Club Resource</h3>
-      <button type="button" class="saas-drawer-close" id="closeResDrawerBtn" aria-label="Close drawer">✕</button>
+      <button type="button" class="saas-drawer-close" id="closeResDrawerBtn" aria-label="Close drawer">&times;</button>
     </div>
     <form id="createResForm" autocomplete="off" style="display:flex; flex-direction:column; flex:1; min-height:0;">
       <div class="saas-drawer-body">
@@ -2392,15 +2944,15 @@
           <option value="Reference">Reference Link</option>
         </select>
 
-        <label for="resFileInput">Upload File (max 15MB) OR Paste URL below</label>
+        <label for="resFileInput">Upload File (max 15MB) or paste URL below</label>
         <input type="file" id="resFileInput" style="padding:8px;" />
 
-        <label for="resUrlInput">External Link URL (if no file uploaded)</label>
+        <label for="resUrlInput">External Link URL</label>
         <input type="url" id="resUrlInput" placeholder="https://..." />
 
         <label for="resDescInput">Short Description</label>
         <textarea id="resDescInput" placeholder="What students will learn or use this for…"></textarea>
-        <div class="status-msg" id="resDrawerError" style="margin-top:12px;"></div>
+        <div class="status-msg" id="resDrawerError"></div>
       </div>
       <div class="saas-drawer-footer">
         <button type="button" class="saas-btn-secondary" id="cancelResDrawerBtn">Cancel</button>
@@ -2409,12 +2961,12 @@
     </form>
   </aside>
 
-  <!-- ── Award Badge Slide-over Drawer ──────────────────────── -->
+  <!-- ── Award Badge Drawer ───────────────────────────────────────── -->
   <div class="saas-drawer-backdrop" id="awardBadgeDrawerBackdrop"></div>
   <aside class="saas-drawer" id="awardBadgeDrawer" role="dialog" aria-modal="true" aria-labelledby="awardBadgeTitle">
     <div class="saas-drawer-header">
       <h3 class="saas-drawer-title" id="awardBadgeTitle">Award Achievement Badge</h3>
-      <button type="button" class="saas-drawer-close" id="closeBadgeDrawerBtn" aria-label="Close drawer">✕</button>
+      <button type="button" class="saas-drawer-close" id="closeBadgeDrawerBtn" aria-label="Close drawer">&times;</button>
     </div>
     <form id="awardBadgeForm" autocomplete="off" style="display:flex; flex-direction:column; flex:1; min-height:0;">
       <div class="saas-drawer-body">
@@ -2432,7 +2984,7 @@
 
         <label for="badgeNoteInput">Citation Note</label>
         <textarea id="badgeNoteInput" placeholder="Optional note appearing beside the badge…"></textarea>
-        <div class="status-msg" id="badgeDrawerError" style="margin-top:12px;"></div>
+        <div class="status-msg" id="badgeDrawerError"></div>
       </div>
       <div class="saas-drawer-footer">
         <button type="button" class="saas-btn-secondary" id="cancelBadgeDrawerBtn">Cancel</button>
@@ -2441,13 +2993,25 @@
     </form>
   </aside>
 
-  <!-- ── Custom Floating Dropdown Menu ───────────────────── -->
+  <!-- ── Confirmation Modal ───────────────────────────────────────── -->
+  <div class="saas-modal-backdrop" id="saasConfirmBackdrop" role="dialog" aria-modal="true" aria-labelledby="saasConfirmTitle">
+    <div class="saas-modal">
+      <div class="saas-modal-title" id="saasConfirmTitle">Confirm action</div>
+      <div class="saas-modal-desc" id="saasConfirmDesc"></div>
+      <div class="saas-modal-actions">
+        <button type="button" class="saas-btn-secondary" id="saasConfirmCancel">Cancel</button>
+        <button type="button" class="saas-btn-danger" id="saasConfirmOk">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Custom Floating Dropdown Menu ────────────────────────────── -->
   <div id="ccSelectMenu" role="listbox" aria-hidden="true"></div>
 
-  <!-- ── Toast Notifications ─────────────────────────────── -->
+  <!-- ── Toast Notifications ──────────────────────────────────────── -->
   <div id="saasToastContainer" aria-live="polite"></div>
 
-  <!-- ── Crop Modal ───────────────────────────────────────── -->
+  <!-- ── Crop Modal ───────────────────────────────────────────────── -->
   <div id="cropModal" role="dialog" aria-modal="true" aria-label="Crop image">
     <div class="crop-box">
       <div class="crop-title">
@@ -2461,31 +3025,140 @@
       <div class="crop-controls">
         <label>Zoom</label>
         <input type="range" id="zoomSlider" min="100" max="400" value="100" step="1">
-        <span id="zoomVal">1×</span>
+        <span id="zoomVal">1&times;</span>
       </div>
       <div class="crop-actions">
-        <button class="crop-cancel" id="cropCancel">Cancel</button>
-        <button class="crop-confirm" id="cropConfirm">✓ Use this crop</button>
+        <button type="button" class="crop-cancel" id="cropCancel">Cancel</button>
+        <button type="button" class="crop-confirm" id="cropConfirm">Use this crop</button>
       </div>
     </div>
   </div>
 
-  <!-- ── Portal Lightbox Modal ───────────────────────── -->
-  <div id="portalLightbox" style="display:none; position:fixed; inset:0; z-index:99999; background:rgba(0,0,0,0.92); backdrop-filter:blur(6px); align-items:center; justify-content:center; flex-direction:column;">
-    <button id="plbClose" title="Close (Esc)" style="position:absolute; top:20px; right:24px; width:40px; height:40px; border-radius:50%; background:rgba(255,255,255,0.18); border:1px solid rgba(255,255,255,0.3); color:#fff; font-size:22px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:background 0.2s;">✕</button>
-    <button id="plbPrev" title="Previous" style="position:absolute; top:50%; left:20px; transform:translateY(-50%); width:44px; height:44px; border-radius:50%; background:rgba(255,255,255,0.18); border:1px solid rgba(255,255,255,0.3); color:#fff; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:background 0.2s;">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+  <!-- ── Portal Lightbox Modal ────────────────────────────────────── -->
+  <div id="portalLightbox" style="display:none; position:fixed; inset:0; z-index:99999; background:rgba(15,28,41,0.92); backdrop-filter:blur(6px); align-items:center; justify-content:center; flex-direction:column;">
+    <button id="plbClose" title="Close (Esc)" style="position:absolute; top:20px; right:24px; width:40px; height:40px; border-radius:50%; background:rgba(255,255,255,0.14); border:1px solid rgba(255,255,255,0.28); color:#fff; font-size:20px; cursor:pointer; display:flex; align-items:center; justify-content:center;">&times;</button>
+    <button id="plbPrev" title="Previous" style="position:absolute; top:50%; left:20px; transform:translateY(-50%); width:42px; height:42px; border-radius:50%; background:rgba(255,255,255,0.14); border:1px solid rgba(255,255,255,0.28); color:#fff; cursor:pointer; display:flex; align-items:center; justify-content:center;">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg>
     </button>
-    <img id="plbImg" src="" alt="" style="max-width:90vw; max-height:80vh; border-radius:12px; object-fit:contain; box-shadow:0 20px 60px rgba(0,0,0,0.7); transition:transform 0.25s ease;">
-    <button id="plbNext" title="Next" style="position:absolute; top:50%; right:20px; transform:translateY(-50%); width:44px; height:44px; border-radius:50%; background:rgba(255,255,255,0.18); border:1px solid rgba(255,255,255,0.3); color:#fff; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:background 0.2s;">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+    <img id="plbImg" src="" alt="" style="max-width:90vw; max-height:80vh; border-radius:10px; object-fit:contain; box-shadow:0 20px 60px rgba(0,0,0,0.6);">
+    <button id="plbNext" title="Next" style="position:absolute; top:50%; right:20px; transform:translateY(-50%); width:42px; height:42px; border-radius:50%; background:rgba(255,255,255,0.14); border:1px solid rgba(255,255,255,0.28); color:#fff; cursor:pointer; display:flex; align-items:center; justify-content:center;">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
     </button>
-    <div id="plbCounter" style="position:absolute; top:24px; left:50%; transform:translateX(-50%); color:rgba(255,255,255,0.7); font-size:0.85rem; font-weight:600; letter-spacing:0.05em;"></div>
-    <div id="plbCaption" style="margin-top:16px; background:rgba(255,255,255,0.15); backdrop-filter:blur(8px); color:#fff; font-size:0.9rem; font-weight:600; padding:8px 20px; border-radius:20px; border:1px solid rgba(255,255,255,0.2); max-width:80vw; text-align:center;"></div>
+    <div id="plbCounter" style="position:absolute; top:24px; left:50%; transform:translateX(-50%); color:rgba(255,255,255,0.75); font-size:13px; font-weight:600; font-variant-numeric:tabular-nums;"></div>
+    <div id="plbCaption" style="margin-top:16px; background:rgba(255,255,255,0.14); color:#fff; font-size:13px; font-weight:500; padding:7px 18px; border-radius:999px; border:1px solid rgba(255,255,255,0.2); max-width:80vw; text-align:center;"></div>
   </div>
 
-  <script type="module" src="/portal/modules/mentor-app.js"></script>
-  <div class="cc-bottom-waves" id="mentorBottomWaves" data-para-waves="club-bottom" data-para-size="bottom"></div>
+  <script>
+    (function () {
+      const clubName = localStorage.getItem('cc_clubName') || localStorage.getItem('cc_clubId') || '';
+      const mentorName = localStorage.getItem('cc_mentorName') || 'Faculty Mentor';
+      const clubMetaEl = document.getElementById('railClubMeta');
+      const mentorNameEl = document.getElementById('railMentorName');
+      const mentorInitEl = document.getElementById('railMentorInitials');
+      if (clubMetaEl && clubName) clubMetaEl.textContent = `${clubName} Club`;
+      if (mentorNameEl) mentorNameEl.textContent = mentorName;
+      if (mentorInitEl) {
+        const clean = mentorName.replace(/^(ms|mrs|mr|dr|prof|miss)\.?\s*/i, '').trim();
+        const parts = clean.split(/\s+/).filter(Boolean);
+        mentorInitEl.textContent = parts.length >= 2
+          ? (parts[0][0] + parts[1][0]).toUpperCase()
+          : (clean.slice(0, 2) || 'FM').toUpperCase();
+      }
+
+      const dateEl = document.getElementById('topbarDate');
+      if (dateEl) {
+        dateEl.textContent = new Date().toLocaleDateString('en-IN', {
+          weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+        });
+      }
+
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebarBackdrop');
+      const openNav = () => { sidebar?.classList.add('is-open'); backdrop?.classList.add('is-open'); };
+      const closeNav = () => { sidebar?.classList.remove('is-open'); backdrop?.classList.remove('is-open'); };
+      document.getElementById('mobileNavBtn')?.addEventListener('click', openNav);
+      document.getElementById('sidebarCloseBtn')?.addEventListener('click', closeNav);
+      backdrop?.addEventListener('click', closeNav);
+
+      const TITLE_MAP = {
+        dashTabOverview: 'Overview',
+        dashTabCalendar: 'Calendar & Attendance',
+        dashTabMembers: 'Members & Leadership',
+        dashTabActivities: 'Activities & Gallery',
+        dashTabTasks: 'Tasks & Polls',
+        dashTabMessages: 'Messages',
+        dashTabResources: 'Resources'
+      };
+      const titleEl = document.getElementById('topbarSectionTitle');
+      const syncTitle = () => {
+        const active = document.querySelector('#sidebarNav .dash-tab-btn.is-active');
+        if (active && titleEl && TITLE_MAP[active.id]) {
+          titleEl.textContent = TITLE_MAP[active.id];
+        }
+      };
+      const nav = document.getElementById('sidebarNav');
+      if (nav) {
+        nav.addEventListener('click', (e) => {
+          if (e.target.closest('.dash-tab-btn')) {
+            closeNav();
+            requestAnimationFrame(syncTitle);
+          }
+        });
+        new MutationObserver(syncTitle).observe(nav, { attributes: true, subtree: true, attributeFilter: ['class'] });
+      }
+
+      document.getElementById('quickAttBtn')?.addEventListener('click', () => {
+        window.switchDashSection?.('calendar');
+        setTimeout(() => document.getElementById('openCreateAttDrawerBtn')?.click(), 60);
+      });
+      document.getElementById('quickTaskBtn')?.addEventListener('click', () => {
+        window.switchDashSection?.('tasks');
+        setTimeout(() => document.getElementById('openAssignTaskBtn')?.click(), 60);
+      });
+      document.getElementById('quickActBtn')?.addEventListener('click', () => {
+        window.switchDashSection?.('activities');
+        setTimeout(() => document.getElementById('openCreateActDrawerBtn')?.click(), 60);
+      });
+
+      const rosterBody = document.getElementById('memberRosterBody');
+      const leaderMetaEl = document.getElementById('memLeaderMeta');
+      const syncMemberMeta = () => {
+        if (!rosterBody || !leaderMetaEl) return;
+        const activeRows = Array.from(rosterBody.querySelectorAll('tr')).filter(r => r.querySelector('.member-name') && !r.classList.contains('is-revoked'));
+        const leaders = activeRows.filter(r => r.querySelector('.role-president, .role-vice_president')).length;
+        const signedIn = activeRows.filter(r => r.querySelector('.status-dot.is-active')).length;
+        leaderMetaEl.textContent = activeRows.length ? ` · ${leaders} leadership · ${signedIn} signed in` : '';
+      };
+      if (rosterBody) {
+        new MutationObserver(syncMemberMeta).observe(rosterBody, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+      }
+
+      const memTabs = document.querySelectorAll('.mem-subtab');
+      const memPanes = {
+        roster: document.getElementById('memPaneRoster'),
+        applications: document.getElementById('memPaneApplications'),
+        badges: document.getElementById('memPaneBadges')
+      };
+      const addMemberBtn = document.getElementById('openAddDrawerBtn');
+      const awardBadgeBtn = document.getElementById('openAwardBadgeBtn');
+      memTabs.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.memTab;
+          memTabs.forEach(b => {
+            const on = b === btn;
+            b.classList.toggle('is-active', on);
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
+          });
+          Object.entries(memPanes).forEach(([k, el]) => {
+            el?.classList.toggle('is-active', k === target);
+          });
+          if (awardBadgeBtn) awardBadgeBtn.style.display = target === 'badges' ? 'inline-flex' : 'none';
+          if (addMemberBtn) addMemberBtn.style.display = target === 'roster' ? 'inline-flex' : 'none';
+        });
+      });
+    })();
+  </script>
+  <script type="module" src="/js/mentor/dashboard.js"></script>
   <script src="/nav-previews.js"></script>
   <script src="/page-transitions.js"></script>
 </body>

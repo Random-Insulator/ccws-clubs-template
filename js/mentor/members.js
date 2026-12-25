@@ -112,7 +112,7 @@ export async function loadMembers() {
     if (badgeEl) badgeEl.textContent = `${activeCount} active`;
     renderMembersTable();
   } catch (err) {
-    if (tbody) tbody.innerHTML = `<tr><td colspan="8"><div class="empty-state">${escHtml(err.message)}</div></td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state">${escHtml(err.message)}</div></td></tr>`;
   }
 }
 
@@ -134,12 +134,12 @@ export function renderMembersTable() {
   });
 
   if (!allMembers.length) {
-    tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state">No club members added yet. Click "+ Add Member" to add students.</div></td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state">No club members added yet. Click "+ Add Member" to add students.</div></td></tr>';
     return;
   }
 
   if (!filtered.length) {
-    tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state">No members match your current search or filter.</div></td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state">No members match your current search or filter.</div></td></tr>';
     return;
   }
 
@@ -150,29 +150,33 @@ export function renderMembersTable() {
     const initials = getInitials(m.name, m.enrollmentNo);
     const gradeSec = (m.grade || m.section)
       ? `${m.grade ? 'Grade ' + m.grade : ''}${m.grade && m.section ? ' · ' : ''}${m.section ? m.section : ''}`
-      : '—';
+      : '';
+    const subMeta = [m.enrollmentNo, gradeSec].filter(Boolean).join('  ·  ');
 
     let dotClass = 'is-pending';
-    let statusLabel = 'Not signed in yet';
+    let statusLabel = 'Invited';
     if (isRevoked) {
       dotClass = 'is-revoked';
       statusLabel = 'Revoked';
     } else if (m.lastLoginAt) {
       dotClass = 'is-active';
       const dt = new Date(m.lastLoginAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-      statusLabel = `Active (${dt})`;
+      statusLabel = `Active · ${dt}`;
     }
 
     const attPct = m.attendancePct;
     const attText = attPct !== null && attPct !== undefined
       ? `${attPct}%`
       : '—';
-    const attColor = attPct === null || attPct === undefined
-      ? '#64748B'
-      : attPct >= 75 ? '#166534' : attPct >= 50 ? '#B45309' : '#991B1B';
-    const attBg = attPct === null || attPct === undefined
-      ? '#F1F5F9'
-      : attPct >= 75 ? '#DCFCE7' : attPct >= 50 ? '#FEF3C7' : '#FEE2E2';
+    const attTone = attPct === null || attPct === undefined
+      ? 'is-empty'
+      : attPct >= 75 ? 'is-good' : attPct >= 50 ? 'is-mid' : 'is-low';
+
+    const houseRaw = String(m.house || '').trim();
+    const houseSlug = houseRaw.toLowerCase();
+    const houseHtml = houseRaw
+      ? `<span class="house-readonly" data-house="${escHtml(houseSlug)}" title="Assigned by school admin"><span class="house-dot"></span>${escHtml(houseRaw)}</span>`
+      : `<span class="house-readonly is-unassigned" title="Assigned by school admin">—</span>`;
 
     const encId = encodeURIComponent(m.enrollmentNo);
     return `
@@ -180,31 +184,21 @@ export function renderMembersTable() {
         <td>
           <div class="member-cell">
             <span class="member-avatar">${escHtml(initials)}</span>
-            <span class="member-name">${escHtml(displayName)}</span>
+            <div class="member-info">
+              <span class="member-name">${escHtml(displayName)}</span>
+              <span class="member-sub">${escHtml(subMeta)}</span>
+            </div>
           </div>
         </td>
-        <td><span class="enroll-mono">${escHtml(m.enrollmentNo)}</span></td>
-        <td><span class="grade-text">${escHtml(gradeSec)}</span></td>
+        <td>${houseHtml}</td>
+        <td>
+          <span class="att-figure ${attTone}" title="${m.attendanceMarked ? `${m.attendancePresent}/${m.attendanceMarked} sessions` : 'No submitted sessions yet'}">${escHtml(attText)}</span>
+        </td>
         <td>
           <span class="status-dot-wrap">
             <span class="status-dot ${dotClass}"></span>
             <span>${escHtml(statusLabel)}</span>
           </span>
-        </td>
-        <td>
-          <span title="${m.attendanceMarked ? `${m.attendancePresent}/${m.attendanceMarked} sessions` : 'No submitted sessions yet'}" style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:0.76rem;font-weight:800;background:${attBg};color:${attColor};">${escHtml(attText)}</span>
-        </td>
-        <td>
-          <select
-            class="house-pill-select"
-            aria-label="House for ${escHtml(displayName)}"
-            onchange="onHouseSelectChange(this, '${encId}', '${escHtml(m.house || '')}')"
-            ${isRevoked ? 'disabled' : ''}
-            style="padding:4px 8px;border:1px solid #CBD5E1;border-radius:999px;font-size:0.75rem;font-weight:700;background:#F8FAFC;color:#1B2A3A;cursor:pointer;"
-          >
-            <option value="" ${!m.house ? 'selected' : ''}>Unassigned</option>
-            ${configuredHouses.map(h => `<option value="${escHtml(h)}" ${m.house === h ? 'selected' : ''}>${escHtml(h)}</option>`).join('')}
-          </select>
         </td>
         <td>
           <select
@@ -237,26 +231,8 @@ export function renderMembersTable() {
   });
 }
 
-export async function onHouseSelectChange(selectEl, encId, previousHouse) {
-  const nextHouse = selectEl.value;
-  if (nextHouse === previousHouse) return;
-  try {
-    const d = await apiRequest(`/api/mentor/members/${encId}/house`, {
-      authScope: 'mentor',
-      method: 'PUT',
-      body: { house: nextHouse },
-      autoRedirectOn401: true
-    });
-    const resolved = d?.member?.house || nextHouse;
-    const all = (appStore.get().rosterCache || []).map(m =>
-      encodeURIComponent(m.enrollmentNo) === encId ? { ...m, house: resolved } : m
-    );
-    appStore.set({ rosterCache: all });
-    showToast({ title: 'House updated', subtitle: `${decodeURIComponent(encId)} -> ${resolved || 'Unassigned'}` });
-  } catch (err) {
-    selectEl.value = previousHouse || '';
-    showToast({ title: 'Could not update house', subtitle: err.message, isError: true });
-  }
+export async function onHouseSelectChange() {
+  showToast({ title: 'Admin only', subtitle: 'Only school administrators can assign or change student houses.', isError: true });
 }
 
 export async function onRoleSelectChange(selectEl, encId, previousRole) {

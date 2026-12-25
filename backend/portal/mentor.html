@@ -3,553 +3,880 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mentor Login — CambridgeClubs</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Syne:wght@600;700;800&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
-  <link rel="icon" href="/images/favicon.jpg" type="image/jpeg">
-  <link rel="stylesheet" href="/portal/portal-theme.css">
-  <link rel="stylesheet" href="/parabolic-motion.css">
+  <meta name="theme-color" content="#0f1c29" />
+  <title>Mentor Login — CCWS Clubs</title>
+  <link rel="icon" href="/images/favicon.jpg" type="image/jpeg" />
+  <link rel="stylesheet" href="/parabolic-motion.css" />
+
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    @font-face {
+      font-family: 'Champ';
+      src: url('/fonts/Champ-ExtraBold.woff') format('woff');
+      font-weight: 700 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: 'Degular';
+      src: url('/fonts/Degular-Bold.woff2') format('woff2');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: 'Hello Organichand';
+      src: url('/fonts/HelloOrganichand.woff2') format('woff2');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg: #f8f7f3;
+      --bg-soft: #efede5;
+      --ink: #0f1c29;
+      --navy: #0f1c29;
+      --muted: #475569;
+      --crimson: #8b1d2c;
+      --gold: #c99a2e;
+      --gold-ink: #87630e;
+      --line: rgba(15, 28, 41, 0.12);
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    ::selection {
+      background: var(--gold);
+      color: var(--ink);
+    }
 
     html, body {
-      height: 100%;
-      min-height: 100vh;
+      min-height: 100%;
     }
 
     body {
-      font-family: 'DM Sans', sans-serif;
-      background: #5A390C;
-      display: flex;
-      overflow: hidden;
-    }
-
-    /* ─── LEFT PANEL ─────────────────────────────────── */
-    .left-panel {
-      flex: 1;
-      background: linear-gradient(145deg, #3a2204 0%, #6B4219 40%, #8F5B27 75%, #c17d17 100%);
-      position: relative;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100dvh;
+      overflow-x: hidden;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 60px 48px;
-      overflow: hidden;
-      min-height: 100vh;
     }
 
-    .logo-ring {
-      width: 140px; height: 140px;
-      border-radius: 50%;
-      border: 2px solid rgba(255,255,255,0.15);
+    .mt-topbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 50;
       display: flex;
       align-items: center;
-      justify-content: center;
-      position: relative;
-      margin-bottom: 36px;
-    }
-
-    .logo-ring img {
-      width: 102px; height: 102px;
-      border-radius: 50%;
-      background: #ffffff;
-      padding: 11px;
-      object-fit: contain;
-      box-shadow: 0 12px 40px rgba(0,0,0,0.3);
-    }
-
-    .left-title {
-      font-family: 'Syne', sans-serif;
-      font-size: clamp(2rem, 3.5vw, 2.8rem);
-      font-weight: 800;
-      color: #fff;
-      text-align: center;
-      line-height: 1.1;
-      letter-spacing: -1px;
-      margin-bottom: 12px;
-    }
-
-    .left-subtitle {
-      font-size: 0.95rem;
-      color: rgba(255,255,255,0.72);
-      text-align: center;
-      line-height: 1.65;
-      max-width: 320px;
-      margin-bottom: 24px;
-    }
-
-    /* Feature list */
-    .features {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      width: 100%;
-      max-width: 340px;
-    }
-
-    .feature {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      background: rgba(255,255,255,0.06);
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 14px;
-      padding: 14px 18px;
-      backdrop-filter: blur(8px);
-      animation: fadeUp 0.6s ease both;
-    }
-    .feature:nth-child(1) { animation-delay: 0.1s; }
-    .feature:nth-child(2) { animation-delay: 0.2s; }
-    .feature:nth-child(3) { animation-delay: 0.3s; }
-
-    @keyframes fadeUp {
-      from { opacity: 0; transform: translateY(16px); }
-      to   { opacity: 1; transform: translateY(0); }
-    }
-
-    .feature-icon {
-      width: 38px; height: 38px;
-      border-radius: 10px;
-      background: rgba(246, 187, 105, 0.18);
-      display: flex; align-items: center; justify-content: center;
-      flex-shrink: 0;
-    }
-
-    .feature-text strong {
-      display: block;
-      font-size: 0.88rem;
-      font-weight: 700;
-      color: rgba(255,255,255,0.9);
-      margin-bottom: 2px;
-    }
-
-    .feature-text span {
-      font-size: 0.78rem;
-      color: rgba(255,255,255,0.45);
-      line-height: 1.4;
-    }
-
-    /* Bottom credit */
-    .left-footer {
-      position: absolute;
-      bottom: 28px;
-      left: 0; right: 0;
-      text-align: center;
-      font-size: 0.72rem;
-      color: rgba(255,255,255,0.2);
-      letter-spacing: 0.05em;
-    }
-
-    /* ─── RIGHT PANEL ─────────────────────────────────── */
-    .right-panel {
-      width: 480px;
-      flex-shrink: 0;
-      background: #FFFDFB;
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
-      justify-content: center;
-      padding: 56px 48px;
-      position: relative;
-      overflow: hidden;
-      min-height: 100vh;
-    }
-
-    /* Subtle warm gradient overlay */
-    .right-panel::before {
-      content: '';
-      position: absolute;
-      top: -120px; right: -80px;
-      width: 300px; height: 300px;
-      background: radial-gradient(circle, rgba(246, 187, 105, 0.18) 0%, transparent 70%);
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px clamp(18px, 4vw, 44px);
       pointer-events: none;
     }
 
-    .right-panel::after {
-      content: '';
-      position: absolute;
-      bottom: -80px; left: -60px;
-      width: 240px; height: 240px;
-      background: radial-gradient(circle, rgba(224, 32, 32, 0.06) 0%, transparent 70%);
-      pointer-events: none;
+    .mt-topbar > * {
+      pointer-events: auto;
     }
 
-    /* Back link */
-    .back-link {
+    .mt-brand-pill {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      color: #7a5426;
+      gap: 10px;
+      padding: 8px 16px 8px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.3);
       text-decoration: none;
-      margin-bottom: 44px;
+      color: var(--ink);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.16);
+      transition: transform 240ms var(--ease-spring);
+    }
+
+    .mt-brand-pill:hover {
+      transform: translateY(-2px);
+    }
+
+    .mt-brand-pill img {
+      width: 26px;
+      height: 30px;
+      object-fit: contain;
+    }
+
+    .mt-brand-word {
+      font-family: 'Champ', sans-serif;
+      font-size: 13.5px;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      line-height: 1;
+    }
+
+    .mt-brand-word span {
+      font-family: 'Hello Organichand', Georgia, serif;
+      font-size: 1.25em;
+      font-weight: 400;
+      color: var(--crimson);
+      margin-left: 3px;
+    }
+
+    .mt-shell {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      min-height: 100dvh;
+    }
+
+    /* ── Left Deep Oxford Navy Celestial Orrery Stage ── */
+    .mt-stage {
       position: relative;
-      z-index: 1;
-      transition: color 0.2s;
-      width: fit-content;
+      background: radial-gradient(ellipse 100% 90% at 45% 42%, #1e3347 0%, #0f1c29 68%, #09121b 100%);
+      color: #f8f7f3;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 104px clamp(24px, 4.5vw, 60px) 60px;
     }
-    .back-link:hover { color: #2D1D05; }
-    .back-link svg { transition: transform 0.2s; }
-    .back-link:hover svg { transform: translateX(-3px); }
 
-    .form-wrap {
+    .mt-stage::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse 80% 80% at 50% 45%, transparent 45%, rgba(6, 12, 18, 0.45) 100%);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    #mtCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .mt-orrery {
       position: relative;
-      z-index: 1;
-      animation: slideInRight 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+      z-index: 4;
+      width: min(360px, 84%);
+      aspect-ratio: 1 / 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: dialEnter 900ms var(--ease-spring) 120ms both;
     }
 
-    @keyframes slideInRight {
-      from { opacity: 0; transform: translateX(24px); }
-      to   { opacity: 1; transform: translateX(0); }
+    .mt-dial-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
     }
 
-    .form-eyebrow {
-      font-size: 0.72rem;
-      font-weight: 800;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: #e02020;
+    .mt-dial-outer {
+      transform-origin: 180px 180px;
+      animation: slowSpin 48s linear infinite;
+    }
+
+    .mt-dial-inner {
+      transform-origin: 180px 180px;
+      animation: slowSpinRev 32s linear infinite;
+    }
+
+    .mt-dial-tick {
+      stroke: rgba(201, 154, 46, 0.24);
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      transition: stroke 260ms ease, stroke-width 260ms var(--ease-spring);
+    }
+
+    .mt-dial-tick.is-lit {
+      stroke: #f0c96a;
+      stroke-width: 3.4;
+    }
+
+    .mt-seal-core {
+      position: relative;
+      z-index: 5;
+      width: 204px;
+      height: 204px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 38% 30%, rgba(255, 255, 255, 0.13), rgba(248, 247, 243, 0.04) 72%);
+      border: 1.5px solid rgba(201, 154, 46, 0.56);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      box-shadow:
+        0 26px 64px rgba(0, 0, 0, 0.48),
+        inset 0 0 0 8px rgba(15, 28, 41, 0.25),
+        inset 0 0 0 9px rgba(201, 154, 46, 0.22);
+      transition: transform 420ms var(--ease-spring), border-color 300ms ease, box-shadow 300ms ease;
+    }
+
+    .mt-seal-core.is-unlock {
+      transform: scale(1.09) rotate(360deg);
+      border-color: #f0c96a;
+      box-shadow:
+        0 30px 72px rgba(201, 154, 46, 0.28),
+        inset 0 0 0 8px rgba(15, 28, 41, 0.2),
+        inset 0 0 0 9px rgba(240, 201, 106, 0.55);
+    }
+
+    .mt-seal-core.is-bump {
+      animation: sealBump 460ms var(--ease-spring);
+    }
+
+    .mt-seal-crest {
+      width: 44px;
+      height: 50px;
+      object-fit: contain;
+      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35));
       margin-bottom: 10px;
     }
 
-    h1 {
-      font-family: 'Syne', sans-serif;
-      font-size: 2.1rem;
-      font-weight: 800;
-      letter-spacing: -0.7px;
-      color: #1a1a1a;
-      margin-bottom: 6px;
-      line-height: 1.1;
+    .mt-seal-club {
+      font-family: 'Champ', sans-serif;
+      font-size: 1.35rem;
+      font-weight: 900;
+      letter-spacing: -0.025em;
+      color: #ffffff;
+      line-height: 1.05;
     }
 
-    .subtitle {
-      color: #8a6035;
-      font-size: 0.93rem;
-      margin-bottom: 36px;
-      line-height: 1.55;
+    .mt-seal-mentor {
+      font-family: 'Hello Organichand', Georgia, serif;
+      font-size: 1.45rem;
+      color: #f0c96a;
+      line-height: 1.08;
+      margin-top: 4px;
     }
 
-    /* Form */
-    .form-group {
-      margin-bottom: 22px;
-    }
-
-    label {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.75rem;
-      font-weight: 800;
-      color: #5A390C;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      margin-bottom: 9px;
-    }
-
-    .field-wrap {
+    .mt-stage-caption {
       position: relative;
+      z-index: 5;
+      margin-top: 28px;
+      text-align: center;
+      font-family: 'Hello Organichand', Georgia, serif;
+      font-size: clamp(1.65rem, 2.5vw, 2.1rem);
+      color: #f8f7f3;
+      animation: fadeUp 760ms var(--ease-out) 300ms both;
     }
 
-    .field-icon {
+    .mt-stage-caption span {
+      color: #f0c96a;
+    }
+
+    .mt-edge-wave {
       position: absolute;
-      left: 16px;
-      top: 50%;
-      transform: translateY(-50%);
-      color: #b08d66;
+      top: 0;
+      bottom: 0;
+      right: -1px;
+      width: 58px;
+      height: 100%;
+      z-index: 6;
       pointer-events: none;
     }
 
-    .input-field {
+    /* ── Right Warm Parchment Login Panel ── */
+    .mt-auth {
+      position: relative;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 104px clamp(24px, 5vw, 68px) 56px;
+      overflow-y: auto;
+    }
+
+    .mt-auth-inner {
+      width: min(440px, 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .mt-head {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .mt-title {
+      font-family: 'Champ', 'DM Sans', sans-serif;
+      font-size: clamp(2.4rem, 4.2vw, 3.45rem);
+      font-weight: 900;
+      line-height: 0.96;
+      letter-spacing: -0.04em;
+      color: var(--ink);
+    }
+
+    .mt-title-mask {
+      display: inline-block;
+      overflow: hidden;
+      vertical-align: bottom;
+      padding-bottom: 0.14em;
+      margin-bottom: -0.14em;
+    }
+
+    .mt-title-mask > span {
+      display: inline-block;
+      animation: riseMask 760ms var(--ease-out) 100ms both;
+    }
+
+    .mt-title em {
+      font-family: 'Hello Organichand', Georgia, serif;
+      font-style: normal;
+      font-weight: 400;
+      color: var(--gold-ink);
+      font-size: 1.1em;
+    }
+
+    .mt-subtitle {
+      font-size: 0.96rem;
+      line-height: 1.5;
+      color: var(--muted);
+      max-width: 40ch;
+      animation: fadeUp 720ms var(--ease-out) 220ms both;
+    }
+
+    .mt-form {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      animation: fadeUp 760ms var(--ease-out) 280ms both;
+    }
+
+    .mt-field {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .mt-label {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .mt-input-wrap {
+      position: relative;
+    }
+
+    .mt-input,
+    .mt-select {
       width: 100%;
-      padding: 14px 16px 14px 46px;
-      background: #F5EFE6;
-      border: 1.5px solid transparent;
+      padding: 14px 16px;
       border-radius: 14px;
-      color: #1a1a1a;
-      font-family: 'DM Sans', sans-serif;
-      font-size: 0.95rem;
-      font-weight: 500;
-      outline: none;
-      transition: all 0.22s ease;
+      border: 1.5px solid rgba(15, 28, 41, 0.15);
+      background: #ffffff;
+      font-family: inherit;
+      font-size: 0.96rem;
+      font-weight: 600;
+      color: var(--ink);
+      caret-color: var(--gold-ink);
+      transition: border-color 180ms ease, box-shadow 180ms ease, transform 200ms var(--ease-spring);
       appearance: none;
     }
 
-    select.input-field {
+    .mt-select {
       cursor: pointer;
       padding-right: 44px;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236B4219' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%230f1c29' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
       background-repeat: no-repeat;
       background-position: right 16px center;
     }
 
-    select.input-field option {
-      background: #FFFDFB;
-      color: #1a1a1a;
+    .mt-input::placeholder {
+      color: #64748b;
+      opacity: 1;
     }
 
-    .input-field:focus {
-      background: #fff;
-      border-color: #c17d17;
-      box-shadow: 0 0 0 4px rgba(193, 125, 23, 0.14);
+    .mt-input:focus,
+    .mt-select:focus {
+      outline: none;
+      border-color: var(--gold-ink);
+      box-shadow: 0 0 0 4px rgba(184, 140, 40, 0.18);
+      transform: translateY(-1px);
     }
 
-    .input-field::placeholder { color: #b8956a; }
+    .mt-input-pw {
+      padding-right: 52px;
+    }
 
-    /* Submit Button */
-    .submit-btn {
-      width: 100%;
-      padding: 16px;
-      background: #2D1D05;
+    .mt-pw-toggle {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
       border: none;
-      border-radius: 14px;
-      color: #FFFDFB;
-      font-family: 'DM Sans', sans-serif;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 160ms ease, color 160ms ease;
+    }
+
+    .mt-pw-toggle:hover {
+      background: var(--bg-soft);
+      color: var(--ink);
+    }
+
+    .mt-pw-toggle:focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
+
+    .mt-meter-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .mt-submit {
+      position: relative;
+      margin-top: 6px;
+      width: 100%;
+      padding: 16px 26px;
+      border-radius: 999px;
+      border: none;
+      background: var(--navy);
+      color: #f8f7f3;
+      font-family: inherit;
       font-size: 1rem;
       font-weight: 700;
       cursor: pointer;
-      position: relative;
       overflow: hidden;
-      transition: all 0.22s ease;
-      box-shadow: 0 8px 24px rgba(45, 29, 5, 0.22);
-      margin-top: 4px;
-      letter-spacing: 0.01em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      box-shadow: 0 14px 32px rgba(15, 28, 41, 0.24);
+      transition: transform 240ms var(--ease-spring), box-shadow 240ms var(--ease-out);
     }
 
-    .submit-btn::before {
+    .mt-submit::before {
       content: '';
       position: absolute;
-      top: 0; left: -120%;
-      width: 70%; height: 100%;
-      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.18), transparent);
-      animation: shimmer 3.5s infinite;
+      inset: 0;
+      background: var(--crimson);
+      transform: translateY(102%);
+      border-radius: 999px;
+      transition: transform 340ms var(--ease-out);
+      z-index: 0;
     }
 
-    @keyframes shimmer {
-      0%   { left: -120%; }
-      40%, 100% { left: 130%; }
+    .mt-submit:hover::before,
+    .mt-submit:focus-visible::before {
+      transform: translateY(0%);
     }
 
-    .submit-btn .btn-inner {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
+    .mt-submit:active {
+      transform: scale(0.97);
     }
 
-    .submit-btn .btn-arrow {
+    .mt-submit:disabled {
+      opacity: 0.7;
+      cursor: wait;
+    }
+
+    .mt-submit > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    .mt-submit .btn-inner {
       display: inline-flex;
-      transition: transform 0.22s ease;
-    }
-
-    .submit-btn:hover .btn-arrow {
-      transform: translateX(4px);
-    }
-
-    .submit-btn:hover {
-      background: #422A08;
-      transform: translateY(-2px);
-      box-shadow: 0 14px 32px rgba(45, 29, 5, 0.3);
-    }
-
-    .submit-btn:active { transform: translateY(0); box-shadow: 0 4px 12px rgba(45, 29, 5, 0.2); }
-    .submit-btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; box-shadow: none; }
-
-    /* Error */
-    .error-msg {
-      display: none;
       align-items: center;
       gap: 10px;
-      color: #b91c1c;
+    }
+
+    .mt-submit svg {
+      transition: transform 240ms var(--ease-spring);
+    }
+
+    .mt-submit:hover svg {
+      transform: translateX(5px);
+    }
+
+    .mt-submit:focus-visible {
+      outline: 3px solid var(--gold-ink);
+      outline-offset: 4px;
+    }
+
+    .error-msg {
+      padding: 12px 15px;
+      border-radius: 12px;
       font-size: 0.88rem;
       font-weight: 600;
-      margin-top: 16px;
-      padding: 13px 16px;
-      background: rgba(254, 226, 226, 0.9);
-      border: 1px solid #fca5a5;
-      border-radius: 12px;
-      line-height: 1.4;
+      background: #fef2f2;
+      border: 1px solid rgba(185, 28, 28, 0.24);
+      color: #991b1b;
+      display: none;
+      align-items: center;
+      gap: 9px;
     }
-    .error-msg.show { display: flex; }
 
-    /* Divider */
-    .divider {
+    .error-msg.show {
+      display: flex;
+    }
+
+    .mt-foot {
       display: flex;
       align-items: center;
-      gap: 14px;
-      margin: 28px 0 0;
-    }
-    .divider-line { flex: 1; height: 1px; background: rgba(90, 57, 12, 0.1); }
-    .divider-text { font-size: 0.78rem; color: #b08d66; font-weight: 500; white-space: nowrap; }
-
-    /* Trust badges */
-    .trust-row {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 20px;
-      margin-top: 22px;
-      padding-top: 22px;
-      border-top: 1px solid rgba(90, 57, 12, 0.07);
-    }
-    .trust-item {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 0.72rem;
-      color: #b08d66;
-      font-weight: 600;
-    }
-    .trust-item svg { color: #c17d17; }
-
-    /* ── Mobile ── */
-    @media (max-width: 860px) {
-      body { flex-direction: column; overflow: auto; }
-      .left-panel { min-height: auto; padding: 36px 24px 32px; flex: none; }
-      .logo-ring { width: 104px; height: 104px; margin-bottom: 20px; }
-      .logo-ring img { width: 76px; height: 76px; padding: 8px; }
-      .left-title { font-size: 1.7rem; }
-      .left-subtitle { display: none; }
-      .right-panel { width: 100%; min-height: auto; padding: 32px 24px 44px; }
-      .back-link { margin-bottom: 28px; }
-      h1 { font-size: 1.7rem; }
-      .features { flex-direction: row; flex-wrap: wrap; gap: 10px; }
-      .feature { flex: 1 1 calc(50% - 5px); padding: 12px 14px; }
-      .left-footer { position: static; margin-top: 24px; }
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      font-size: 0.85rem;
+      color: var(--muted);
     }
 
-    @media (max-width: 480px) {
-      .left-panel { padding: 28px 20px 24px; }
-      .features { display: none; }
-      .right-panel { padding: 28px 20px 40px; }
-      .trust-row { gap: 12px; flex-wrap: wrap; }
-      h1 { font-size: 1.55rem; }
-      .submit-btn { padding: 14px; }
+    .mt-foot a {
+      color: var(--ink);
+      font-weight: 700;
+      text-decoration: none;
+      text-underline-offset: 4px;
+    }
+
+    .mt-foot a:hover {
+      color: var(--crimson);
+      text-decoration: underline;
+    }
+
+    @keyframes slowSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes slowSpinRev { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+    @keyframes dialEnter {
+      from { opacity: 0; transform: scale(0.84) rotate(-18deg); }
+      to { opacity: 1; transform: scale(1) rotate(0deg); }
+    }
+    @keyframes sealBump {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.07); }
+      100% { transform: scale(1); }
+    }
+    @keyframes riseMask {
+      from { opacity: 0; transform: translateY(108%); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 960px) {
+      .mt-shell { grid-template-columns: 1fr; }
+      .mt-edge-wave { display: none; }
+      .mt-stage { padding: 96px 20px 36px; min-height: 360px; }
+      .mt-orrery { width: 240px; }
+      .mt-seal-core { width: 152px; height: 152px; }
+      .mt-auth { padding: 36px 20px 48px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
     }
   </style>
 </head>
 <body>
-
-  <!-- ── LEFT PANEL ─────────────────────────────────── -->
-  <div class="left-panel" data-para-waves="navy" data-para-size="hero">
-    <div class="logo-ring">
-      <img src="/images/favicon.jpg" alt="CCWS Logo" />
-    </div>
-
-    <h2 class="left-title">Mentor Portal</h2>
-
-    <p class="left-subtitle">
-      Upload memories, log activities, and keep your club's page up to date.
-    </p>
-
-    <div class="left-footer">Cambridge Court World School</div>
-  </div>
-
-  <!-- ── RIGHT PANEL ─────────────────────────────────── -->
-  <div class="right-panel">
-    <a href="/explore.html" class="back-link">
-      Back to CambridgeClubs
+  <header class="mt-topbar">
+    <a href="/start.html" class="mt-brand-pill" data-trans-color="#1b2a3a" data-trans-label="Returning to Gateway...">
+      <img src="/images/ccws_badge.png" alt="CCWS Crest" />
+      <span class="mt-brand-word">CCWS<span>Clubs</span></span>
     </a>
+  </header>
 
-    <div class="form-wrap">
-      <h1>Welcome back</h1>
-      <p class="subtitle">Sign in to manage your club's gallery and submit activities for approval.</p>
+  <main class="mt-shell">
+    <section class="mt-stage" id="mtStage" aria-label="Interactive faculty orrery dial">
+      <canvas id="mtCanvas" aria-hidden="true"></canvas>
 
-      <form id="loginForm">
-        <div class="form-group">
-          <label for="clubSelect">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
-            Your Club
-          </label>
-          <div class="field-wrap">
-            <span class="field-icon">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            </span>
-            <select id="clubSelect" class="input-field" name="clubId" required>
-              <option value="" disabled selected>Select your club…</option>
-              <option value="teded">TedEd — Ms. Shipika</option>
-              <option value="robotics">Robotics — Ms. Manpreet</option>
-              <option value="cookery">Cookery — Ms. Chandrika</option>
-              <option value="Theatre">Theatre — Mr. Vikram</option>
-              <option value="eco">Eco — Ms. Chinky &amp; Ms. Swati Mehta</option>
-              <option value="Technocrates">Science — Ms. Tripti &amp; Ms. Nisha</option>
-              <option value="literary">Literary — Ms. Shikha Bedi</option>
-            </select>
-          </div>
-        </div>
+      <div class="mt-orrery">
+        <svg class="mt-dial-svg" viewBox="0 0 360 360" fill="none" aria-hidden="true">
+          <g class="mt-dial-outer">
+            <circle cx="180" cy="180" r="168" stroke="rgba(201,154,46,0.28)" stroke-width="1.2" stroke-dasharray="4 10" />
+            <circle cx="180" cy="12" r="5" fill="#f0c96a" />
+          </g>
+          <g class="mt-dial-inner">
+            <ellipse cx="180" cy="180" rx="146" ry="120" stroke="rgba(248,247,243,0.18)" stroke-width="1.2" />
+            <circle cx="326" cy="180" r="4.2" fill="#c99a2e" />
+          </g>
+          <g id="dialTicks"></g>
+        </svg>
 
-        <div class="form-group">
-          <label for="password">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-            Password
-          </label>
-          <div class="field-wrap">
-            <span class="field-icon">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-            </span>
-            <input type="password" id="password" class="input-field" name="password" placeholder="Enter your password" required autocomplete="current-password" />
-          </div>
-        </div>
-
-        <button type="submit" class="submit-btn" id="loginBtn">
-          <span class="btn-inner">
-            Sign in
-          </span>
-        </button>
-
-        <div class="error-msg" id="errorMsg">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-          <span id="errorText"></span>
-        </div>
-      </form>
-
-      <div class="trust-row">
-        <div class="trust-item">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          Secure login
-        </div>
-        <div class="trust-item">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-          Admin-reviewed
-        </div>
-        <div class="trust-item">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-          Live instantly
+        <div class="mt-seal-core" id="mtSealCore">
+          <img src="/images/ccws_badge.png" alt="" class="mt-seal-crest" />
+          <div class="mt-seal-club" id="mtSealClub">Mentor</div>
+          <div class="mt-seal-mentor" id="mtSealMentor">Select society</div>
         </div>
       </div>
-    </div>
-  </div>
+
+      <p class="mt-stage-caption">Type your key — light up the <span>brass dial.</span></p>
+
+      <svg class="mt-edge-wave" viewBox="0 0 60 900" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M60,0 C8,220 8,680 60,900 L60,0 Z" fill="#f8f7f3" />
+      </svg>
+    </section>
+
+    <section class="mt-auth" aria-label="Mentor Sign In">
+      <div class="mt-auth-inner">
+        <div class="mt-head">
+          <h1 class="mt-title">
+            <span class="mt-title-mask"><span>Welcome <em>back.</em></span></span>
+          </h1>
+          <p class="mt-subtitle">Sign in to manage your society roster, attendance, badges, and studio activities.</p>
+        </div>
+
+        <form class="mt-form" id="loginForm">
+          <div class="mt-field">
+            <label class="mt-label" for="clubSelect">Your club</label>
+            <select id="clubSelect" class="mt-select" name="clubId" required>
+              <option value="" disabled selected>Select your club…</option>
+              <option value="teded" data-club="TedEd" data-mentor="Ms. Shipika">TedEd — Ms. Shipika</option>
+              <option value="robotics" data-club="Robotics" data-mentor="Ms. Manpreet">Robotics — Ms. Manpreet</option>
+              <option value="cookery" data-club="Cookery" data-mentor="Ms. Chandrika">Cookery — Ms. Chandrika</option>
+              <option value="Theatre" data-club="Theatre" data-mentor="Mr. Vikram">Theatre — Mr. Vikram</option>
+              <option value="eco" data-club="Eco" data-mentor="Ms. Chinky &amp; Ms. Swati">Eco — Ms. Chinky &amp; Ms. Swati Mehta</option>
+              <option value="Technocrates" data-club="Science" data-mentor="Ms. Tripti &amp; Ms. Nisha">Science — Ms. Tripti &amp; Ms. Nisha</option>
+              <option value="literary" data-club="Literary" data-mentor="Ms. Shikha Bedi">Literary — Ms. Shikha Bedi</option>
+            </select>
+          </div>
+
+          <div class="mt-field">
+            <label class="mt-label" for="password">Password</label>
+            <div class="mt-input-wrap">
+              <input type="password" id="password" class="mt-input mt-input-pw" name="password" placeholder="Enter your password" autocomplete="current-password" required />
+              <button type="button" class="mt-pw-toggle" id="pwToggle" aria-label="Show password">
+                <svg id="eyeIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+              </button>
+            </div>
+            <div class="mt-meter-row">
+              <span>Dial key engagement</span>
+              <span id="dialCount" style="font-variant-numeric: tabular-nums;">0 / 12</span>
+            </div>
+          </div>
+
+          <button type="submit" class="mt-submit" id="loginBtn">
+            <span class="btn-inner">
+              <span>Sign in</span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </span>
+          </button>
+
+          <div class="error-msg" id="errorMsg" role="alert">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span id="errorText"></span>
+          </div>
+        </form>
+
+        <div class="mt-foot">
+          <span>Cambridge Court World School</span>
+          <a href="/explore.html" data-trans-color="#1b2a3a" data-trans-label="Exploring Societies...">Back to societies &rarr;</a>
+        </div>
+      </div>
+    </section>
+  </main>
 
   <script>
+    (() => {
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const stageEl = document.getElementById('mtStage');
+      const clubSelect = document.getElementById('clubSelect');
+      const pwInput = document.getElementById('password');
+      const pwToggle = document.getElementById('pwToggle');
+      const eyeIcon = document.getElementById('eyeIcon');
+      const sealCore = document.getElementById('mtSealCore');
+      const sealClub = document.getElementById('mtSealClub');
+      const sealMentor = document.getElementById('mtSealMentor');
+      const dialTicksG = document.getElementById('dialTicks');
+      const dialCount = document.getElementById('dialCount');
+
+      const TICK_TOTAL = 24;
+      const ticks = [];
+      for (let i = 0; i < TICK_TOTAL; i++) {
+        const ang = (i / TICK_TOTAL) * Math.PI * 2 - Math.PI / 2;
+        const r1 = 114;
+        const r2 = i % 2 === 0 ? 132 : 126;
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', (180 + Math.cos(ang) * r1).toFixed(1));
+        line.setAttribute('y1', (180 + Math.sin(ang) * r1).toFixed(1));
+        line.setAttribute('x2', (180 + Math.cos(ang) * r2).toFixed(1));
+        line.setAttribute('y2', (180 + Math.sin(ang) * r2).toFixed(1));
+        line.setAttribute('class', 'mt-dial-tick');
+        dialTicksG.appendChild(line);
+        ticks.push(line);
+      }
+
+      let orbitTilt = 0.25;
+      let targetTilt = 0.25;
+
+      clubSelect.addEventListener('change', () => {
+        const opt = clubSelect.options[clubSelect.selectedIndex];
+        if (!opt) return;
+        sealClub.textContent = opt.dataset.club || 'Mentor';
+        sealMentor.textContent = opt.dataset.mentor || '';
+        targetTilt = (clubSelect.selectedIndex * 0.28) - 0.55;
+        sealCore.classList.remove('is-bump');
+        void sealCore.offsetWidth;
+        sealCore.classList.add('is-bump');
+      });
+
+      pwInput.addEventListener('input', () => {
+        const len = Math.min(pwInput.value.length, 12);
+        const litCount = Math.min(TICK_TOTAL, len * 2);
+        ticks.forEach((t, i) => t.classList.toggle('is-lit', i < litCount));
+        dialCount.textContent = `${len} / 12`;
+      });
+
+      pwToggle.addEventListener('click', () => {
+        const show = pwInput.type === 'password';
+        pwInput.type = show ? 'text' : 'password';
+        pwToggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        eyeIcon.innerHTML = show
+          ? '<path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.8 21.8 0 0 1 5.06-5.94"></path><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 7 11 7a21.8 21.8 0 0 1-2.16 3.19"></path><line x1="1" y1="1" x2="23" y2="23"></line>'
+          : '<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path><circle cx="12" cy="12" r="3"></circle>';
+      });
+
+      const canvas = document.getElementById('mtCanvas');
+      const ctx = canvas.getContext('2d');
+      let w = 0, h = 0, dpr = 1, time = 0, mx = 0, my = 0;
+      const stars = [];
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const r = stageEl.getBoundingClientRect();
+        w = r.width;
+        h = r.height;
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        stars.length = 0;
+        for (let i = 0; i < 42; i++) {
+          stars.push({
+            x: Math.random() * w,
+            y: Math.random() * h,
+            r: 0.9 + Math.random() * 1.9,
+            phase: Math.random() * Math.PI * 2,
+            spd: 0.015 + Math.random() * 0.025
+          });
+        }
+      }
+
+      if (!reduced && stageEl) {
+        stageEl.addEventListener('pointermove', (e) => {
+          const r = stageEl.getBoundingClientRect();
+          mx = ((e.clientX - r.left) / r.width - 0.5) * 28;
+          my = ((e.clientY - r.top) / r.height - 0.5) * 20;
+        }, { passive: true });
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, w, h);
+        stars.forEach((s) => {
+          if (!reduced) s.phase += s.spd;
+          const alpha = 0.2 + (Math.sin(s.phase) * 0.5 + 0.5) * 0.55;
+          ctx.fillStyle = s.r > 2 ? `rgba(240, 201, 106, ${alpha.toFixed(2)})` : `rgba(248, 247, 243, ${(alpha * 0.7).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(s.x + mx * (s.r * 0.16), s.y + my * (s.r * 0.16), s.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        const cx = w / 2 + mx * 0.35;
+        const cy = h / 2 + my * 0.25;
+        for (let k = 0; k < 3; k++) {
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(orbitTilt + k * 0.52 + Math.sin(time * 0.25 + k) * 0.06);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, w * (0.34 + k * 0.11), h * (0.14 + k * 0.05), 0, 0, Math.PI * 2);
+          ctx.strokeStyle = k === 1
+            ? 'rgba(201, 154, 46, 0.22)'
+            : k === 2
+              ? 'rgba(139, 29, 44, 0.24)'
+              : 'rgba(248, 247, 243, 0.12)';
+          ctx.lineWidth = 1.25;
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      let raf = 0;
+      function tick() {
+        if (document.hidden) { raf = 0; return; }
+        time += 0.016;
+        orbitTilt += (targetTilt - orbitTilt) * 0.05;
+        draw();
+        raf = requestAnimationFrame(tick);
+      }
+
+      resize();
+      window.addEventListener('resize', resize);
+      if (reduced) draw();
+      else {
+        raf = requestAnimationFrame(tick);
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden && !raf) raf = requestAnimationFrame(tick);
+        });
+      }
+    })();
+
+    // Production Auth Submit
     const API = '';
     const form = document.getElementById('loginForm');
-    const clubSelectEl = document.getElementById('clubSelect');
-    const btn  = document.getElementById('loginBtn');
-    const errBox  = document.getElementById('errorMsg');
+    const btn = document.getElementById('loginBtn');
+    const errBox = document.getElementById('errorMsg');
     const errText = document.getElementById('errorText');
 
-    function syncLoginClubWaves() {
-      // Don't change wave colors or background on club select —
-      // keep the mentor login consistent like the student login page
-    }
-    if (clubSelectEl) {
-      clubSelectEl.addEventListener('change', syncLoginClubWaves);
-    }
-    window.addEventListener('DOMContentLoaded', syncLoginClubWaves);
-
-    form.addEventListener('submit', async e => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
       btn.disabled = true;
       btn.querySelector('.btn-inner').innerHTML = `
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:spin 0.7s linear infinite"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-.05-4.76"/></svg>
-        Signing in…`;
+        <span>Signing in…</span>`;
       errBox.classList.remove('show');
 
-      const clubId   = document.getElementById('clubSelect').value;
+      const clubId = document.getElementById('clubSelect').value;
       const password = document.getElementById('password').value;
 
       try {
-        const res  = await fetch(`${API}/api/auth/login`, {
+        const res = await fetch(`${API}/api/auth/login`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ clubId, password })
@@ -557,11 +884,12 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Login failed');
 
-        localStorage.setItem('cc_token',      data.token);
-        localStorage.setItem('cc_clubId',     data.clubId);
-        localStorage.setItem('cc_clubName',   data.clubName);
+        localStorage.setItem('cc_token', data.token);
+        localStorage.setItem('cc_clubId', data.clubId);
+        localStorage.setItem('cc_clubName', data.clubName);
         localStorage.setItem('cc_mentorName', data.mentorName);
 
+        document.getElementById('mtSealCore')?.classList.add('is-unlock');
         if (window.ccwsNavigateWithWave) {
           window.ccwsNavigateWithWave('dashboard.html', { label: 'Opening Mentor Workspace...', color: '#1b2a3a' });
         } else {
@@ -571,14 +899,9 @@
         errText.textContent = ex.message;
         errBox.classList.add('show');
         btn.disabled = false;
-        btn.querySelector('.btn-inner').innerHTML = `Sign in <span class="btn-arrow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></span>`;
+        btn.querySelector('.btn-inner').innerHTML = `<span>Sign in</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`;
       }
     });
-
-    // Add spin keyframe dynamically
-    const style = document.createElement('style');
-    style.textContent = '@keyframes spin { to { transform: rotate(360deg); } }';
-    document.head.appendChild(style);
   </script>
   <script src="/nav-previews.js"></script>
   <script src="/page-transitions.js"></script>

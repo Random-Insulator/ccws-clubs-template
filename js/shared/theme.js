@@ -46,11 +46,7 @@ export function refreshParaWaves() {
 
 export function applyStudentClubWaves(clubId) {
   refreshParaWaves();
-  const hex = applyClubTheme(clubId || 'student');
-  const lp = document.querySelector('.left-panel');
-  if (lp && clubId) {
-    lp.style.background = `linear-gradient(155deg, #162535 12%, ${hex} 115%)`;
-  }
+  applyClubTheme(clubId || 'student');
 }
 
 export function animateCount(el, val) {
