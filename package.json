@@ -3,7 +3,6 @@
   "version": "1.0.0",
   "description": "Cambridge Clubs backend Node Server Deploy",
   "scripts": {
-    "build": "cd backend && npm ci --omit=dev",
     "start": "cd backend && NODE_ENV=production node server.js",
     "db:migrate": "node backend/migrate.js",
     "test:smoke": "playwright test",
