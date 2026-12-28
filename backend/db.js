@@ -171,13 +171,12 @@ async function ensurePostgresSchema() {
   } else if (_sql) {
     const statements = splitSqlStatements(schemaSql);
     for (const stmt of statements) {
-      if (typeof _sql.unsafe === "function") {
-        await _sql.unsafe(stmt);
-      } else {
+      if (typeof _sql.query === "function") {
         await _sql.query(stmt, []);
+      } else if (typeof _sql.unsafe === "function") {
+        await _sql.unsafe(stmt);
       }
     }
-
   }
 
   const { runMigrations } = require("./migrate");

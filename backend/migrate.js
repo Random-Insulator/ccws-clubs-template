@@ -31,10 +31,10 @@ async function runMigrations(sql) {
       .filter(s => s && !s.startsWith("--"));
 
     for (const stmt of statements) {
-      if (typeof sql.unsafe === "function") {
-        await sql.unsafe(stmt);
-      } else {
+      if (typeof sql.query === "function") {
         await sql.query(stmt, []);
+      } else if (typeof sql.unsafe === "function") {
+        await sql.unsafe(stmt);
       }
     }
     await sql`INSERT INTO schema_migrations (name) VALUES (${file}) ON CONFLICT (name) DO NOTHING`;

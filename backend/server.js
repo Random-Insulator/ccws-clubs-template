@@ -1223,26 +1223,19 @@ app.post("/api/chat", chatRateLimit, async (req, res) => {
       }
     }
 
-    const inappropriateKeywords = [
-      "porn", "sex", "naked", "xxx", "fuck", "dick", "pussy", "nude", "hentai", "dih", "dihh",
-      "shit", "bitch", "asshole", "bastard", "slut", "whore", "cunt", "faggot", "nigger", "nigga",
-      "cock", "boobs", "tits", "vagina", "penis", "cum", "jerk", "wank", "rape", "blowjob", "handjob",
-      "horny", "milf", "thot", "simp", "incel", "masturbate", "orgasm", "kink", "fetish", "smut",
-      "erotica", "stripper", "prostitute", "bukkake", "douche", "twat", "chode", "schlong", "pecker",
-      "motherfucker", "fucker", "shitty", "bullshit", "dumbass", "jackass", "fag", "dyke", "tranny",
-      "retard", "skank", "hoe", "hooker", "clit", "anal", "dildo", "vibrator", "scrotum", "testicles",
-      "ballsack", "nutting", "cameltoe", "shat", "crap", "piss", "wanker", "arsehole", "prick",
-      "snatch", "coochie", "cooter", "kys", "suicide", "hitler", "nazi", "terrorist", "bomb",
-      "bhenchod", "madarchod", "chutiya", "bhosdike", "randi", "gandu", "kamina", "saala", "harami", "muthi",
-      "shag", "whoring", "pedophile", "pedo", "incest", "stepmom", "stepdad", "stepbro", "stepsis",
-      "dickhead", "fucking", "fucks", "shithead", "shitting", "bitching", "assholes", "cunts", "sluts",
-      "nudes", "nudez", "nudity", "booty", "ass", "arses", "arse", "boob", "titties", "titty", "foreskin",
-      "smegma", "queer", "homo", "lesbo", "shite", "shitebag", "wankstain", "jerkoff", "toss", "tossing",
-      "deepthroat", "gangbang", "threesome", "orgy", "squirt", "scat", "golden shower", "gooning"
+    const swearWords = [
+      "fuck", "fucking", "fucker", "fucks", "motherfucker",
+      "shit", "shitty", "bullshit", "shithead", "shitting",
+      "bitch", "bitching", "asshole", "assholes", "bastard",
+      "cunt", "cunts", "slut", "sluts", "whore",
+      "dick", "dickhead", "pussy", "cock", "wanker", "twat",
+      "faggot", "nigger", "nigga",
+      "bhenchod", "madarchod", "chutiya", "bhosdike", "randi", "gandu", "harami"
     ];
-    const lowerAll = [message, ...history.map(h => h.content)].join(" ").toLowerCase();
-    if (inappropriateKeywords.some(word => lowerAll.includes(word))) {
-      return res.json({ response: "I'm sorry, I cannot respond to that. Please keep our conversation school-appropriate and focused on finding a club!" });
+    const swearRegex = new RegExp(`\\b(${swearWords.join("|")})\\b`, "i");
+    const combinedText = [message, ...history.map(h => h.content)].join(" ");
+    if (swearRegex.test(combinedText)) {
+      return res.json({ response: "I'm sorry, I cannot respond to that. Please avoid swear words and keep our conversation focused on finding a club!" });
     }
     try {
       await connectDB();
