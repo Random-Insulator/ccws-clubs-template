@@ -583,3 +583,30 @@ ALTER TABLE school_config ADD COLUMN IF NOT EXISTS peer_chat_enabled BOOLEAN NOT
 ALTER TABLE school_config ADD COLUMN IF NOT EXISTS framework_label VARCHAR(16) NOT NULL DEFAULT 'SEWA';
 ALTER TABLE club_members ADD COLUMN IF NOT EXISTS guardian_consent BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE club_members ADD COLUMN IF NOT EXISTS portfolio_public BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_school_config_custom_domain
+  ON school_config (LOWER(custom_domain))
+  WHERE custom_domain <> '';
+
+-- ── 7. Tenant Row-Level Security (RLS) Defense-in-Depth ───────────────────────
+DO $$
+DECLARE
+  t TEXT;
+BEGIN
+  FOREACH t IN ARRAY ARRAY[
+    'clubs', 'activities', 'club_settings', 'club_members', 'club_tasks',
+    'club_messages', 'club_polls', 'attendance_sessions', 'attendance_records',
+    'attendance_corrections', 'facility_bookings', 'club_join_requests',
+    'club_resources', 'club_events', 'club_badges', 'student_reflections',
+    'house_points_ledger', 'message_reports'
+  ] LOOP
+    IF EXISTS (SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tablename = t) THEN
+      EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+      EXECUTE format('DROP POLICY IF EXISTS tenant_isolation_%I ON %I', t, t);
+      EXECUTE format(
+        'CREATE POLICY tenant_isolation_%I ON %I USING (NULLIF(current_setting(''app.current_school_id'', true), '''') IS NULL OR school_id = current_setting(''app.current_school_id'', true))',
+        t, t
+      );
+    END IF;
+  END LOOP;
+END $$;

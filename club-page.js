@@ -215,7 +215,7 @@
     document.title = `${stripHtml(currentClub.name)} Club — ${schoolShort} Clubs`;
 
     const titleEl = document.getElementById('clHeroTitle');
-    if (titleEl) titleEl.innerHTML = currentClub.displayHtml || esc(currentClub.name);
+    if (titleEl) titleEl.textContent = stripHtml(currentClub.displayHtml || currentClub.name);
 
     const hapTitleEl = document.getElementById('clHappeningsHeading');
     if (hapTitleEl) hapTitleEl.textContent = currentClub.happeningsTitle || `What Happens Inside ${stripHtml(currentClub.name)}`;

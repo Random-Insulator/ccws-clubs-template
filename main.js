@@ -151,22 +151,26 @@
             }
           });
 
+          const escDom = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+          const safeHref = (u, fb = '#') => /^(\/|https?:\/\/|[a-z0-9_-]+\/|[a-z0-9_-]+\.html)/i.test(String(u || '')) ? String(u) : fb;
+          const safeImg = safeHref(_prefix + (c.img || 'images/favicon.jpg'), _prefix + 'images/favicon.jpg');
+          const safeClubLink = safeHref(clubLink, '#');
           row.innerHTML = `
             <div class="club-img-wrap">
-              <img src="${_prefix + (c.img || 'images/favicon.jpg')}" alt="${c.name} club photo"
+              <img src="${escDom(safeImg)}" alt="${escDom(c.name)} club photo"
                    onload="this.nextElementSibling.style.display='none'"
                    onerror="this.style.display='none'">
               <div class="img-placeholder">
                 ${imgIcon}
-                <span>${c.name}</span>
+                <span>${escDom(c.name)}</span>
               </div>
             </div>
             <div class="club-info">
-              <div class="club-category">${c.category || 'General'}</div>
-              <div class="club-name">${c.formattedName || c.name}</div>
-              <div class="club-desc">${c.desc || ''}</div>
+              <div class="club-category">${escDom(c.category || 'General')}</div>
+              <div class="club-name">${escDom(c.name)}</div>
+              <div class="club-desc">${escDom(c.desc || '')}</div>
               <div class="club-footer" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                <a href="${clubLink}" class="learn-btn">Learn more</a>
+                <a href="${escDom(safeClubLink)}" class="learn-btn">Learn more</a>
                 <button type="button" class="learn-btn js-apply-club-btn" style="background:var(--cc, #1b2a3a);color:#fff;border-color:var(--cc, #1b2a3a);cursor:pointer;">Apply to Join</button>
               </div>
             </div>
@@ -212,14 +216,16 @@
     // ── Update Nav Links ──
     const navLinksContainer = document.querySelector('.nav-links');
     if (navLinksContainer) {
-      let navHtml = `<a class="${!_isSubPage ? 'active' : ''}" href="${_prefix}explore.html">Home</a><div class="nav-divider"></div>`;
+      const escDom = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+      const safeHref = (u, fb = '#') => /^(\/|https?:\/\/|[a-z0-9_-]+\/|[a-z0-9_-]+\.html)/i.test(String(u || '')) ? String(u) : fb;
+      let navHtml = `<a class="${!_isSubPage ? 'active' : ''}" href="${escDom(_prefix)}explore.html">Home</a><div class="nav-divider"></div>`;
       activeClubs.forEach(c => {
-        const clubLink = c.link ? (_prefix + c.link) : '#';
+        const clubLink = safeHref(c.link ? (_prefix + c.link) : '#', '#');
         const isCurrent = _isSubPage && (
           window.location.pathname.toLowerCase().includes((c.clubId || '').toLowerCase()) ||
           window.location.pathname.toLowerCase().includes((c.name || '').toLowerCase())
         );
-        navHtml += `<a class="${isCurrent ? 'active' : ''}" href="${clubLink}">${c.name}</a>`;
+        navHtml += `<a class="${isCurrent ? 'active' : ''}" href="${escDom(clubLink)}">${escDom(c.name)}</a>`;
       });
       navLinksContainer.innerHTML = navHtml;
       if (typeof window.setupNavPreviews === 'function') {
@@ -253,8 +259,8 @@
         if (typeof window.ccwsOpenJoinModal === 'function') {
           e.preventDefault();
           window.ccwsOpenJoinModal(club.clubId, club.formattedName || club.name, club.joinLink || '');
-        } else if (club.joinLink) {
-          window.open(club.joinLink, '_blank');
+        } else if (club.joinLink && /^https?:\/\//i.test(String(club.joinLink))) {
+          window.open(club.joinLink, '_blank', 'noopener,noreferrer');
         }
       };
     });
@@ -271,7 +277,9 @@
     if (timingsText) {
       document.querySelectorAll('.meeting-tag').forEach(el => {
         const svg = el.querySelector('svg');
-        el.innerHTML = (svg ? svg.outerHTML : '') + ' ' + timingsText;
+        el.textContent = '';
+        if (svg) el.appendChild(svg);
+        el.appendChild(document.createTextNode(' ' + timingsText));
       });
       document.querySelectorAll('.info-row').forEach(row => {
         const lbl = row.querySelector('.info-label');
@@ -309,7 +317,7 @@
     // 6. Title & Category badge
     if (club.name) {
       document.querySelectorAll('.club-title').forEach(el => {
-        el.innerHTML = club.formattedName || club.name;
+        el.textContent = club.name;
       });
     }
     if (club.category) {
@@ -573,13 +581,15 @@
           const match = _findMatchedClub(data.response);
           setTimeout(() => {
             if (match && chatMessages) {
+              const escHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+              const safeHref = /^(\/|https?:\/\/|[a-z0-9_-]+\/|[a-z0-9_-]+\.html)/i.test(String(match.link || '')) ? (_prefix + match.link) : '#';
               const cardWrap = document.createElement('div');
               cardWrap.className = 'msg bot';
               cardWrap.innerHTML = `
                 <div class="chat-match-card">
-                  <div class="chat-match-title">${match.name} Club</div>
-                  <div class="chat-match-meta">${match.category}</div>
-                  <a href="${_prefix + match.link}" class="chat-match-btn">Visit ${match.name} Club</a>
+                  <div class="chat-match-title">${escHtml(match.name)} Club</div>
+                  <div class="chat-match-meta">${escHtml(match.category)}</div>
+                  <a href="${escHtml(safeHref)}" class="chat-match-btn">Visit ${escHtml(match.name)} Club</a>
                 </div>
               `;
               chatMessages.appendChild(cardWrap);

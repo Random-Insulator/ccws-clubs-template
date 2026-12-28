@@ -342,14 +342,14 @@ export async function loadStudentPortfolio() {
         <div class="cc-pf-two-col">
           <div class="cc-pf-section" style="margin-bottom:0;">
             <h3 class="cc-pf-sec-title">Earned Badges &amp; Honours (${badges.length})</h3>
-            ${badges.length ? badges.map(b => `
+            ${badges.length ? badges.map((b, idx) => `
               <div class="cc-pf-list-row" style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
                 <div>
                   <div style="font-weight:700;color:#8B1D2C;font-size:0.85rem;">★ ${escHtml(b.title)}</div>
                   <div style="font-size:0.76rem;color:#64748B;">${escHtml(b.clubName)}${b.sewaHours ? ` · ${b.sewaHours} SEWA hrs` : ''}</div>
                   ${b.note ? `<div style="font-size:0.78rem;color:#334155;margin-top:2px;">${escHtml(b.note)}</div>` : ''}
                 </div>
-                <button type="button" class="s-head-action-btn s-no-print" style="padding:4px 9px;font-size:0.72rem;white-space:nowrap;" onclick="generateStatusCardPng({ badgeTitle: '${escHtml(b.title).replace(/'/g, '&#39;')}', clubName: '${escHtml(b.clubName).replace(/'/g, '&#39;')}', issueDate: '${escHtml(b.awardedAt || '')}', note: '${escHtml(b.note || '').replace(/'/g, '&#39;')}' })">9:16 Card</button>
+                <button type="button" class="s-head-action-btn s-no-print" style="padding:4px 9px;font-size:0.72rem;white-space:nowrap;" data-pf-badge-idx="${idx}">9:16 Card</button>
               </div>
             `).join('') : '<p style="font-size:0.82rem;color:#64748B;">No badges earned yet.</p>'}
           </div>
@@ -386,6 +386,19 @@ export async function loadStudentPortfolio() {
         ` : ''}
       </div>
     `;
+    host.querySelectorAll('[data-pf-badge-idx]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const b = badges[Number(btn.dataset.pfBadgeIdx)];
+        if (b) {
+          generateStatusCardPng({
+            badgeTitle: b.title,
+            clubName: b.clubName,
+            issueDate: b.awardedAt || '',
+            note: b.note || ''
+          });
+        }
+      });
+    });
   } catch (err) {
     host.innerHTML = `<div class="s-panel-card" style="color:#991B1B;">${escHtml(err.message)}</div>`;
     showToast({ title: 'Could not load portfolio', subtitle: err.message, isError: true });

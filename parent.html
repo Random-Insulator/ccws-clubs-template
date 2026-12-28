@@ -123,7 +123,12 @@
   <script src="/js/awwwards-engine.js"></script>
   <script>
     (async function () {
-      const token = new URLSearchParams(window.location.search).get('token') || '';
+      const hashParams = new URLSearchParams(String(window.location.hash || '').replace(/^#/, ''));
+      const queryParams = new URLSearchParams(window.location.search);
+      const token = hashParams.get('token') || queryParams.get('token') || '';
+      if (token && (window.location.hash || queryParams.has('token'))) {
+        try { window.history.replaceState(null, '', window.location.pathname); } catch {}
+      }
       const statusEl = document.getElementById('pvConsentStatus');
       if (!token) {
         document.getElementById('pvStudentName').textContent = 'Missing Parent Link Token';
@@ -132,7 +137,9 @@
       }
 
       try {
-        const res = await fetch('/api/public/parent-view?token=' + encodeURIComponent(token));
+        const res = await fetch('/api/public/parent-view', {
+          headers: { 'Authorization': 'Bearer ' + token }
+        });
         const d = await res.json();
         if (!res.ok) throw new Error(d.error || 'Could not load parent view');
 
@@ -142,9 +149,20 @@
           `${d.clubName} · ${d.student.grade || ''} ${d.student.section || ''} · House: ${d.student.house || '—'} · ID: ${d.student.enrollmentNo}`;
 
         const badgesEl = document.getElementById('pvBadges');
-        badgesEl.innerHTML = d.badges.length
-          ? d.badges.map(b => `<span class="pv-badge">${String(b.title || b.badgeName || 'Badge')}</span>`).join('')
-          : '<span style="font-size:0.88rem;color:#475261;">No badges awarded yet this term.</span>';
+        badgesEl.textContent = '';
+        if (Array.isArray(d.badges) && d.badges.length) {
+          d.badges.forEach(b => {
+            const span = document.createElement('span');
+            span.className = 'pv-badge';
+            span.textContent = String(b.title || b.badgeName || 'Badge');
+            badgesEl.appendChild(span);
+          });
+        } else {
+          const empty = document.createElement('span');
+          empty.style.cssText = 'font-size:0.88rem;color:#475261;';
+          empty.textContent = 'No badges awarded yet this term.';
+          badgesEl.appendChild(empty);
+        }
 
         document.getElementById('pvConsentCheck').checked = Boolean(d.student.guardianConsent);
         document.getElementById('pvPublicCheck').checked = Boolean(d.student.portfolioPublic);

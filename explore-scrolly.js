@@ -594,13 +594,16 @@
     d.querySelector('#exDlgLeft').style.setProperty('--dlg-cc', c.color || '#1b2a3a');
     d.querySelector('#exDlgTitle').textContent = `${stripHtml(c.formattedName || c.name).replace(/\.$/, '')} Club`;
     d.querySelector('#exDlgVibe').textContent = tldr.vibe;
-    d.querySelector('#exDlgBullets').innerHTML = tldr.bullets.map((b) => `<li>${b}</li>`).join('');
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
+    ));
+    d.querySelector('#exDlgBullets').innerHTML = tldr.bullets.map((b) => `<li>${esc(b)}</li>`).join('');
 
     const imgEl = d.querySelector('#exDlgImg');
     imgEl.src = getClubPhoto(c);
     imgEl.alt = `${c.name} photograph`;
 
-    d.querySelector('#exDlgBestFor').innerHTML = `<strong>Best for:</strong> ${tldr.bestFor}`;
+    d.querySelector('#exDlgBestFor').innerHTML = `<strong>Best for:</strong> ${esc(tldr.bestFor)}`;
     d.querySelector('#exDlgLearnLink').href = c.link || `club.html?club=${encodeURIComponent(slug)}`;
 
     const nextBtn = d.querySelector('#exDlgNextBtn');
@@ -646,15 +649,16 @@
       card.setAttribute('tabindex', '0');
       card.style.setProperty('--cc', col);
 
+      const escEx = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
       card.innerHTML = `
         <div class="deck-card-head">
           <span class="deck-card-num">${String(idx + 1).padStart(2, '0')}</span>
         </div>
         <div class="deck-card-photo">
-          <img src="${getClubPhoto(c)}" alt="${c.name}" loading="lazy" onerror="this.src='images/favicon.jpg'">
+          <img src="${escEx(getClubPhoto(c))}" alt="${escEx(c.name)}" loading="lazy" onerror="this.src='images/favicon.jpg'">
         </div>
-        <div class="deck-card-title">${c.formattedName || c.name}</div>
-        <div class="deck-card-hook">${hook}</div>
+        <div class="deck-card-title">${escEx(stripHtml(c.formattedName || c.name))}</div>
+        <div class="deck-card-hook">${escEx(hook)}</div>
         <div class="deck-card-cta">Quick Summary &rarr;</div>
       `;
 
@@ -693,11 +697,14 @@
     if (prevImg) prevImg.src = getClubPhoto(c);
     if (prevTitle) prevTitle.textContent = `${stripHtml(c.formattedName || c.name).replace(/\.$/, '')} Club`;
     if (prevDesc) prevDesc.textContent = tldr ? `${tldr.vibe} ${tldr.hook}` : (c.desc || '');
-    if (prevLink) prevLink.href = c.link || `club.html?club=${encodeURIComponent(slug)}`;
+    const safeExHref = (u, fb = '#') => /^(\/|https?:\/\/|[a-z0-9_-]+\/|[a-z0-9_-]+\.html)/i.test(String(u || '')) ? String(u) : fb;
+    if (prevLink) prevLink.href = safeExHref(c.link || `club.html?club=${encodeURIComponent(slug)}`);
   }
 
   function renderSplitMenu(clubsList) {
     if (!indexList) return;
+    const escEx = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    const safeExHref = (u, fb = '#') => /^(\/|https?:\/\/|[a-z0-9_-]+\/|[a-z0-9_-]+\.html)/i.test(String(u || '')) ? String(u) : fb;
     const shortLabels = {
       teded: 'Talks & Rhetoric',
       robotics: 'Autonomous Hardware',
@@ -714,16 +721,16 @@
       const cleanName = stripHtml(c.formattedName || c.name).replace(/\.$/, '');
       const letters = cleanName
         .split('')
-        .map((ch, k) => `<span class="ex-menu-ch" style="--k:${k}">${ch === ' ' ? '&nbsp;' : ch}</span>`)
+        .map((ch, k) => `<span class="ex-menu-ch" style="--k:${k}">${ch === ' ' ? '&nbsp;' : escEx(ch)}</span>`)
         .join('');
-      const href = c.link || `club.html?club=${encodeURIComponent(slug)}`;
+      const href = safeExHref(c.link || `club.html?club=${encodeURIComponent(slug)}`);
 
       return `
         <li class="ex-menu-item" style="--row-i:${idx}">
-          <a href="${href}" class="ex-menu-row" data-menu-idx="${idx}">
+          <a href="${escEx(href)}" class="ex-menu-row" data-menu-idx="${idx}">
             <span class="ex-menu-num">${String(idx + 1).padStart(2, '0')}</span>
             <span class="ex-menu-title">${letters}</span>
-            <span class="ex-menu-hook">${hook}</span>
+            <span class="ex-menu-hook">${escEx(hook)}</span>
           </a>
         </li>
       `;

@@ -22,7 +22,7 @@ export async function loadStudentBadges() {
     const mine = all.filter(b => b.enrollmentNo === myId);
     appStore.set({ studentBadgesCache: mine });
 
-    const renderCards = (items, showShare = false) => `<div class="cc-badge-grid">${items.map(b => `
+    const renderCards = (items, showShare = false) => `<div class="cc-badge-grid">${items.map((b, idx) => `
       <div class="cc-badge-card">
         <div style="font-size:0.72rem;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:#8B1D2C;">Achievement Badge</div>
         <div style="font-size:1rem;font-weight:700;color:#1B2A3A;">${escHtml(b.title)}</div>
@@ -36,7 +36,7 @@ export async function loadStudentBadges() {
         ` : ''}
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:6px;">
           <div style="font-size:0.72rem;color:#64748B;">Awarded by ${escHtml(b.awardedBy || 'Club Mentor')}</div>
-          ${showShare ? `<button type="button" class="s-head-action-btn" style="padding:4px 9px;font-size:0.72rem;" onclick="generateStatusCardPng({ badgeTitle: '${escHtml(b.title).replace(/'/g, '&#39;')}', studentName: '${escHtml(b.studentName || b.enrollmentNo).replace(/'/g, '&#39;')}', issueDate: '${escHtml(b.awardedAt || '')}', note: '${escHtml(b.note || '').replace(/'/g, '&#39;')}' })">9:16 Card</button>` : ''}
+          ${showShare ? `<button type="button" class="s-head-action-btn" style="padding:4px 9px;font-size:0.72rem;" data-badge-idx="${idx}">9:16 Card</button>` : ''}
         </div>
       </div>
     `).join('')}</div>`;
@@ -45,6 +45,19 @@ export async function loadStudentBadges() {
       myGrid.innerHTML = mine.length
         ? renderCards(mine, true)
         : '<p style="color:#64748b;font-size:13.5px;">You have not earned a badge in this club yet. Keep participating!</p>';
+      myGrid.querySelectorAll('[data-badge-idx]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const b = mine[Number(btn.dataset.badgeIdx)];
+          if (b) {
+            window.generateStatusCardPng?.({
+              badgeTitle: b.title,
+              studentName: b.studentName || b.enrollmentNo,
+              issueDate: b.awardedAt || '',
+              note: b.note || ''
+            });
+          }
+        });
+      });
     }
     if (clubGrid) {
       clubGrid.innerHTML = all.length

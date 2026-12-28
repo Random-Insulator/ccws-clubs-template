@@ -1041,17 +1041,23 @@ function renderAdminClubsGrid(list) {
           </div>
         </div>
         <div class="club-card-footer">
-          <button class="btn-edit-club" onclick="openEditClubModal('${escHtml(club.clubId)}')">
+          <button class="btn-edit-club" data-edit-club="${escHtml(club.clubId)}">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
             Edit Details
           </button>
-          <button class="btn-del-club" onclick="deleteClub('${escHtml(club.clubId)}', '${escHtml(club.name)}')" title="Delete club from website">
+          <button class="btn-del-club" data-del-club="${escHtml(club.clubId)}" data-del-name="${escHtml(club.name)}" title="Delete club from website">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
           </button>
         </div>
       </div>
     `;
   }).join('');
+  grid.querySelectorAll('[data-edit-club]').forEach(btn => {
+    btn.addEventListener('click', () => openEditClubModal(btn.dataset.editClub));
+  });
+  grid.querySelectorAll('[data-del-club]').forEach(btn => {
+    btn.addEventListener('click', () => deleteClub(btn.dataset.delClub, btn.dataset.delName));
+  });
 }
 
 export function autoSyncClubSlugFromName(val) {

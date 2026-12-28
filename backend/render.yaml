@@ -3,9 +3,11 @@ services:
     name: abc-school-clubs-api
     runtime: node
     rootDir: backend
-    buildCommand: npm install --legacy-peer-deps
-    startCommand: node server.js
+    buildCommand: npm ci --omit=dev
+    startCommand: NODE_ENV=production node server.js
     envVars:
+      - key: NODE_ENV
+        value: production
       - key: DATABASE_URL
         sync: false
       - key: POSTGRES_URL

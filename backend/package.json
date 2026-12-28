@@ -4,7 +4,7 @@
   "description": "Backend API for Cambridge Clubs mentor photo uploads",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
+    "start": "NODE_ENV=production node server.js",
     "dev": "node server.js"
   },
   "dependencies": {

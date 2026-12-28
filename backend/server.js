@@ -1,5 +1,7 @@
 "use strict";
-require("dotenv").config({ path: require("path").join(__dirname, ".env") });
+if (!process.env.VERCEL) {
+  require("dotenv").config({ path: require("path").join(__dirname, ".env") });
+}
 
 const express       = require("express");
 const cors          = require("cors");
@@ -17,40 +19,48 @@ function invalidateCache() {}
 
 // ─── Rate Limiter (Postgres-backed across serverless instances) ───────────────
 const _chatHitsFallback = new Map();
-async function chatRateLimit(req, res, next) {
-  const ip = String(req.ip || req.headers["x-forwarded-for"] || "unknown").split(",")[0].trim();
-  const windowMs = 60 * 1000;
-  const maxRequests = 30;
-  try {
-    await connectDB();
-    const resLimit = await db.rateLimits.consumeWindowLimit(`chat:${ip}`, maxRequests, windowMs);
-    if (!resLimit.allowed) {
-      console.warn(`⚠️ Rate limit hit by IP: ${ip} — resets in ${resLimit.secondsLeft}s`);
-      res.setHeader("Retry-After", resLimit.secondsLeft);
-      return res.status(429).json({
-        response: `Too many messages! Give it ${resLimit.secondsLeft} second${resLimit.secondsLeft !== 1 ? "s" : ""} and try again 😅`
-      });
-    }
-    return next();
-  } catch {
-    const now = Date.now();
-    const entry = _chatHitsFallback.get(ip) || { count: 0, start: now };
-    if (now - entry.start > windowMs) {
-      _chatHitsFallback.set(ip, { count: 1, start: now });
+function makeRateLimiter(prefix, maxRequests, windowMs = 60 * 1000, errorMsg = null) {
+  return async (req, res, next) => {
+    const ip = normalizeClientIp(req.ip);
+    try {
+      await connectDB();
+      const resLimit = await db.rateLimits.consumeWindowLimit(`${prefix}:${ip}`, maxRequests, windowMs);
+      if (!resLimit.allowed) {
+        res.setHeader("Retry-After", resLimit.secondsLeft);
+        return res.status(429).json({
+          error: errorMsg || `Too many requests. Please wait ${resLimit.secondsLeft}s and try again.`,
+          response: errorMsg || `Too many messages! Give it ${resLimit.secondsLeft} second${resLimit.secondsLeft !== 1 ? "s" : ""} and try again.`
+        });
+      }
+      return next();
+    } catch {
+      const now = Date.now();
+      const key = `${prefix}:${ip}`;
+      const entry = _chatHitsFallback.get(key) || { count: 0, start: now };
+      if (_chatHitsFallback.size > 5000) _chatHitsFallback.clear();
+      if (now - entry.start > windowMs) {
+        _chatHitsFallback.set(key, { count: 1, start: now });
+        return next();
+      }
+      entry.count += 1;
+      _chatHitsFallback.set(key, entry);
+      if (entry.count > maxRequests) {
+        const secondsLeft = Math.ceil((windowMs - (now - entry.start)) / 1000);
+        res.setHeader("Retry-After", secondsLeft);
+        return res.status(429).json({
+          error: errorMsg || `Too many requests. Please wait ${secondsLeft}s and try again.`,
+          response: errorMsg || `Too many messages! Give it ${secondsLeft} second${secondsLeft !== 1 ? "s" : ""} and try again.`
+        });
+      }
       return next();
     }
-    entry.count += 1;
-    _chatHitsFallback.set(ip, entry);
-    if (entry.count > maxRequests) {
-      const secondsLeft = Math.ceil((windowMs - (now - entry.start)) / 1000);
-      res.setHeader("Retry-After", secondsLeft);
-      return res.status(429).json({
-        response: `Too many messages! Give it ${secondsLeft} second${secondsLeft !== 1 ? "s" : ""} and try again 😅`
-      });
-    }
-    return next();
-  }
+  };
 }
+const chatRateLimit = makeRateLimiter("chat", 30, 60 * 1000);
+const aiRateLimit = makeRateLimiter("ai_gen", 15, 60 * 1000);
+const joinRateLimit = makeRateLimiter("join", 10, 60 * 1000);
+const claimRateLimit = makeRateLimiter("claim", 10, 5 * 60 * 1000);
+const checkinRateLimit = makeRateLimiter("checkin", 10, 5 * 60 * 1000);
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -79,6 +89,24 @@ try {
 
 // ─── App ──────────────────────────────────────────────────────────────────────
 const app = express();
+app.disable("x-powered-by");
+app.set("trust proxy", 1);
+
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "SAMEORIGIN");
+  res.setHeader("Referrer-Policy", req.path === "/parent.html" ? "no-referrer" : "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  res.setHeader(
+    "Content-Security-Policy",
+    "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://res.cloudinary.com https://images.unsplash.com; connect-src 'self' https://res.cloudinary.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+  );
+  if (IS_PROD) {
+    res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  }
+  next();
+});
+
 const EXPLICIT_ALLOWED_ORIGINS = String(process.env.ALLOWED_ORIGINS || "")
   .split(",")
   .map(s => s.trim())
@@ -99,20 +127,25 @@ app.use(cors({
 }));
 app.use(express.json({ limit: "2mb" }));
 
-// Block accidental static/HTTP reads of backend source, secrets, data JSONs, or dev test config
+// Block accidental static/HTTP reads of backend source, secrets, dotfiles, tests, or config
 app.use((req, res, next) => {
   const p = String(req.path || "").toLowerCase();
   if (
     p === "/backend" ||
     p.startsWith("/backend/") ||
-    p.startsWith("/.env") ||
-    p.startsWith("/.git") ||
+    p === "/api/index.js" ||
+    p.includes("/.") ||
     p.startsWith("/node_modules/") ||
     p.startsWith("/tests/") ||
+    p.startsWith("/test-results/") ||
+    p.startsWith("/playwright-report/") ||
     p === "/package.json" ||
     p === "/package-lock.json" ||
     p === "/playwright.config.js" ||
-    p === "/vercel.json"
+    p === "/vercel.json" ||
+    p === "/load_test.yml" ||
+    p === "/serve_start.py" ||
+    /\.(md|txt|yml|yaml|sql|py)$/i.test(p)
   ) {
     return res.status(404).end();
   }
@@ -163,7 +196,14 @@ if (!process.env.VERCEL) {
       res.redirect(302, `/club.html?${qs.toString()}`);
     });
   });
-  app.use("/uploads", express.static(UPLOAD_DIR));
+  app.use("/uploads", express.static(UPLOAD_DIR, {
+    setHeaders(res, filePath) {
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      if (!/\.(jpe?g|png|webp|gif)$/i.test(filePath)) {
+        res.setHeader("Content-Disposition", "attachment");
+      }
+    }
+  }));
   app.use("/portal", express.static(path.join(__dirname, "portal")));
   app.use("/", express.static(path.join(__dirname, "..")));
 }
@@ -192,13 +232,15 @@ function resolveTenantSchoolId(req) {
   const fromJwt = req?.admin?.schoolId || req?.mentor?.schoolId || req?.student?.schoolId;
   if (fromJwt) return String(fromJwt).toLowerCase().trim();
 
-  const rawExplicit = req?.query?.school || req?.query?.schoolId || req?.body?.schoolId || req?.headers?.["x-school-id"];
-  if (rawExplicit && typeof rawExplicit === "string") {
-    const clean = rawExplicit.toLowerCase().trim().replace(/[^a-z0-9_-]/g, "");
-    if (clean.length >= 2) return clean;
+  if (!IS_PROD && process.env.ALLOW_TENANT_QUERY_OVERRIDE === "1") {
+    const rawExplicit = req?.query?.school || req?.query?.schoolId || req?.body?.schoolId || req?.headers?.["x-school-id"];
+    if (rawExplicit && typeof rawExplicit === "string") {
+      const clean = rawExplicit.toLowerCase().trim().replace(/[^a-z0-9_-]/g, "");
+      if (clean.length >= 2) return clean;
+    }
   }
 
-  const host = String(req?.headers?.["x-forwarded-host"] || req?.headers?.host || "")
+  const host = String(req?.headers?.host || "")
     .split(":")[0]
     .trim()
     .toLowerCase();
@@ -222,7 +264,7 @@ async function connectDB() {
 function generateReadableStudentPassword(clubId) {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let suffix = "";
-  for (let i = 0; i < 4; i++) suffix += chars[crypto.randomInt(0, chars.length)];
+  for (let i = 0; i < 8; i++) suffix += chars[crypto.randomInt(0, chars.length)];
   return (clubId || "CCW").slice(0, 3).toUpperCase() + "-" + suffix;
 }
 
@@ -290,13 +332,22 @@ function issueJwt(payload, expiresIn) {
 }
 
 async function isJwtRevoked(payload) {
-  if (!payload || !payload.jti) return false;
-  try {
-    await connectDB();
-    return await db.security.isTokenRevoked(payload.jti);
-  } catch {
-    return false;
+  if (!payload) return false;
+  await connectDB();
+  if (payload.jti && (await db.security.isTokenRevoked(payload.jti))) return true;
+  if (payload.iat) {
+    const schoolId = payload.schoolId || "ccws";
+    let subjectKey = "";
+    if (payload.role === "admin") subjectKey = "admin";
+    else if ((!payload.role || payload.role === "mentor") && payload.clubId) subjectKey = `mentor:${String(payload.clubId).toLowerCase()}`;
+    else if (payload.role === "student" && payload.clubId && payload.enrollmentNo) {
+      subjectKey = `student:${String(payload.clubId).toLowerCase()}:${String(payload.enrollmentNo).toUpperCase()}`;
+    }
+    if (subjectKey && (await db.security.isTokenIssuedBeforeInvalidation(schoolId, subjectKey, payload.iat))) {
+      return true;
+    }
   }
+  return false;
 }
 
 async function requireAuth(req, res, next) {
@@ -306,7 +357,7 @@ async function requireAuth(req, res, next) {
   }
   try {
     const payload = jwt.verify(header.slice(7), JWT_SECRET);
-    if (!payload || payload.role === "student" || payload.role === "admin" || !payload.clubId) {
+    if (!payload || !payload.clubId || (payload.role && payload.role !== "mentor")) {
       return res.status(403).json({ error: "Mentor access required" });
     }
     if (await isJwtRevoked(payload)) {
@@ -314,8 +365,11 @@ async function requireAuth(req, res, next) {
     }
     req.mentor = payload;
     next();
-  } catch {
-    return res.status(401).json({ error: "Invalid or expired token" });
+  } catch (err) {
+    if (err?.name === "JsonWebTokenError" || err?.name === "TokenExpiredError" || err?.name === "NotBeforeError") {
+      return res.status(401).json({ error: "Invalid or expired token" });
+    }
+    return res.status(503).json({ error: "Authentication service temporarily unavailable" });
   }
 }
 
@@ -332,8 +386,11 @@ async function requireAdmin(req, res, next) {
     }
     req.admin = payload;
     next();
-  } catch {
-    return res.status(401).json({ error: "Invalid or expired token" });
+  } catch (err) {
+    if (err?.name === "JsonWebTokenError" || err?.name === "TokenExpiredError" || err?.name === "NotBeforeError") {
+      return res.status(401).json({ error: "Invalid or expired token" });
+    }
+    return res.status(503).json({ error: "Authentication service temporarily unavailable" });
   }
 }
 
@@ -344,14 +401,25 @@ async function requireStudentAuth(req, res, next) {
   }
   try {
     const payload = jwt.verify(header.slice(7), JWT_SECRET);
-    if (payload.role !== "student") return res.status(403).json({ error: "Student access required" });
+    if (payload.role !== "student" || !payload.clubId || !payload.enrollmentNo) {
+      return res.status(403).json({ error: "Student access required" });
+    }
     if (await isJwtRevoked(payload)) {
       return res.status(401).json({ error: "Session has been signed out or revoked" });
     }
-    req.student = payload;
+    await connectDB();
+    const schoolId = payload.schoolId || "ccws";
+    const member = await db.members.findOne(payload.clubId.toLowerCase(), payload.enrollmentNo, schoolId);
+    if (!member || member.status === "revoked") {
+      return res.status(403).json({ error: "Membership is inactive or revoked." });
+    }
+    req.student = { ...payload, schoolId };
     next();
-  } catch {
-    return res.status(401).json({ error: "Invalid or expired token" });
+  } catch (err) {
+    if (err?.name === "JsonWebTokenError" || err?.name === "TokenExpiredError" || err?.name === "NotBeforeError") {
+      return res.status(401).json({ error: "Invalid or expired token" });
+    }
+    return res.status(503).json({ error: "Authentication service temporarily unavailable" });
   }
 }
 
@@ -365,9 +433,10 @@ async function requireClubParticipant(req, res, next) {
     if (await isJwtRevoked(payload)) {
       return res.status(401).json({ error: "Session has been signed out or revoked" });
     }
+    const schoolId = payload.schoolId || "ccws";
     if (payload.role === "student") {
       await connectDB();
-      const member = await db.members.findOne(payload.clubId.toLowerCase(), payload.enrollmentNo);
+      const member = await db.members.findOne(payload.clubId.toLowerCase(), payload.enrollmentNo, schoolId);
       if (!member || member.status === "revoked") {
         return res.status(403).json({ error: "Membership is inactive or revoked." });
       }
@@ -378,6 +447,7 @@ async function requireClubParticipant(req, res, next) {
           : "Member";
       req.participant = {
         kind: "student",
+        schoolId,
         clubId: payload.clubId.toLowerCase(),
         enrollmentNo: member.enrollmentNo,
         name: member.name || member.enrollmentNo,
@@ -385,9 +455,10 @@ async function requireClubParticipant(req, res, next) {
       };
       return next();
     }
-    if (payload.clubId) {
+    if (payload.clubId && (!payload.role || payload.role === "mentor")) {
       req.participant = {
         kind: "mentor",
+        schoolId,
         clubId: payload.clubId.toLowerCase(),
         enrollmentNo: "MENTOR",
         name: payload.mentorName || "Club Mentor",
@@ -396,28 +467,78 @@ async function requireClubParticipant(req, res, next) {
       return next();
     }
     return res.status(403).json({ error: "Club member or mentor access required." });
-  } catch {
-    return res.status(401).json({ error: "Invalid or expired token" });
+  } catch (err) {
+    if (err?.name === "JsonWebTokenError" || err?.name === "TokenExpiredError" || err?.name === "NotBeforeError") {
+      return res.status(401).json({ error: "Invalid or expired token" });
+    }
+    return res.status(503).json({ error: "Authentication service temporarily unavailable" });
   }
 }
 
 // ─── Multer Storage (Images Only — Cloudinary CDN primary via memory stream) ──
+const ALLOWED_IMAGE_EXTS = new Set([".jpg", ".jpeg", ".png", ".webp", ".gif"]);
+const ALLOWED_IMAGE_MIMES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+function hasValidImageMagic(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 12) return false;
+  if (buf[0] === 0xFF && buf[1] === 0xD8 && buf[2] === 0xFF) return true; // JPEG
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47) return true; // PNG
+  if (buf.subarray(0, 4).toString("ascii") === "GIF8") return true; // GIF
+  if (buf.subarray(0, 4).toString("ascii") === "RIFF" && buf.subarray(8, 12).toString("ascii") === "WEBP") return true; // WEBP
+  return false;
+}
+function verifyUploadedFileMagic(file) {
+  const ext = path.extname(file?.originalname || "").toLowerCase();
+  const buf = file?.buffer;
+  if (!Buffer.isBuffer(buf) || buf.length < 4) return false;
+  if (ALLOWED_IMAGE_EXTS.has(ext)) return hasValidImageMagic(buf);
+  if (ext === ".pdf") return buf.subarray(0, 5).toString("ascii") === "%PDF-";
+  if ([".zip", ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp"].includes(ext)) {
+    return buf[0] === 0x50 && buf[1] === 0x4B;
+  }
+  if ([".doc", ".xls", ".ppt"].includes(ext)) {
+    return buf[0] === 0xD0 && buf[1] === 0xCF && buf[2] === 0x11 && buf[3] === 0xE0;
+  }
+  if ([".txt", ".csv", ".md"].includes(ext)) {
+    return !buf.subarray(0, 512).includes(0x00);
+  }
+  return false;
+}
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB per image
+  limits: { fileSize: 10 * 1024 * 1024, files: 12 }, // 10MB per image, max 12 files
   fileFilter(_req, file, cb) {
-    if (file.mimetype.startsWith("image/")) {
+    const ext = path.extname(file.originalname || "").toLowerCase();
+    if (ALLOWED_IMAGE_MIMES.has(file.mimetype) && ALLOWED_IMAGE_EXTS.has(ext)) {
       cb(null, true);
     } else {
-      cb(new Error("Only image files (JPG, PNG, JPEG, WEBP) are allowed"));
+      cb(new Error("Only raster image files (JPG, PNG, WEBP, GIF) are allowed"));
     }
   }
 });
 
-// ─── Multer Storage for Chat File Transfers (Memory -> MongoDB so Vercel & local both work) ───
+// ─── Multer Storage for Chat/Resource File Transfers (Strict Allowlist) ────────
+const ALLOWED_FILE_EXTS = new Set([
+  ".jpg", ".jpeg", ".png", ".webp", ".gif",
+  ".pdf", ".txt", ".csv", ".md",
+  ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".odp", ".zip"
+]);
+const BLOCKED_FILE_MIMES = new Set([
+  "text/html", "application/xhtml+xml", "image/svg+xml",
+  "text/javascript", "application/javascript", "application/x-javascript",
+  "application/xml", "text/xml"
+]);
 const chatFileUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 15 * 1024 * 1024 } // 15MB per file
+  limits: { fileSize: 15 * 1024 * 1024 }, // 15MB per file
+  fileFilter(_req, file, cb) {
+    const ext = path.extname(file.originalname || "").toLowerCase();
+    const mime = String(file.mimetype || "").toLowerCase();
+    if (BLOCKED_FILE_MIMES.has(mime) || !ALLOWED_FILE_EXTS.has(ext)) {
+      cb(new Error("File type not permitted. Upload images, PDFs, Office docs, TXT/CSV, or ZIP archives."));
+    } else {
+      cb(null, true);
+    }
+  }
 });
 
 // ─── Routes ──────────────────────────────────────────────────────────────────
@@ -525,7 +646,7 @@ async function sendJoinWelcomeEmail({ toEmail, studentName, clubName, enrollment
         from: fromAddr,
         to: [toEmail],
         subject: `Welcome to ${clubName} — Your CambridgeClubs Login`,
-        text: `Hi ${studentName},\n\nYour application to join ${clubName} has been approved!\n\nClub: ${clubName}\nEnrollment ID: ${enrollmentNo}\nInitial Password: ${password}\n\nSign in via the Student Portal and change your password anytime from the Password button in the header.\n`
+        text: `Hi ${studentName},\n\nYour application to join ${clubName} has been approved!\n\nClub: ${clubName}\nEnrollment ID: ${enrollmentNo}\nInitial Password: ${password}\n\nSign in via the Student Portal. If you ever need a password reset, ask your club mentor.\n`
       })
     });
     return res.ok;
@@ -550,55 +671,81 @@ function getActorRoleFromTarget(targetKey) {
   return "student";
 }
 
-async function checkLoginRateLimit(ip, targetKey) {
-  const key = `${normalizeClientIp(ip)}:${targetKey}`;
+async function checkLoginRateLimit(ip, targetKey, schoolId = "ccws") {
+  const ipKey = `${normalizeClientIp(ip)}:${targetKey}`;
+  const acctKey = `acct:${targetKey}`;
   await connectDB();
-  return db.security.checkLoginLockout(key, targetKey, WINDOW_DURATION_MS);
+  const [ipRes, acctRes] = await Promise.all([
+    db.security.checkLoginLockout(ipKey, targetKey, WINDOW_DURATION_MS, schoolId),
+    db.security.checkLoginLockout(acctKey, targetKey, WINDOW_DURATION_MS, schoolId)
+  ]);
+  if (acctRes.isLocked && (!ipRes.isLocked || (acctRes.secondsLeft || 0) >= (ipRes.secondsLeft || 0))) {
+    return acctRes;
+  }
+  return ipRes.isLocked ? ipRes : { isLocked: false, count: Math.max(ipRes.count || 0, acctRes.count || 0) };
 }
 
-async function recordFailedLogin(ip, targetKey, userAgent = "") {
+async function recordFailedLogin(ip, targetKey, userAgent = "", schoolId = "ccws") {
   const cleanIp = normalizeClientIp(ip);
-  const key = `${cleanIp}:${targetKey}`;
+  const ipKey = `${cleanIp}:${targetKey}`;
+  const acctKey = `acct:${targetKey}`;
+  const actorRole = getActorRoleFromTarget(targetKey);
   await connectDB();
-  const record = await db.security.recordFailedLogin({
-    attemptKey: key,
-    targetKey,
-    actorRole: getActorRoleFromTarget(targetKey),
-    ipAddress: cleanIp,
-    userAgent,
-    maxAttempts: MAX_FAILED_ATTEMPTS,
-    windowMs: WINDOW_DURATION_MS,
-    lockoutMs: LOCKOUT_DURATION_MS
-  });
+  const [ipRec, acctRec] = await Promise.all([
+    db.security.recordFailedLogin({
+      attemptKey: ipKey,
+      targetKey,
+      actorRole,
+      ipAddress: cleanIp,
+      userAgent,
+      maxAttempts: MAX_FAILED_ATTEMPTS,
+      windowMs: WINDOW_DURATION_MS,
+      lockoutMs: LOCKOUT_DURATION_MS,
+      schoolId
+    }),
+    db.security.recordFailedLogin({
+      attemptKey: acctKey,
+      targetKey,
+      actorRole,
+      ipAddress: cleanIp,
+      userAgent,
+      maxAttempts: MAX_FAILED_ATTEMPTS,
+      windowMs: WINDOW_DURATION_MS,
+      lockoutMs: LOCKOUT_DURATION_MS,
+      schoolId
+    })
+  ]);
+  const record = (acctRec.count || 0) >= (ipRec.count || 0) ? acctRec : ipRec;
 
   if (record.count >= MAX_FAILED_ATTEMPTS) {
-    console.warn(`🔒 SECURITY LOCKOUT: ${key} locked out until ${new Date(record.lockUntil).toISOString()}`);
+    console.warn(`🔒 SECURITY LOCKOUT: ${schoolId}:${targetKey} locked out until ${new Date(record.lockUntil).toISOString()}`);
   }
   const delayMs = Math.min((record.count || 1) * 500, 2500);
   await new Promise(resolve => setTimeout(resolve, delayMs));
   return record;
 }
 
-async function clearFailedLogins(ip, targetKey, userAgent = "") {
+async function clearFailedLogins(ip, targetKey, userAgent = "", schoolId = "ccws") {
   const cleanIp = normalizeClientIp(ip);
-  const key = `${cleanIp}:${targetKey}`;
+  const ipKey = `${cleanIp}:${targetKey}`;
+  const acctKey = `acct:${targetKey}`;
+  const actorRole = getActorRoleFromTarget(targetKey);
   await connectDB();
-  await db.security.recordSuccessfulLogin({
-    attemptKey: key,
-    targetKey,
-    actorRole: getActorRoleFromTarget(targetKey),
-    ipAddress: cleanIp,
-    userAgent
-  });
+  await Promise.all([
+    db.security.recordSuccessfulLogin({ attemptKey: ipKey, targetKey, actorRole, ipAddress: cleanIp, userAgent, schoolId }),
+    db.security.recordSuccessfulLogin({ attemptKey: acctKey, targetKey, actorRole, ipAddress: cleanIp, userAgent, schoolId })
+  ]);
 }
 
 // POST /api/admin/login
 app.post("/api/admin/login", async (req, res) => {
   try {
-    const ip = req.ip || req.headers["x-forwarded-for"] || "unknown";
+    await connectDB();
+    const schoolId = resolveTenantSchoolId(req);
+    const ip = req.ip || "unknown";
     const ua = req.headers["user-agent"] || "";
     const targetKey = "admin";
-    const preLockout = await checkLoginRateLimit(ip, targetKey);
+    const preLockout = await checkLoginRateLimit(ip, targetKey, schoolId);
     if (preLockout.isLocked) {
       res.setHeader("Retry-After", preLockout.secondsLeft || 900);
       return res.status(429).json({
@@ -609,9 +756,7 @@ app.post("/api/admin/login", async (req, res) => {
     const { password } = req.body;
     const dummyHash = "$2a$10$e8wJ6QeP.1k8.ZqQ4oJ3.eXmU8hZ4V5C5E5e5e5e5e5e5e5e5e5e";
 
-    await connectDB();
-    const schoolId = resolveTenantSchoolId(req);
-    let expectedHash = schoolId === "ccws" ? ADMIN_CREDS.passwordHash : "";
+    let expectedHash = (!IS_PROD && process.env.ALLOW_DEMO_SEED === "1" && schoolId === "ccws") ? ADMIN_CREDS.passwordHash : "";
     if (db.isReady()) {
       const dbAdmin = await db.schoolConfig.getAdminAuth(schoolId);
       if (dbAdmin?.adminPasswordHash) expectedHash = dbAdmin.adminPasswordHash;
@@ -625,13 +770,13 @@ app.post("/api/admin/login", async (req, res) => {
     }
 
     if (isValid) {
-      await clearFailedLogins(ip, targetKey, ua);
+      await clearFailedLogins(ip, targetKey, ua, schoolId);
       const token = issueJwt({ role: "admin", username: ADMIN_CREDS.username, schoolId }, "8h");
       return res.json({ token, schoolId });
     }
 
-    const failedRecord = await recordFailedLogin(ip, targetKey, ua);
-    const lockout = await checkLoginRateLimit(ip, targetKey);
+    const failedRecord = await recordFailedLogin(ip, targetKey, ua, schoolId);
+    const lockout = await checkLoginRateLimit(ip, targetKey, schoolId);
 
     if (lockout.isLocked || failedRecord.count >= MAX_FAILED_ATTEMPTS) {
       const secondsLeft = lockout.secondsLeft || 900;
@@ -673,7 +818,8 @@ app.post("/api/admin/unlock-accounts", requireAdmin, async (req, res) => {
     });
     res.json({ message: "All account lockouts have been reset successfully." });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -868,7 +1014,7 @@ app.post("/api/admin/cancel-delete/:id", requireAdmin, async (req, res) => {
   try {
     await connectDB();
     if (db.isReady()) {
-      await db.activities.cancelDeleteById(id);
+      await db.activities.cancelDeleteById(id, req.admin.schoolId || "ccws");
     }
   } catch (err) {
     console.warn("DB cancel delete error:", err.message);
@@ -893,7 +1039,9 @@ app.post("/api/admin/cancel-delete/:id", requireAdmin, async (req, res) => {
 // POST /api/auth/login
 app.post("/api/auth/login", async (req, res) => {
   try {
-    const ip = req.ip || req.headers["x-forwarded-for"] || "unknown";
+    await connectDB();
+    const schoolId = resolveTenantSchoolId(req);
+    const ip = req.ip || "unknown";
     const ua = req.headers["user-agent"] || "";
     const { clubId, password } = req.body;
     if (!clubId || !password) {
@@ -902,7 +1050,7 @@ app.post("/api/auth/login", async (req, res) => {
 
     const normalizedClubId = clubId.toLowerCase();
     const targetKey = `mentor:${normalizedClubId}`;
-    const preLockout = await checkLoginRateLimit(ip, targetKey);
+    const preLockout = await checkLoginRateLimit(ip, targetKey, schoolId);
     if (preLockout.isLocked) {
       res.setHeader("Retry-After", preLockout.secondsLeft || 900);
       return res.status(429).json({
@@ -910,15 +1058,13 @@ app.post("/api/auth/login", async (req, res) => {
       });
     }
 
-    await connectDB();
-    const schoolId = resolveTenantSchoolId(req);
     let mentor = null;
     if (db.isReady()) {
       mentor = await db.clubs.getMentorAuth(normalizedClubId, schoolId);
       if (!mentor && normalizedClubId === "drama") mentor = await db.clubs.getMentorAuth("theatre", schoolId);
       if (!mentor && normalizedClubId === "technogrades") mentor = await db.clubs.getMentorAuth("technocrates", schoolId);
     }
-    if (!mentor && schoolId === "ccws") {
+    if (!mentor && !IS_PROD && process.env.ALLOW_DEMO_SEED === "1" && schoolId === "ccws") {
       const mentors = getMentorsList();
       mentor = mentors.find(m => m.clubId.toLowerCase() === normalizedClubId);
     }
@@ -932,17 +1078,17 @@ app.post("/api/auth/login", async (req, res) => {
     }
 
     if (isValid) {
-      await clearFailedLogins(ip, targetKey, ua);
+      await clearFailedLogins(ip, targetKey, ua, schoolId);
       const token = issueJwt(
-        { clubId: mentor.clubId, mentorName: mentor.mentorName, clubName: mentor.name, schoolId },
+        { role: "mentor", clubId: mentor.clubId, mentorName: mentor.mentorName, clubName: mentor.name, schoolId },
         "8h"
       );
       return res.json({ token, clubId: mentor.clubId, clubName: mentor.name, mentorName: mentor.mentorName, schoolId });
     }
 
     // Password was incorrect: record failed attempt & enforce rate limit / lockout response
-    const failedRecord = await recordFailedLogin(ip, targetKey, ua);
-    const lockout = await checkLoginRateLimit(ip, targetKey);
+    const failedRecord = await recordFailedLogin(ip, targetKey, ua, schoolId);
+    const lockout = await checkLoginRateLimit(ip, targetKey, schoolId);
 
     if (lockout.isLocked || failedRecord.count >= MAX_FAILED_ATTEMPTS) {
       const secondsLeft = lockout.secondsLeft || 900;
@@ -1035,16 +1181,23 @@ function isRecommendationText(text) {
 
 // POST /api/chat — Chatbot endpoint
 app.post("/api/chat", chatRateLimit, async (req, res) => {
-  const { message, history } = req.body;
+  const rawMessage = req.body?.message;
+  const message = typeof rawMessage === "string" ? rawMessage.trim().slice(0, 800) : "";
+  const history = Array.isArray(req.body?.history)
+    ? req.body.history.slice(-8).filter(h => h && typeof h.content === "string").map(h => ({
+        role: h.role === "assistant" ? "assistant" : "user",
+        content: h.content.slice(0, 800)
+      }))
+    : [];
   if (!message) return res.status(400).json({ error: "Message is required" });
   if (!GROQ_API_KEY || GROQ_API_KEY === "") {
     return res.json({ response: "I'm in 'Demo Mode' (No Groq API key found). Use Groq for lightning speed and smart recommendations!" });
   }
 
   try {
-    // 1. Strict English Language Enforcement (Script + Non-English rejection)
+    // 1. Strict English Language Enforcement across current message & history
     const nonEnglishScriptRegex = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\u0900-\u097F\u0980-\u09FF\u0A00-\u0A7F\u0A80-\u0AFF\u0B00-\u0B7F\u0B80-\u0BFF\u0C00-\u0C7F\u0C80-\u0CFF\u0D00-\u0D7F\u0E00-\u0E7F\u1000-\u109F\u1100-\u11FF\u3040-\u309F\u30A0-\u30FF\u3130-\u318F\u4E00-\u9FFF\uAC00-\uD7AF\u0400-\u04FF]/;
-    if (nonEnglishScriptRegex.test(message)) {
+    if (nonEnglishScriptRegex.test(message) || history.some(h => nonEnglishScriptRegex.test(h.content))) {
       return res.json({
         response: "I can only understand and respond in English! Please write your message in English. 🌐",
         isFinal: false
@@ -1052,6 +1205,12 @@ app.post("/api/chat", chatRateLimit, async (req, res) => {
     }
 
     const turnCount = Math.floor((history || []).length / 2) + 1;
+    if (turnCount > 4) {
+      return res.json({
+        response: "This chat session has ended because the 4-turn limit was reached! Please explore the club pages above to join.",
+        isFinal: true
+      });
+    }
 
     // 2. Check if recommendation was already provided in past turns (only after turn 1)
     if (turnCount > 1) {
@@ -1081,10 +1240,17 @@ app.post("/api/chat", chatRateLimit, async (req, res) => {
       "smegma", "queer", "homo", "lesbo", "shite", "shitebag", "wankstain", "jerkoff", "toss", "tossing",
       "deepthroat", "gangbang", "threesome", "orgy", "squirt", "scat", "golden shower", "gooning"
     ];
-    const lowerMessage = message.toLowerCase();
-    if (inappropriateKeywords.some(word => lowerMessage.includes(word))) {
+    const lowerAll = [message, ...history.map(h => h.content)].join(" ").toLowerCase();
+    if (inappropriateKeywords.some(word => lowerAll.includes(word))) {
       return res.json({ response: "I'm sorry, I cannot respond to that. Please keep our conversation school-appropriate and focused on finding a club!" });
     }
+    try {
+      await connectDB();
+      const globalCap = await db.rateLimits.consumeWindowLimit("groq:global:day", Number(process.env.GROQ_DAILY_CAP || 1500), 24 * 60 * 60 * 1000);
+      if (!globalCap.allowed) {
+        return res.status(429).json({ response: "Our AI advisor is taking a short break due to high demand. Please explore the clubs directly!" });
+      }
+    } catch {}
 
     const isFinalRecommendation = turnCount >= 4;
     const liveClubs = getClubsList().filter(c => c.active !== false);
@@ -1185,14 +1351,32 @@ const LEGACY_UPLOADS_MAP = {
   "/uploads/quizzaders/quiz_competition.jpg": "https://res.cloudinary.com/dynno0f9q/image/upload/v1775085310/cambridge_clubs/quizzaders/ygs7ijjmfqexd64e6vpn.jpg"
 };
 
-// GET /api/activities/:clubId — public or mentor full list (edge CDN cached, backed by Postgres)
+// GET /api/activities/:clubId — public approved list; pending items require admin or matching mentor JWT
 app.get("/api/activities/:clubId", async (req, res) => {
   const rawClubId = (req.params.clubId || "").toLowerCase();
-  const showAll = req.query.all === "true" || req.query.includePending === "true";
+  const wantsAll = req.query.all === "true" || req.query.includePending === "true";
 
   let normalizedId = rawClubId;
   if (rawClubId === "drama") normalizedId = "theatre";
   if (rawClubId === "technogrades" || rawClubId === "science") normalizedId = "technocrates";
+
+  let showAll = false;
+  if (wantsAll) {
+    const authHeader = req.headers.authorization || "";
+    if (authHeader.startsWith("Bearer ")) {
+      try {
+        const p = jwt.verify(authHeader.slice(7), JWT_SECRET);
+        if (p && !(await isJwtRevoked(p))) {
+          const pClub = String(p.clubId || "").toLowerCase();
+          const pSchool = String(p.schoolId || "ccws").toLowerCase();
+          const reqSchool = resolveTenantSchoolId(req);
+          if (pSchool === reqSchool && (p.role === "admin" || ((!p.role || p.role === "mentor") && (pClub === rawClubId || pClub === normalizedId)))) {
+            showAll = true;
+          }
+        }
+      } catch {}
+    }
+  }
 
   let dbActivities = [];
   try {
@@ -1267,23 +1451,32 @@ app.post("/api/upload/:clubId", requireAuth, (req, res, next) => {
     }
     const files = req.files || [];
     if (!files || files.length === 0) return res.status(400).json({ error: "No image files provided" });
+    if (files.some(f => !hasValidImageMagic(f.buffer))) {
+      return res.status(400).json({ error: "Uploaded file content does not match an allowed raster image format." });
+    }
     const { title, date, tag, desc } = req.body;
     const competencyTags = db.normalizeCompetencyTags(req.body?.competency_tags ?? req.body?.competencyTags);
     const sewaHours = db.parseSewaHours(req.body?.sewa_hours ?? req.body?.sewaHours);
-    if (!title) return res.status(400).json({ error: "title is required" });
+    const cleanTitle = String(title || "").trim().slice(0, 140);
+    if (!cleanTitle) return res.status(400).json({ error: "title is required" });
+    const cleanDate = String(date || "").trim();
+    const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(cleanDate) ? cleanDate : new Date().toISOString().split("T")[0];
+    const cleanTag = String(tag || "Activity").trim().slice(0, 40) || "Activity";
+    const cleanDesc = String(desc || "").trim().slice(0, 1000);
 
     const uploadedImgs = await Promise.all(files.map(f => storeUploadedAttachment(clubId.toLowerCase(), f)));
     const imgUrls = uploadedImgs.map(u => u.url);
 
     const activityObj = {
       id:       uuidv4(),
+      schoolId: req.mentor.schoolId || "ccws",
       clubId:   clubId.toLowerCase(),
       img:      imgUrls[0], // primary thumbnail for single-image backwards compatibility
       images:   imgUrls,    // array of all uploaded images for this activity
-      title:    title.trim(),
-      date:     (date || new Date().toISOString().split("T")[0]).trim(),
-      tag:      (tag  || "Activity").trim(),
-      desc:     (desc || "").trim(),
+      title:    cleanTitle,
+      date:     safeDate,
+      tag:      cleanTag,
+      desc:     cleanDesc,
       competencyTags,
       sewaHours,
       approved: false, // goes to admin approval queue
@@ -1317,8 +1510,9 @@ app.delete("/api/activities/:clubId/:id", requireAuth, async (req, res) => {
     return res.status(403).json({ error: "You can only delete activities from your own club" });
   }
 
+  const schoolId = req.mentor.schoolId || "ccws";
   STORE = getPersistedActivities();
-  const memItem = STORE.find(a => a.id === id);
+  const memItem = STORE.find(a => a.id === id && String(a.clubId || "").toLowerCase() === clubId.toLowerCase());
   if (memItem) {
     memItem.deleteRequested = true;
     memItem.deleteRequestedAt = new Date().toISOString();
@@ -1330,7 +1524,7 @@ app.delete("/api/activities/:clubId/:id", requireAuth, async (req, res) => {
   try {
     await connectDB();
     if (db.isReady()) {
-      dbAct = await db.activities.requestDeleteById(id, new Date().toISOString());
+      dbAct = await db.activities.requestDeleteById(id, new Date().toISOString(), clubId.toLowerCase(), schoolId);
       invalidateCache(clubId.toLowerCase());
     }
   } catch (dbErr) {
@@ -1405,7 +1599,8 @@ app.get("/api/clubs", async (req, res) => {
     }).sort((a, b) => (a.order || 99) - (b.order || 99));
     res.json(result);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -1436,7 +1631,8 @@ app.get("/api/clubs/:clubId", async (req, res) => {
       mentorName: club.mentorName || (mentor ? mentor.mentorName : "")
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -1450,7 +1646,8 @@ app.get("/api/admin/clubs", requireAdmin, async (req, res) => {
     const list = await db.clubs.findAll({ schoolId, includeInactive: true });
     res.json(list);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -1473,8 +1670,8 @@ app.post("/api/admin/clubs", requireAdmin, async (req, res) => {
     }
 
     const trimmedPwd = String(password || "").trim();
-    if (trimmedPwd && trimmedPwd.length < 6) {
-      return res.status(400).json({ error: "Mentor password must be at least 6 characters." });
+    if (trimmedPwd && trimmedPwd.length < 10) {
+      return res.status(400).json({ error: "Mentor password must be at least 10 characters." });
     }
     const generatedPassword = trimmedPwd ? null : generateStrongMentorPassword();
     const passwordHash = bcrypt.hashSync(trimmedPwd || generatedPassword, 10);
@@ -1519,7 +1716,8 @@ app.post("/api/admin/clubs", requireAdmin, async (req, res) => {
       generatedPassword
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -1549,13 +1747,16 @@ app.put("/api/admin/clubs/:clubId", requireAdmin, async (req, res) => {
     };
     if (password && String(password).trim()) {
       const p = String(password).trim();
-      if (p.length < 6) {
-        return res.status(400).json({ error: "Mentor password must be at least 6 characters." });
+      if (p.length < 10) {
+        return res.status(400).json({ error: "Mentor password must be at least 10 characters." });
       }
       patch.passwordHash = bcrypt.hashSync(p, 10);
     }
 
     const updatedClub = await db.clubs.update(cleanId, patch, schoolId);
+    if (patch.passwordHash) {
+      await db.security.invalidateTokensForSubject({ schoolId, subjectKey: `mentor:${cleanId}`, reason: "admin_password_reset" });
+    }
     await syncClubsCache(schoolId);
     await db.logAuditEvent({
       schoolId,
@@ -1572,7 +1773,8 @@ app.put("/api/admin/clubs/:clubId", requireAdmin, async (req, res) => {
 
     res.json({ message: "Club updated successfully", club: updatedClub });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -1600,7 +1802,8 @@ app.delete("/api/admin/clubs/:clubId", requireAdmin, async (req, res) => {
     }
     res.json({ message: "Club removed from website successfully", clubId: cleanId });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -1642,7 +1845,7 @@ function sortMembersByRole(list) {
 app.post("/api/student/login", async (req, res) => {
   try {
     await connectDB();
-    const ip = req.ip || req.headers["x-forwarded-for"] || "unknown";
+    const ip = req.ip || "unknown";
     const schoolId = resolveTenantSchoolId(req);
     const enrollmentNo = normalizeEnrollmentNo(req.body?.enrollmentNo);
     const requestedClubId = (req.body?.clubId || "").toLowerCase().trim();
@@ -1653,8 +1856,8 @@ app.post("/api/student/login", async (req, res) => {
     }
 
     const ua = req.headers["user-agent"] || "";
-    const targetKey = `student:${schoolId}:${requestedClubId || "unified"}`;
-    const lockout = await checkLoginRateLimit(ip, targetKey);
+    const targetKey = `student:${enrollmentNo}`;
+    const lockout = await checkLoginRateLimit(ip, targetKey, schoolId);
     if (lockout.isLocked) {
       res.setHeader("Retry-After", lockout.secondsLeft || 900);
       return res.status(429).json({
@@ -1664,61 +1867,51 @@ app.post("/api/student/login", async (req, res) => {
 
     const allSchoolMemberships = await db.members.findByEnrollmentAcrossSchool(enrollmentNo, schoolId);
     const activeMemberships = allSchoolMemberships.filter(m => m.status !== "revoked");
+    const genericAuthError = "Invalid enrollment number, club, or password.";
+    const dummyHash = "$2a$10$e8wJ6QeP.1k8.ZqQ4oJ3.eXmU8hZ4V5C5E5e5e5e5e5e5e5e5e5e";
+
+    const failStudentLogin = async () => {
+      const failedRecord = await recordFailedLogin(ip, targetKey, ua, schoolId);
+      if (failedRecord.count >= MAX_FAILED_ATTEMPTS) {
+        res.setHeader("Retry-After", Math.ceil((failedRecord.lockUntil - Date.now()) / 1000) || 900);
+        return res.status(429).json({
+          error: "Too many failed attempts. Please try again in 15 minutes."
+        });
+      }
+      const attemptsLeft = Math.max(0, MAX_FAILED_ATTEMPTS - failedRecord.count);
+      return res.status(401).json({
+        error: `${genericAuthError} (${attemptsLeft} attempt${attemptsLeft !== 1 ? "s" : ""} remaining)`
+      });
+    };
 
     let member = null;
     if (requestedClubId) {
       member = allSchoolMemberships.find(m => m.clubId.toLowerCase() === requestedClubId) || null;
-      if (!member) {
-        await recordFailedLogin(ip, targetKey, ua);
-        return res.status(401).json({
-          error: "Enrollment number not found in this club. Speak with your club mentor during club hours."
-        });
+      if (!member || member.status === "revoked" || !member.passwordHash) {
+        bcrypt.compareSync("dummy", dummyHash);
+        return failStudentLogin();
       }
-      if (member.status === "revoked") {
-        return res.status(403).json({
-          error: "Your access for this club was revoked by the mentor. Please speak with your club mentor."
-        });
-      }
-      const settings = await db.settings.findByClub(requestedClubId, schoolId);
-      const hashToCheck = member.passwordHash || settings?.memberPasswordHash;
-      if (!hashToCheck || !bcrypt.compareSync(String(password), hashToCheck)) {
-        const failedRecord = await recordFailedLogin(ip, targetKey, ua);
-        const attemptsLeft = Math.max(0, MAX_FAILED_ATTEMPTS - failedRecord.count);
-        return res.status(401).json({
-          error: `Incorrect password. (${attemptsLeft} attempt${attemptsLeft !== 1 ? "s" : ""} remaining)`
-        });
+      if (!bcrypt.compareSync(String(password), member.passwordHash)) {
+        return failStudentLogin();
       }
     } else {
-      if (!allSchoolMemberships.length) {
-        await recordFailedLogin(ip, targetKey, ua);
-        return res.status(401).json({
-          error: "Enrollment number not found in any school club. Speak with your club mentor or coordinator."
-        });
-      }
       if (!activeMemberships.length) {
-        return res.status(403).json({
-          error: "Your club memberships are currently inactive or revoked. Please speak with your mentor."
-        });
+        bcrypt.compareSync("dummy", dummyHash);
+        return failStudentLogin();
       }
       for (const cand of activeMemberships) {
-        const settings = await db.settings.findByClub(cand.clubId, schoolId);
-        const hashToCheck = cand.passwordHash || settings?.memberPasswordHash;
-        if (hashToCheck && bcrypt.compareSync(String(password), hashToCheck)) {
+        if (cand.passwordHash && bcrypt.compareSync(String(password), cand.passwordHash)) {
           member = cand;
           break;
         }
       }
       if (!member) {
-        const failedRecord = await recordFailedLogin(ip, targetKey, ua);
-        const attemptsLeft = Math.max(0, MAX_FAILED_ATTEMPTS - failedRecord.count);
-        return res.status(401).json({
-          error: `Incorrect password. (${attemptsLeft} attempt${attemptsLeft !== 1 ? "s" : ""} remaining)`
-        });
+        return failStudentLogin();
       }
     }
 
     const clubId = member.clubId.toLowerCase();
-    await clearFailedLogins(ip, targetKey, ua);
+    await clearFailedLogins(ip, targetKey, ua, schoolId);
     await db.members.updateLastLogin(clubId, enrollmentNo, new Date().toISOString(), schoolId);
 
     const allMembers = sortMembersByRole(await db.members.findActiveByClub(clubId, schoolId));
@@ -1756,7 +1949,8 @@ app.post("/api/student/login", async (req, res) => {
       memberCount: allMembers.length
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -1810,7 +2004,8 @@ app.post("/api/student/switch-club", requireStudentAuth, async (req, res) => {
       memberCount: allMembers.length
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -1824,7 +2019,7 @@ app.get("/api/student/me", requireStudentAuth, async (req, res) => {
     const [member, allMembersRaw, attStats, schoolMemberships] = await Promise.all([
       db.members.findOne(clubId, enrollmentNo, schoolId),
       db.members.findActiveByClub(clubId, schoolId),
-      db.attendance.getStatsByClub(clubId),
+      db.attendance.getStatsByClub(clubId, schoolId),
       db.members.findByEnrollmentAcrossSchool(enrollmentNo, schoolId)
     ]);
     if (!member || member.status === "revoked") {
@@ -1860,7 +2055,8 @@ app.get("/api/student/me", requireStudentAuth, async (req, res) => {
       attendancePct: myStat ? myStat.percentage : null
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -1868,11 +2064,12 @@ app.get("/api/student/me", requireStudentAuth, async (req, res) => {
 app.get("/api/mentor/members", requireAuth, async (req, res) => {
   try {
     await connectDB();
+    const schoolId = req.mentor.schoolId || "ccws";
     const clubId = req.mentor.clubId.toLowerCase();
     const [settings, rawMembers, attStats] = await Promise.all([
-      db.settings.findByClub(clubId),
-      db.members.findAllWithoutHash(clubId),
-      db.attendance.getStatsByClub(clubId)
+      db.settings.findByClub(clubId, schoolId),
+      db.members.findAllWithoutHash(clubId, schoolId),
+      db.attendance.getStatsByClub(clubId, schoolId)
     ]);
     const members = sortMembersByRole(rawMembers).map(m => {
       const st = attStats.perStudent.get(m.enrollmentNo);
@@ -1890,25 +2087,14 @@ app.get("/api/mentor/members", requireAuth, async (req, res) => {
       members
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
-// POST /api/mentor/member-password — mentor sets optional fallback club password
-app.post("/api/mentor/member-password", requireAuth, async (req, res) => {
-  try {
-    await connectDB();
-    const clubId = req.mentor.clubId.toLowerCase();
-    const password = String(req.body?.password || "").trim();
-    if (password.length < 4) {
-      return res.status(400).json({ error: "Password must be at least 4 characters." });
-    }
-    const hash = bcrypt.hashSync(password, 10);
-    await db.settings.upsertPassword(clubId, hash, new Date().toISOString());
-    res.json({ message: "Club fallback password updated." });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
+// POST /api/mentor/member-password — deprecated shared fallback password
+app.post("/api/mentor/member-password", requireAuth, (_req, res) => {
+  return res.status(410).json({ error: "Shared club fallback passwords are disabled. Issue individual student credentials instead." });
 });
 
 // POST /api/mentor/members — mentor adds/restores a member with individual password
@@ -1919,12 +2105,12 @@ app.post("/api/admin/change-password", requireAdmin, async (req, res) => {
     const schoolId = req.admin.schoolId || "ccws";
     const currentPassword = String(req.body?.currentPassword || "");
     const newPassword = String(req.body?.newPassword || "").trim();
-    if (!currentPassword || newPassword.length < 8) {
-      return res.status(400).json({ error: "Current password and a new password (min 8 characters) are required." });
+    if (!currentPassword || newPassword.length < 10) {
+      return res.status(400).json({ error: "Current password and a new password (min 10 characters) are required." });
     }
 
     const dbAdmin = await db.schoolConfig.getAdminAuth(schoolId);
-    const expectedHash = dbAdmin?.adminPasswordHash || ADMIN_CREDS.passwordHash;
+    const expectedHash = dbAdmin?.adminPasswordHash || ((!IS_PROD && process.env.ALLOW_DEMO_SEED === "1" && schoolId === "ccws") ? ADMIN_CREDS.passwordHash : "");
     if (!expectedHash || !bcrypt.compareSync(currentPassword, expectedHash)) {
       return res.status(401).json({ error: "Current admin password is incorrect." });
     }
@@ -1935,9 +2121,11 @@ app.post("/api/admin/change-password", requireAdmin, async (req, res) => {
       actorId: req.admin.username || "admin",
       ipAddress: normalizeClientIp(req.ip || req.headers["x-forwarded-for"])
     });
+    await db.security.invalidateTokensForSubject({ schoolId, subjectKey: "admin", reason: "admin_password_changed" });
     res.json({ message: "Admin password updated successfully." });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -1949,8 +2137,8 @@ app.post("/api/mentor/change-password", requireAuth, async (req, res) => {
     const clubId = req.mentor.clubId.toLowerCase();
     const currentPassword = String(req.body?.currentPassword || "");
     const newPassword = String(req.body?.newPassword || "").trim();
-    if (!currentPassword || newPassword.length < 6) {
-      return res.status(400).json({ error: "Current password and a new password (min 6 characters) are required." });
+    if (!currentPassword || newPassword.length < 10) {
+      return res.status(400).json({ error: "Current password and a new password (min 10 characters) are required." });
     }
 
     const mentor = await db.clubs.getMentorAuth(clubId, schoolId);
@@ -1960,6 +2148,7 @@ app.post("/api/mentor/change-password", requireAuth, async (req, res) => {
 
     const nextHash = bcrypt.hashSync(newPassword, 10);
     await db.clubs.update(clubId, { passwordHash: nextHash }, schoolId);
+    await db.security.invalidateTokensForSubject({ schoolId, subjectKey: `mentor:${clubId}`, reason: "mentor_password_changed" });
     await syncClubsCache(schoolId);
     await db.logAuditEvent({
       schoolId,
@@ -1975,7 +2164,8 @@ app.post("/api/mentor/change-password", requireAuth, async (req, res) => {
     });
     res.json({ message: "Mentor password updated successfully." });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -1990,7 +2180,7 @@ app.post("/api/mentor/members", requireAuth, async (req, res) => {
     const role = ["member", "president", "vice_president"].includes(req.body?.role) ? req.body.role : "member";
     const house = ""; // House assignment is managed by school administrators only.
     const rawPassword = String(req.body?.password || "").trim();
-    const finalPassword = rawPassword.length >= 4 ? rawPassword : generateReadableStudentPassword(clubId);
+    const finalPassword = rawPassword.length >= 8 ? rawPassword : generateReadableStudentPassword(clubId);
 
     if (!enrollmentNo || enrollmentNo.length < 3) {
       return res.status(400).json({ error: "Enter a valid enrollment number (min 3 characters)." });
@@ -2030,7 +2220,8 @@ app.post("/api/mentor/members", requireAuth, async (req, res) => {
         : `${enrollmentNo} added. Give them password: ${finalPassword}`
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -2038,12 +2229,14 @@ app.post("/api/mentor/members", requireAuth, async (req, res) => {
 app.post("/api/mentor/members/:enrollmentNo/reset-password", requireAuth, async (req, res) => {
   try {
     await connectDB();
+    const schoolId = req.mentor.schoolId || "ccws";
     const clubId = req.mentor.clubId.toLowerCase();
     const enrollmentNo = normalizeEnrollmentNo(decodeURIComponent(req.params.enrollmentNo));
     const newPassword = generateReadableStudentPassword(clubId);
 
-    const member = await db.members.resetPassword(clubId, enrollmentNo, bcrypt.hashSync(newPassword, 10));
+    const member = await db.members.resetPassword(clubId, enrollmentNo, bcrypt.hashSync(newPassword, 10), schoolId);
     if (!member) return res.status(404).json({ error: "Member not found." });
+    await db.security.invalidateTokensForSubject({ schoolId, subjectKey: `student:${clubId}:${enrollmentNo}`, reason: "student_password_reset" });
 
     await db.logAuditEvent({
       schoolId: req.mentor.schoolId || "ccws",
@@ -2064,7 +2257,8 @@ app.post("/api/mentor/members/:enrollmentNo/reset-password", requireAuth, async 
       message: `New password for ${enrollmentNo}: ${newPassword}`
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -2072,6 +2266,7 @@ app.post("/api/mentor/members/:enrollmentNo/reset-password", requireAuth, async 
 app.put("/api/mentor/members/:enrollmentNo/role", requireAuth, async (req, res) => {
   try {
     await connectDB();
+    const schoolId = req.mentor.schoolId || "ccws";
     const clubId = req.mentor.clubId.toLowerCase();
     const enrollmentNo = normalizeEnrollmentNo(decodeURIComponent(req.params.enrollmentNo));
     const role = req.body?.role;
@@ -2080,7 +2275,7 @@ app.put("/api/mentor/members/:enrollmentNo/role", requireAuth, async (req, res) 
       return res.status(400).json({ error: "Invalid role." });
     }
 
-    const member = await db.members.updateRole(clubId, enrollmentNo, role);
+    const member = await db.members.updateRole(clubId, enrollmentNo, role, schoolId);
     if (!member) return res.status(404).json({ error: "Member not found." });
 
     await db.logAuditEvent({
@@ -2098,7 +2293,8 @@ app.put("/api/mentor/members/:enrollmentNo/role", requireAuth, async (req, res) 
 
     res.json({ member, message: `Updated ${enrollmentNo} to ${role.replace("_", " ")}.` });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -2132,7 +2328,8 @@ app.patch("/api/mentor/members/:enrollmentNo/consent", requireAuth, async (req, 
     });
     res.json({ member: updated });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -2158,7 +2355,8 @@ app.patch("/api/student/portfolio-visibility", requireStudentAuth, async (req, r
     });
     res.json({ portfolioPublic: updated.portfolioPublic, guardianConsent: updated.guardianConsent });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -2177,7 +2375,7 @@ app.put("/api/admin/members/:clubId/:enrollmentNo/house", requireAdmin, async (r
     const rawHouse = String(req.body?.house || "").trim();
     const house = rawHouse ? await db.houses.resolveHouseName(rawHouse, schoolId) : "";
 
-    const member = await db.members.updateHouse(clubId, enrollmentNo, house);
+    const member = await db.members.updateHouse(clubId, enrollmentNo, house, schoolId);
     if (!member) return res.status(404).json({ error: "Member not found." });
 
     await db.logAuditEvent({
@@ -2195,7 +2393,8 @@ app.put("/api/admin/members/:clubId/:enrollmentNo/house", requireAdmin, async (r
 
     res.json({ member, message: house ? `Assigned ${enrollmentNo} to ${house} House.` : `Cleared house assignment for ${enrollmentNo}.` });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -2203,9 +2402,10 @@ app.put("/api/admin/members/:clubId/:enrollmentNo/house", requireAdmin, async (r
 app.delete("/api/mentor/members/:enrollmentNo", requireAuth, async (req, res) => {
   try {
     await connectDB();
+    const schoolId = req.mentor.schoolId || "ccws";
     const clubId = req.mentor.clubId.toLowerCase();
     const enrollmentNo = normalizeEnrollmentNo(decodeURIComponent(req.params.enrollmentNo));
-    const deleted = await db.members.deleteOne(clubId, enrollmentNo);
+    const deleted = await db.members.deleteOne(clubId, enrollmentNo, schoolId);
     if (!deleted) return res.status(404).json({ error: "Member not found." });
 
     await db.logAuditEvent({
@@ -2222,7 +2422,8 @@ app.delete("/api/mentor/members/:enrollmentNo", requireAuth, async (req, res) =>
 
     res.json({ message: `Removed ${enrollmentNo} from the club roster.` });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -2232,17 +2433,21 @@ app.delete("/api/mentor/members/:enrollmentNo", requireAuth, async (req, res) =>
 app.get("/api/club-space/tasks", requireClubParticipant, async (req, res) => {
   try {
     await connectDB();
-    const { clubId, kind, enrollmentNo } = req.participant;
-    const tasks = await db.tasks.findForParticipant(clubId, kind, enrollmentNo);
-    const totalActiveMembers = await db.members.countByClub(clubId, true);
+    const { schoolId = "ccws", clubId, kind, enrollmentNo } = req.participant;
+    const tasks = await db.tasks.findForParticipant(clubId, kind, enrollmentNo, schoolId);
+    const totalActiveMembers = await db.members.countByClub(clubId, true, schoolId);
 
     const enriched = tasks.map(t => {
       const doneList = Array.isArray(t.completedBy) ? t.completedBy : [];
       const studentDone = kind === "student"
         ? doneList.some(c => c.enrollmentNo === enrollmentNo)
         : false;
+      const safeCompletedBy = kind === "student"
+        ? doneList.filter(c => c.enrollmentNo === enrollmentNo)
+        : doneList;
       return {
         ...t,
+        completedBy: safeCompletedBy,
         studentDone,
         completedCount: doneList.length,
         totalActiveMembers
@@ -2250,7 +2455,8 @@ app.get("/api/club-space/tasks", requireClubParticipant, async (req, res) => {
     });
     res.json({ tasks: enriched });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -2258,6 +2464,7 @@ app.get("/api/club-space/tasks", requireClubParticipant, async (req, res) => {
 app.post("/api/mentor/tasks", requireAuth, async (req, res) => {
   try {
     await connectDB();
+    const schoolId = req.mentor.schoolId || "ccws";
     const clubId = req.mentor.clubId.toLowerCase();
     const title = String(req.body?.title || "").trim();
     const description = String(req.body?.description || "").trim();
@@ -2273,7 +2480,7 @@ app.post("/api/mentor/tasks", requireAuth, async (req, res) => {
     let assignedToName = "All Members";
     if (rawTarget && rawTarget.toLowerCase() !== "all") {
       const enroll = normalizeEnrollmentNo(rawTarget);
-      const member = await db.members.findOne(clubId, enroll);
+      const member = await db.members.findOne(clubId, enroll, schoolId);
       if (!member) return res.status(404).json({ error: "Selected student not found in club roster." });
       assignedTo = member.enrollmentNo;
       assignedToName = member.name ? `${member.name} (${member.enrollmentNo})` : member.enrollmentNo;
@@ -2297,7 +2504,8 @@ app.post("/api/mentor/tasks", requireAuth, async (req, res) => {
     });
     res.status(201).json({ task, message: `Task assigned to ${assignedToName}.` });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -2305,8 +2513,8 @@ app.post("/api/mentor/tasks", requireAuth, async (req, res) => {
 app.patch("/api/club-space/tasks/:id", requireClubParticipant, async (req, res) => {
   try {
     await connectDB();
-    const { clubId, kind, enrollmentNo, name } = req.participant;
-    const task = await db.tasks.findOneByIdAndClub(req.params.id, clubId);
+    const { schoolId = "ccws", clubId, kind, enrollmentNo, name } = req.participant;
+    const task = await db.tasks.findOneByIdAndClub(req.params.id, clubId, schoolId);
     if (!task) return res.status(404).json({ error: "Task not found." });
 
     const nextStatus = req.body?.status;
@@ -2319,11 +2527,10 @@ app.patch("/api/club-space/tasks/:id", requireClubParticipant, async (req, res) 
       const updated = await db.tasks.updateProgress(req.params.id, clubId, {
         status: nextStatus,
         completedBy: task.completedBy || []
-      });
+      }, schoolId);
       if (nextStatus === "done" && task.assignedTo && task.assignedTo !== "all" && (task.priority === "high" || Number(task.sewaHours || 0) > 0)) {
-        const stu = await db.members.findOne(clubId, task.assignedTo);
+        const stu = await db.members.findOne(clubId, task.assignedTo, schoolId);
         if (stu && stu.house) {
-          const schoolId = req.participant.schoolId || "ccws";
           const hCfg = await db.houses.getConfig(schoolId);
           const pts = task.priority === "high" ? hCfg.pointRules.competitionWin : hCfg.pointRules.taskMilestone;
           if (pts > 0) {
@@ -2366,10 +2573,14 @@ app.patch("/api/club-space/tasks/:id", requireClubParticipant, async (req, res) 
     const updated = await db.tasks.updateProgress(req.params.id, clubId, {
       status: statusOut,
       completedBy: completedByOut
-    });
-    res.json({ task: updated });
+    }, schoolId);
+    const safeTask = kind === "student"
+      ? { ...updated, completedBy: (updated.completedBy || []).filter(c => c.enrollmentNo === enrollmentNo) }
+      : updated;
+    res.json({ task: safeTask });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -2377,12 +2588,14 @@ app.patch("/api/club-space/tasks/:id", requireClubParticipant, async (req, res) 
 app.delete("/api/mentor/tasks/:id", requireAuth, async (req, res) => {
   try {
     await connectDB();
+    const schoolId = req.mentor.schoolId || "ccws";
     const clubId = req.mentor.clubId.toLowerCase();
-    const deleted = await db.tasks.deleteOne(req.params.id, clubId);
+    const deleted = await db.tasks.deleteOne(req.params.id, clubId, schoolId);
     if (!deleted) return res.status(404).json({ error: "Task not found." });
     res.json({ message: "Task removed." });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -2390,9 +2603,14 @@ app.delete("/api/mentor/tasks/:id", requireAuth, async (req, res) => {
 app.get("/api/student/peers", requireStudentAuth, async (req, res) => {
   try {
     await connectDB();
+    const schoolId = req.student.schoolId || "ccws";
+    const cfg = await db.schoolConfig.get(schoolId);
+    if (cfg && cfg.peerChatEnabled === false) {
+      return res.json({ peers: [], peerChatDisabled: true });
+    }
     const clubId = req.student.clubId.toLowerCase();
     const myEnroll = normalizeEnrollmentNo(req.student.enrollmentNo);
-    const members = await db.members.findNonRevokedByClub(clubId);
+    const members = await db.members.findNonRevokedByClub(clubId, schoolId);
     const peers = members
       .filter(m => normalizeEnrollmentNo(m.enrollmentNo) !== myEnroll)
       .map(m => ({
@@ -2404,7 +2622,8 @@ app.get("/api/student/peers", requireStudentAuth, async (req, res) => {
       }));
     res.json({ peers });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -2412,8 +2631,9 @@ app.get("/api/student/peers", requireStudentAuth, async (req, res) => {
 app.get("/api/mentor/direct-threads", requireAuth, async (req, res) => {
   try {
     await connectDB();
+    const schoolId = req.mentor.schoolId || "ccws";
     const clubId = req.mentor.clubId.toLowerCase();
-    const directMsgs = await db.messages.findByChannelDesc(clubId, "direct");
+    const directMsgs = await db.messages.findByChannelDesc(clubId, "direct", schoolId);
     const threadMap = new Map();
     for (const m of directMsgs) {
       if (!threadMap.has(m.threadEnrollmentNo)) {
@@ -2430,7 +2650,8 @@ app.get("/api/mentor/direct-threads", requireAuth, async (req, res) => {
     }
     res.json({ threads: Array.from(threadMap.values()) });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -2438,8 +2659,9 @@ app.get("/api/mentor/direct-threads", requireAuth, async (req, res) => {
 app.get("/api/mentor/peer-threads", requireAuth, async (req, res) => {
   try {
     await connectDB();
+    const schoolId = req.mentor.schoolId || "ccws";
     const clubId = req.mentor.clubId.toLowerCase();
-    const peerMsgs = await db.messages.findByChannelDesc(clubId, "peer");
+    const peerMsgs = await db.messages.findByChannelDesc(clubId, "peer", schoolId);
     const threadMap = new Map();
     for (const m of peerMsgs) {
       const key = m.threadEnrollmentNo;
@@ -2460,7 +2682,8 @@ app.get("/api/mentor/peer-threads", requireAuth, async (req, res) => {
     }
     res.json({ threads: Array.from(threadMap.values()) });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -2468,12 +2691,12 @@ app.get("/api/mentor/peer-threads", requireAuth, async (req, res) => {
 app.get("/api/club-space/messages", requireClubParticipant, async (req, res) => {
   try {
     await connectDB();
-    const { clubId, kind, enrollmentNo } = req.participant;
+    const { schoolId = "ccws", clubId, kind, enrollmentNo } = req.participant;
     const rawChan = String(req.query.channel || "group");
     const channel = rawChan === "direct" ? "direct" : rawChan === "peer" ? "peer" : "group";
 
     if (channel === "group") {
-      const messages = await db.messages.findThreadMessages(clubId, "group", "", 150);
+      const messages = await db.messages.findThreadMessages(clubId, "group", "", 150, schoolId);
       return res.json({ channel: "group", messages });
     }
 
@@ -2484,11 +2707,11 @@ app.get("/api/club-space/messages", requireClubParticipant, async (req, res) => 
           return res.json({ channel: "peer", threadId: "", messages: [] });
         }
         const pairKey = [enrollmentNo, peerId].sort().join("::");
-        const messages = await db.messages.findThreadMessages(clubId, "peer", pairKey, 150);
+        const messages = await db.messages.findThreadMessages(clubId, "peer", pairKey, 150, schoolId);
         return res.json({ channel: "peer", threadId: pairKey, messages });
       }
       const threadId = String(req.query.threadId || "").trim();
-      const messages = await db.messages.findThreadMessages(clubId, "peer", threadId, 200);
+      const messages = await db.messages.findThreadMessages(clubId, "peer", threadId, 200, schoolId);
       return res.json({ channel: "peer", threadId, messages });
     }
 
@@ -2497,10 +2720,11 @@ app.get("/api/club-space/messages", requireClubParticipant, async (req, res) => 
       : normalizeEnrollmentNo(req.query.enrollmentNo || "");
     if (!threadId) return res.json({ channel: "direct", threadEnrollmentNo: "", messages: [] });
 
-    const messages = await db.messages.findThreadMessages(clubId, "direct", threadId, 150);
+    const messages = await db.messages.findThreadMessages(clubId, "direct", threadId, 150, schoolId);
     res.json({ channel: "direct", threadEnrollmentNo: threadId, messages });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -2512,6 +2736,9 @@ app.post("/api/club-space/upload", requireClubParticipant, (req, res) => {
     }
     if (!req.file) {
       return res.status(400).json({ error: "No file attached." });
+    }
+    if (!verifyUploadedFileMagic(req.file)) {
+      return res.status(400).json({ error: "Uploaded file content does not match its declared extension." });
     }
     try {
       const stored = await storeUploadedAttachment(req.participant.clubId.toLowerCase(), req.file, {
@@ -2537,18 +2764,32 @@ app.post("/api/club-space/upload", requireClubParticipant, (req, res) => {
   });
 });
 
-// GET /api/club-space/files/:id — redirect CDN metadata records or serve legacy DB fallback files
-app.get("/api/club-space/files/:id", async (req, res) => {
+// GET /api/club-space/files/:id — authenticated, club-scoped file download with nosniff + safe disposition
+app.get("/api/club-space/files/:id", requireClubParticipant, async (req, res) => {
   try {
     await connectDB();
+    const { clubId, schoolId } = req.participant;
     const metaDoc = await db.clubFiles.findById(req.params.id);
-    if (metaDoc && metaDoc.url && /^https?:\/\//i.test(metaDoc.url)) {
-      return res.redirect(302, metaDoc.url);
+    if (metaDoc) {
+      if (String(metaDoc.clubId || "").toLowerCase() !== clubId || (metaDoc.schoolId && metaDoc.schoolId !== schoolId)) {
+        return res.status(403).send("Access denied");
+      }
+      if (metaDoc.url && /^https?:\/\//i.test(metaDoc.url)) {
+        return res.redirect(302, metaDoc.url);
+      }
     }
     const doc = await db.chatFiles.findById(req.params.id);
     if (!doc) return res.status(404).send("File not found");
-    res.setHeader("Content-Type", doc.mimeType || "application/octet-stream");
-    res.setHeader("Content-Disposition", `inline; filename="${encodeURIComponent(doc.name || "attachment")}"`);
+    if (String(doc.clubId || "").toLowerCase() !== clubId || (doc.schoolId && doc.schoolId !== schoolId)) {
+      return res.status(403).send("Access denied");
+    }
+    const safeMime = ALLOWED_IMAGE_MIMES.has(doc.mimeType) ? doc.mimeType : "application/octet-stream";
+    const disp = ALLOWED_IMAGE_MIMES.has(doc.mimeType) ? "inline" : "attachment";
+    const safeName = String(doc.name || "attachment").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120);
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Type", safeMime);
+    res.setHeader("Content-Disposition", `${disp}; filename="${safeName}"`);
     res.send(doc.data);
   } catch {
     res.status(404).send("File not found");
@@ -2563,7 +2804,7 @@ app.post("/api/club-space/messages", requireClubParticipant, async (req, res) =>
     const schoolId = req.participant.schoolId || "ccws";
     const rawChan = String(req.body?.channel || "group");
     const channel = rawChan === "direct" ? "direct" : rawChan === "peer" ? "peer" : "group";
-    if (kind === "student") {
+    if (kind === "student" && channel === "peer") {
       const cfg = await db.schoolConfig.get(schoolId);
       if (cfg && cfg.peerChatEnabled === false) {
         return res.status(403).json({ error: "Peer student chat is disabled by your school administrator (Broadcast-Only mode)." });
@@ -2572,17 +2813,36 @@ app.post("/api/club-space/messages", requireClubParticipant, async (req, res) =>
     const body = String(req.body?.body || "").trim();
     const rawAtt = req.body?.attachment;
     const attUrl = String(rawAtt?.url || "");
+    const cloudName = String(process.env.CLOUDINARY_CLOUD_NAME || "").trim();
+    const validCloudinary = cloudName
+      ? attUrl.startsWith(`https://res.cloudinary.com/${cloudName}/`)
+      : false;
     const validAttUrl = attUrl.startsWith("/uploads/chat_files/")
       || attUrl.startsWith("/api/club-space/files/")
-      || attUrl.startsWith("https://res.cloudinary.com/");
-    const attachment = rawAtt && typeof rawAtt === "object" && validAttUrl
-      ? {
+      || validCloudinary;
+    let attachment = undefined;
+    if (rawAtt && typeof rawAtt === "object" && (rawAtt.fileId || validAttUrl)) {
+      if (rawAtt.fileId) {
+        const metaDoc = await db.clubFiles.findById(String(rawAtt.fileId));
+        if (metaDoc && String(metaDoc.clubId || "").toLowerCase() === clubId && (!metaDoc.schoolId || metaDoc.schoolId === schoolId)) {
+          attachment = {
+            fileId: String(rawAtt.fileId),
+            url: metaDoc.url || `/api/club-space/files/${rawAtt.fileId}`,
+            name: String(metaDoc.fileName || rawAtt.name || "attachment").slice(0, 180),
+            size: Number(metaDoc.sizeBytes || rawAtt.size) || 0,
+            mimeType: String(metaDoc.mimeType || "application/octet-stream").slice(0, 120)
+          };
+        }
+      }
+      if (!attachment && validAttUrl) {
+        attachment = {
           url: attUrl,
           name: String(rawAtt.name || "attachment").slice(0, 180),
           size: Number(rawAtt.size) || 0,
           mimeType: String(rawAtt.mimeType || "application/octet-stream").slice(0, 120)
-        }
-      : undefined;
+        };
+      }
+    }
 
     if (!body && !attachment) return res.status(400).json({ error: "Message or file attachment cannot be empty." });
     if (body.length > 1000) return res.status(400).json({ error: "Message is too long (max 1000 characters)." });
@@ -2633,7 +2893,8 @@ app.post("/api/club-space/messages", requireClubParticipant, async (req, res) =>
     });
     res.status(201).json({ message: msg });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -2655,7 +2916,8 @@ app.post("/api/club-space/messages/:id/report", requireClubParticipant, async (r
     if (!result) return res.status(404).json({ error: "Message not found." });
     res.status(201).json(result);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -2672,7 +2934,8 @@ app.get("/api/mentor/reported-messages", requireAuth, async (req, res) => {
     });
     res.json({ reports });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -2694,7 +2957,8 @@ app.patch("/api/mentor/reported-messages/:id", requireAuth, async (req, res) => 
     if (!resolved) return res.status(404).json({ error: "Report not found." });
     res.json({ report: resolved });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -2708,7 +2972,8 @@ app.patch("/api/mentor/messages/:id/pin", requireAuth, async (req, res) => {
     if (!msg) return res.status(404).json({ error: "Message not found." });
     res.json({ message: msg });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -2722,7 +2987,8 @@ app.delete("/api/mentor/messages/:id", requireAuth, async (req, res) => {
     if (!deleted) return res.status(404).json({ error: "Message not found." });
     res.json({ ok: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -2730,8 +2996,8 @@ app.delete("/api/mentor/messages/:id", requireAuth, async (req, res) => {
 app.get("/api/club-space/polls", requireClubParticipant, async (req, res) => {
   try {
     await connectDB();
-    const { clubId, enrollmentNo } = req.participant;
-    const polls = await db.polls.findByClub(clubId);
+    const { schoolId = "ccws", clubId, enrollmentNo } = req.participant;
+    const polls = await db.polls.findByClub(clubId, schoolId);
     const formatted = polls.map(p => {
       const totalVotes = (p.options || []).reduce((sum, o) => sum + (o.votes?.length || 0), 0);
       return {
@@ -2747,7 +3013,8 @@ app.get("/api/club-space/polls", requireClubParticipant, async (req, res) => {
     });
     res.json({ polls: formatted });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -2774,7 +3041,8 @@ app.post("/api/mentor/polls", requireAuth, async (req, res) => {
     });
     res.status(201).json({ poll });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -2782,14 +3050,16 @@ app.post("/api/mentor/polls", requireAuth, async (req, res) => {
 app.post("/api/student/polls/:id/vote", requireStudentAuth, async (req, res) => {
   try {
     await connectDB();
-    const { clubId, enrollmentNo } = req.student;
+    const { schoolId = "ccws", clubId, enrollmentNo } = req.student;
     const optionId = String(req.body?.optionId || "");
-    const outcome = await db.polls.vote(req.params.id, clubId.toLowerCase(), enrollmentNo, optionId);
+    const outcome = await db.polls.vote(req.params.id, clubId.toLowerCase(), enrollmentNo, optionId, schoolId);
     if (outcome.status === "not_found") return res.status(404).json({ error: "Poll not found." });
+    if (outcome.status === "closed") return res.status(409).json({ error: "This poll is closed." });
     if (outcome.status === "invalid_option") return res.status(400).json({ error: "Invalid poll option." });
     res.json({ ok: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -2797,12 +3067,14 @@ app.post("/api/student/polls/:id/vote", requireStudentAuth, async (req, res) => 
 app.delete("/api/mentor/polls/:id", requireAuth, async (req, res) => {
   try {
     await connectDB();
+    const schoolId = req.mentor.schoolId || "ccws";
     const clubId = req.mentor.clubId.toLowerCase();
-    const deleted = await db.polls.deleteOne(req.params.id, clubId);
+    const deleted = await db.polls.deleteOne(req.params.id, clubId, schoolId);
     if (!deleted) return res.status(404).json({ error: "Poll not found." });
     res.json({ ok: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -2811,12 +3083,13 @@ app.delete("/api/mentor/polls/:id", requireAuth, async (req, res) => {
 app.get("/api/club-space/attendance", requireClubParticipant, async (req, res) => {
   try {
     await connectDB();
+    const schoolId = req.participant.schoolId || "ccws";
     const clubId = req.participant.clubId.toLowerCase();
     const isMentor = req.participant.kind === "mentor";
     const [sessions, activeMembers, stats] = await Promise.all([
-      db.attendance.listByClub(clubId),
-      isMentor ? db.members.findActiveByClub(clubId) : Promise.resolve([]),
-      db.attendance.getStatsByClub(clubId)
+      db.attendance.listByClub(clubId, schoolId),
+      isMentor ? db.members.findActiveByClub(clubId, schoolId) : Promise.resolve([]),
+      db.attendance.getStatsByClub(clubId, schoolId)
     ]);
 
     const now = Date.now();
@@ -2839,7 +3112,9 @@ app.get("/api/club-space/attendance", requireClubParticipant, async (req, res) =
         submitted: Boolean(s.submitted),
         submittedAt: s.submittedAt || "",
         submittedBy: s.submittedBy || "",
-        records: s.records || [],
+        records: isMentor
+          ? (s.records || [])
+          : (s.records || []).filter(r => r.enrollmentNo === req.participant.enrollmentNo),
         corrections: isMentor ? (s.corrections || []) : [],
         createdBy: s.createdBy || "",
         createdAt: s.createdAt
@@ -2878,7 +3153,8 @@ app.get("/api/club-space/attendance", requireClubParticipant, async (req, res) =
       })
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -2901,7 +3177,7 @@ app.post("/api/mentor/attendance", requireAuth, async (req, res) => {
       return res.status(400).json({ error: "Session date must use YYYY-MM-DD format." });
     }
 
-    const checkInCode = allowSelfCheckin ? String(Math.floor(1000 + Math.random() * 9000)) : "";
+    const checkInCode = allowSelfCheckin ? String(crypto.randomInt(1000, 10000)) : "";
     const codeExpiresAt = allowSelfCheckin ? new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString() : "";
 
     const session = await db.attendance.create({
@@ -2920,15 +3196,17 @@ app.post("/api/mentor/attendance", requireAuth, async (req, res) => {
     });
     res.status(201).json({ session });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
 app.patch("/api/mentor/attendance/:id", requireAuth, async (req, res) => {
   try {
     await connectDB();
+    const schoolId = req.mentor.schoolId || "ccws";
     const clubId = req.mentor.clubId.toLowerCase();
-    const session = await db.attendance.findById(req.params.id, clubId);
+    const session = await db.attendance.findById(req.params.id, clubId, schoolId);
     if (!session) return res.status(404).json({ error: "Attendance session not found." });
     if (session.submitted) {
       return res.status(409).json({
@@ -2947,7 +3225,7 @@ app.patch("/api/mentor/attendance/:id", requireAuth, async (req, res) => {
       return res.status(400).json({ error: "Provide enrollmentNo/status or records array." });
     }
 
-    const members = await db.members.findActiveByClub(clubId);
+    const members = await db.members.findActiveByClub(clubId, schoolId);
     const memberMap = new Map(members.map(m => [m.enrollmentNo, m.name || ""]));
     const nextList = [];
     const now = new Date().toISOString();
@@ -2966,10 +3244,11 @@ app.patch("/api/mentor/attendance/:id", requireAuth, async (req, res) => {
       });
     }
 
-    const updated = await db.attendance.updateRecords(req.params.id, clubId, nextList);
+    const updated = await db.attendance.updateRecords(req.params.id, clubId, nextList, schoolId);
     res.json({ session: updated });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -3013,25 +3292,29 @@ app.put("/api/mentor/attendance/:sessionId/submit", requireAuth, async (req, res
       correctionsLogged: result.diffsCount
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
 app.delete("/api/mentor/attendance/:id", requireAuth, async (req, res) => {
   try {
     await connectDB();
+    const schoolId = req.mentor.schoolId || "ccws";
     const clubId = req.mentor.clubId.toLowerCase();
-    const deleted = await db.attendance.deleteOne(req.params.id, clubId);
+    const deleted = await db.attendance.deleteOne(req.params.id, clubId, schoolId);
     if (!deleted) return res.status(404).json({ error: "Attendance session not found." });
     res.json({ ok: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
-app.post("/api/student/attendance/checkin", requireStudentAuth, async (req, res) => {
+app.post("/api/student/attendance/checkin", checkinRateLimit, requireStudentAuth, async (req, res) => {
   try {
     await connectDB();
+    const schoolId = req.student.schoolId || "ccws";
     const clubId = req.student.clubId.toLowerCase();
     const enrollmentNo = req.student.enrollmentNo;
     const code = String(req.body?.code || "").trim();
@@ -3041,7 +3324,7 @@ app.post("/api/student/attendance/checkin", requireStudentAuth, async (req, res)
       return res.status(400).json({ error: "Enter the 4-digit attendance check-in code." });
     }
 
-    const sessions = await db.attendance.listByClub(clubId);
+    const sessions = await db.attendance.listByClub(clubId, schoolId);
     if (sessionId) {
       const explicit = sessions.find(s => String(s._id) === sessionId);
       if (explicit && !explicit.allowSelfCheckin) {
@@ -3070,7 +3353,7 @@ app.post("/api/student/attendance/checkin", requireStudentAuth, async (req, res)
       return res.status(400).json({ error: "Invalid or expired check-in code." });
     }
 
-    const member = await db.members.findOne(clubId, enrollmentNo);
+    const member = await db.members.findOne(clubId, enrollmentNo, schoolId);
     const updated = await db.attendance.updateRecords(String(target._id), clubId, [{
       enrollmentNo,
       studentName: member?.name || "",
@@ -3078,10 +3361,11 @@ app.post("/api/student/attendance/checkin", requireStudentAuth, async (req, res)
       source: "student_self_checkin",
       checkedInAt: new Date().toISOString(),
       markedBy: "self-checkin"
-    }]);
+    }], schoolId);
     res.json({ ok: true, sessionTitle: updated.title, sessionDate: updated.sessionDate });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -3090,11 +3374,11 @@ app.post("/api/student/attendance/checkin", requireStudentAuth, async (req, res)
 function generateClaimCode() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let code = "";
-  for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  for (let i = 0; i < 6; i++) code += chars[crypto.randomInt(0, chars.length)];
   return code;
 }
 
-app.post("/api/clubs/:clubId/join-requests", async (req, res) => {
+app.post("/api/clubs/:clubId/join-requests", joinRateLimit, async (req, res) => {
   try {
     await connectDB();
     const clubId = String(req.params.clubId || "").toLowerCase().trim();
@@ -3117,19 +3401,18 @@ app.post("/api/clubs/:clubId/join-requests", async (req, res) => {
       return res.status(400).json({ error: "Please enter your full name." });
     }
 
-    const existingMember = await db.members.findOne(clubId, enrollmentNo);
-    if (existingMember && existingMember.status === "active") {
-      return res.status(409).json({ error: "You are already an active member of this club. Sign in via Student Portal." });
-    }
-
-    const pendingReq = await db.joinRequests.findPendingByEnrollment(clubId, enrollmentNo);
-    if (pendingReq) {
-      return res.status(409).json({ error: "An application with this enrollment number is already pending mentor review." });
+    const schoolId = resolveTenantSchoolId(req);
+    const existingMember = await db.members.findOne(clubId, enrollmentNo, schoolId);
+    const pendingReq = await db.joinRequests.findPendingByEnrollment(clubId, enrollmentNo, schoolId);
+    if ((existingMember && existingMember.status === "active") || pendingReq) {
+      return res.status(409).json({
+        error: "An application or active membership already exists for this enrollment number. Check Status & Claim or sign in via the Student Portal."
+      });
     }
 
     const claimCode = generateClaimCode();
     const created = await db.joinRequests.create({
-      schoolId: resolveTenantSchoolId(req),
+      schoolId,
       clubId,
       enrollmentNo,
       studentName,
@@ -3159,12 +3442,13 @@ app.post("/api/clubs/:clubId/join-requests", async (req, res) => {
       message: `Application submitted to ${resolveClubMeta(clubId).name}. Save your claim code (${claimCode}) to pick up your login credentials once approved.`
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
 // Public in-app credential pickup verified by enrollmentNo + claimCode
-app.post("/api/clubs/:clubId/join-requests/status", async (req, res) => {
+app.post("/api/clubs/:clubId/join-requests/status", claimRateLimit, async (req, res) => {
   try {
     await connectDB();
     const clubId = String(req.params.clubId || "").toLowerCase().trim();
@@ -3175,7 +3459,8 @@ app.post("/api/clubs/:clubId/join-requests/status", async (req, res) => {
       return res.status(400).json({ error: "Club, enrollment number, and claim code are required." });
     }
 
-    const reqItem = await db.joinRequests.findByEnrollmentAndClaimCode(clubId, enrollmentNo, claimCode);
+    const schoolId = resolveTenantSchoolId(req);
+    const reqItem = await db.joinRequests.findByEnrollmentAndClaimCode(clubId, enrollmentNo, claimCode, schoolId);
     if (!reqItem) {
       return res.status(404).json({ error: "No matching application found for that enrollment number and claim code." });
     }
@@ -3189,9 +3474,12 @@ app.post("/api/clubs/:clubId/join-requests/status", async (req, res) => {
       });
     }
 
-    const initialPassword = reqItem.initialPassword || null;
-    if (initialPassword) {
-      await db.joinRequests.markClaimed(String(reqItem._id), clubId, new Date().toISOString());
+    let initialPassword = null;
+    if (reqItem.initialPassword) {
+      const claimedNow = await db.joinRequests.claimPasswordAtomic(String(reqItem._id), clubId, new Date().toISOString(), schoolId);
+      if (claimedNow) {
+        initialPassword = reqItem.initialPassword;
+      }
     }
 
     res.json({
@@ -3203,15 +3491,17 @@ app.post("/api/clubs/:clubId/join-requests/status", async (req, res) => {
       alreadyClaimed: !initialPassword && Boolean(reqItem.claimedAt)
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
 app.get("/api/mentor/join-requests", requireAuth, async (req, res) => {
   try {
     await connectDB();
+    const schoolId = req.mentor.schoolId || "ccws";
     const clubId = req.mentor.clubId.toLowerCase();
-    const requests = await db.joinRequests.listByClub(clubId);
+    const requests = await db.joinRequests.listByClub(clubId, schoolId);
     res.json({
       requests: requests.map(r => ({
         _id: r._id,
@@ -3229,7 +3519,8 @@ app.get("/api/mentor/join-requests", requireAuth, async (req, res) => {
       }))
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -3242,7 +3533,8 @@ app.post("/api/mentor/join-requests/:id/decision", requireAuth, async (req, res)
       return res.status(400).json({ error: "Decision must be 'approved' or 'rejected'." });
     }
 
-    const reqItem = await db.joinRequests.findById(req.params.id, clubId);
+    const schoolId = req.mentor.schoolId || "ccws";
+    const reqItem = await db.joinRequests.findById(req.params.id, clubId, schoolId);
     if (!reqItem) return res.status(404).json({ error: "Join request not found." });
     if (reqItem.status !== "pending") {
       return res.status(400).json({ error: `Request already ${reqItem.status}.` });
@@ -3250,7 +3542,6 @@ app.post("/api/mentor/join-requests/:id/decision", requireAuth, async (req, res)
 
     const now = new Date().toISOString();
     const reviewer = req.mentor.mentorName || "Club Mentor";
-    const schoolId = req.mentor.schoolId || "ccws";
     const ipAddress = normalizeClientIp(req.ip || req.headers["x-forwarded-for"]);
 
     if (decision === "rejected") {
@@ -3259,7 +3550,7 @@ app.post("/api/mentor/join-requests/:id/decision", requireAuth, async (req, res)
         initialPassword: "",
         reviewedBy: reviewer,
         reviewedAt: now
-      });
+      }, schoolId);
       await db.logAuditEvent({
         schoolId,
         clubId,
@@ -3329,7 +3620,8 @@ app.post("/api/mentor/join-requests/:id/decision", requireAuth, async (req, res)
       message: `${reqItem.studentName} (${reqItem.enrollmentNo}) approved! Initial password: ${generatedPassword}${emailSent ? " (emailed automatically)" : " (available via student Claim Code lookup)"}`
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -3338,10 +3630,11 @@ app.post("/api/mentor/join-requests/:id/decision", requireAuth, async (req, res)
 app.get("/api/club-space/resources", requireClubParticipant, async (req, res) => {
   try {
     await connectDB();
+    const schoolId = req.participant.schoolId || "ccws";
     const clubId = req.participant.clubId.toLowerCase();
     const [pinned, chatMsgs] = await Promise.all([
-      db.resources.listByClub(clubId),
-      db.messages.findGroupAttachments(clubId)
+      db.resources.listByClub(clubId, schoolId),
+      db.messages.findGroupAttachments(clubId, schoolId)
     ]);
 
     const chatFiles = chatMsgs.map(m => ({
@@ -3356,7 +3649,8 @@ app.get("/api/club-space/resources", requireClubParticipant, async (req, res) =>
 
     res.json({ resources: pinned, chatFiles });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -3375,6 +3669,9 @@ app.post("/api/mentor/resources", requireAuth, (req, res) => {
       }
 
       if (req.file) {
+        if (!verifyUploadedFileMagic(req.file)) {
+          return res.status(400).json({ error: "Uploaded file content does not match its declared extension." });
+        }
         const stored = await storeUploadedAttachment(clubId, req.file, {
           schoolId: req.mentor.schoolId || "ccws",
           entityType: "resource",
@@ -3421,7 +3718,8 @@ app.post("/api/mentor/resources", requireAuth, (req, res) => {
       });
       res.status(201).json({ resource });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      console.error(err);
+    res.status(500).json({ error: "Internal server error." });
     }
   };
 
@@ -3437,18 +3735,20 @@ app.post("/api/mentor/resources", requireAuth, (req, res) => {
 app.delete("/api/mentor/resources/:id", requireAuth, async (req, res) => {
   try {
     await connectDB();
+    const schoolId = req.mentor.schoolId || "ccws";
     const clubId = req.mentor.clubId.toLowerCase();
-    const deleted = await db.resources.deleteOne(req.params.id, clubId);
+    const deleted = await db.resources.deleteOne(req.params.id, clubId, schoolId);
     if (!deleted) return res.status(404).json({ error: "Resource not found." });
     res.json({ ok: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
 // ─── Club Events & RSVPs ───────────────────────────────────────────────────────
 
-function formatEventWithCounts(ev, viewerEnrollmentNo) {
+function formatEventWithCounts(ev, viewerEnrollmentNo, includeRsvps = false) {
   const rsvps = ev.rsvps || [];
   let going = 0;
   let maybe = 0;
@@ -3460,18 +3760,25 @@ function formatEventWithCounts(ev, viewerEnrollmentNo) {
     else if (r.status === "declined") declined += 1;
     if (viewerEnrollmentNo && r.enrollmentNo === viewerEnrollmentNo) myRsvp = r.status;
   }
-  return { ...ev, counts: { going, maybe, declined }, myRsvp };
+  const out = { ...ev, counts: { going, maybe, declined }, myRsvp };
+  if (!includeRsvps) {
+    delete out.rsvps;
+  }
+  return out;
 }
 
 app.get("/api/club-space/events", requireClubParticipant, async (req, res) => {
   try {
     await connectDB();
+    const schoolId = req.participant.schoolId || "ccws";
     const clubId = req.participant.clubId.toLowerCase();
-    const viewerId = req.participant.kind === "student" ? req.participant.enrollmentNo : null;
-    const list = await db.events.listByClub(clubId);
-    res.json({ events: list.map(ev => formatEventWithCounts(ev, viewerId)) });
+    const isMentor = req.participant.kind === "mentor";
+    const viewerId = isMentor ? null : req.participant.enrollmentNo;
+    const list = await db.events.listByClub(clubId, schoolId);
+    res.json({ events: list.map(ev => formatEventWithCounts(ev, viewerId, isMentor)) });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -3510,25 +3817,29 @@ app.post("/api/mentor/events", requireAuth, async (req, res) => {
     });
     res.status(201).json({ event: formatEventWithCounts(created, null) });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
 app.delete("/api/mentor/events/:id", requireAuth, async (req, res) => {
   try {
     await connectDB();
+    const schoolId = req.mentor.schoolId || "ccws";
     const clubId = req.mentor.clubId.toLowerCase();
-    const deleted = await db.events.deleteOne(req.params.id, clubId);
+    const deleted = await db.events.deleteOne(req.params.id, clubId, schoolId);
     if (!deleted) return res.status(404).json({ error: "Event not found." });
     res.json({ ok: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
 app.post("/api/student/events/:id/rsvp", requireStudentAuth, async (req, res) => {
   try {
     await connectDB();
+    const schoolId = req.student.schoolId || "ccws";
     const clubId = req.student.clubId.toLowerCase();
     const enrollmentNo = req.student.enrollmentNo;
     const status = String(req.body?.status || "").toLowerCase();
@@ -3536,18 +3847,19 @@ app.post("/api/student/events/:id/rsvp", requireStudentAuth, async (req, res) =>
       return res.status(400).json({ error: "RSVP status must be going, maybe, or declined." });
     }
 
-    const member = await db.members.findOne(clubId, enrollmentNo);
+    const member = await db.members.findOne(clubId, enrollmentNo, schoolId);
     const updated = await db.events.upsertRsvp(req.params.id, clubId, {
       enrollmentNo,
       studentName: member?.name || enrollmentNo,
       status,
       updatedAt: new Date().toISOString()
-    });
+    }, schoolId);
     if (!updated) return res.status(404).json({ error: "Event not found." });
 
     res.json({ event: formatEventWithCounts(updated, enrollmentNo) });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -3556,41 +3868,20 @@ app.post("/api/student/events/:id/rsvp", requireStudentAuth, async (req, res) =>
 app.post("/api/student/change-password", requireStudentAuth, (_req, res) => {
   return res.status(403).json({ error: "Students cannot change their own passwords. Ask your club mentor to reset it." });
 });
-    }
-    if (newPassword.length < 4 || newPassword.length > 64) {
-      return res.status(400).json({ error: "New password must be 4–64 characters long." });
-    }
-
-    const member = await db.members.findOne(clubId, enrollmentNo, schoolId);
-    if (!member || member.status === "revoked") {
-      return res.status(403).json({ error: "Active membership not found." });
-    }
-
-    const settings = await db.settings.findByClub(clubId, schoolId);
-    const hashToCheck = member.passwordHash || settings?.memberPasswordHash;
-    if (!hashToCheck || !bcrypt.compareSync(currentPassword, hashToCheck)) {
-      return res.status(401).json({ error: "Current password is incorrect." });
-    }
-
-    const nextHash = bcrypt.hashSync(newPassword, 10);
-    await db.members.updatePassword(clubId, enrollmentNo, nextHash, schoolId);
-    res.json({ ok: true, message: "Your personal club password has been updated." });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
 
 // ─── Achievement Badges & Honors ───────────────────────────────────────────────
 
 app.get("/api/club-space/badges", requireClubParticipant, async (req, res) => {
   try {
     await connectDB();
+    const schoolId = req.participant.schoolId || "ccws";
     const clubId = req.participant.clubId.toLowerCase();
     const enr = req.query.enrollmentNo ? normalizeEnrollmentNo(req.query.enrollmentNo) : undefined;
-    const badges = await db.badges.listByClub(clubId, enr || undefined);
+    const badges = await db.badges.listByClub(clubId, enr || undefined, schoolId);
     res.json({ badges });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -3608,7 +3899,8 @@ app.post("/api/mentor/badges", requireAuth, async (req, res) => {
     if (!enrollmentNo) return res.status(400).json({ error: "Select a member to award." });
     if (!title || title.length > 80) return res.status(400).json({ error: "Badge title is required (max 80 chars)." });
 
-    const member = await db.members.findOne(clubId, enrollmentNo);
+    const schoolId = req.mentor.schoolId || "ccws";
+    const member = await db.members.findOne(clubId, enrollmentNo, schoolId);
     if (!member) return res.status(404).json({ error: "Member not found in this club." });
 
     const badge = await db.badges.create({
@@ -3662,15 +3954,17 @@ app.post("/api/mentor/badges", requireAuth, async (req, res) => {
     }
     res.status(201).json({ badge, houseAward });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
 app.delete("/api/mentor/badges/:id", requireAuth, async (req, res) => {
   try {
     await connectDB();
+    const schoolId = req.mentor.schoolId || "ccws";
     const clubId = req.mentor.clubId.toLowerCase();
-    const deleted = await db.badges.deleteOne(req.params.id, clubId);
+    const deleted = await db.badges.deleteOne(req.params.id, clubId, schoolId);
     if (!deleted) return res.status(404).json({ error: "Badge not found." });
     await db.logAuditEvent({
       schoolId: req.mentor.schoolId || "ccws",
@@ -3685,7 +3979,8 @@ app.delete("/api/mentor/badges/:id", requireAuth, async (req, res) => {
     });
     res.json({ ok: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -3710,7 +4005,8 @@ app.get("/api/club-space/bookings", requireClubParticipant, async (req, res) => 
     });
     res.json({ bookings });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -3758,19 +4054,22 @@ app.post("/api/mentor/bookings", requireAuth, async (req, res) => {
 
     res.status(201).json({ booking: result.booking });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
 app.delete("/api/mentor/bookings/:id", requireAuth, async (req, res) => {
   try {
     await connectDB();
+    const schoolId = req.mentor.schoolId || "ccws";
     const clubId = req.mentor.clubId.toLowerCase();
-    const deleted = await db.bookings.deleteByMentor(req.params.id, clubId);
+    const deleted = await db.bookings.deleteByMentor(req.params.id, clubId, schoolId);
     if (!deleted) return res.status(404).json({ error: "Booking not found." });
     res.json({ ok: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -3785,7 +4084,8 @@ app.get("/api/admin/bookings", requireAdmin, async (req, res) => {
     });
     res.json({ bookings });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -3812,7 +4112,8 @@ app.patch("/api/admin/bookings/:id", requireAdmin, async (req, res) => {
     }
     res.json({ booking: result.booking });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -3828,7 +4129,8 @@ app.get("/api/admin/reported-messages", requireAdmin, async (req, res) => {
     });
     res.json({ reports });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -3847,7 +4149,8 @@ app.patch("/api/admin/reported-messages/:id", requireAdmin, async (req, res) => 
     if (!resolved) return res.status(404).json({ error: "Report not found." });
     res.json({ report: resolved });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -3866,7 +4169,8 @@ app.get("/api/admin/audit-logs", requireAdmin, async (req, res) => {
     });
     res.json(result);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -3896,7 +4200,8 @@ app.get("/api/admin/overview", requireAdmin, async (req, res) => {
 
     res.json({ totals: stats.totals, clubs: enrichedClubs });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -3905,6 +4210,7 @@ app.get("/api/admin/overview", requireAdmin, async (req, res) => {
 app.put("/api/mentor/entities/:kind/:id/competencies", requireAuth, async (req, res) => {
   try {
     await connectDB();
+    const schoolId = req.mentor.schoolId || "ccws";
     const kind = String(req.params.kind || "").toLowerCase();
     const clubId = req.mentor.clubId.toLowerCase();
     const competencyTags = db.normalizeCompetencyTags(req.body?.competency_tags ?? req.body?.competencyTags);
@@ -3912,13 +4218,13 @@ app.put("/api/mentor/entities/:kind/:id/competencies", requireAuth, async (req, 
 
     let updated = null;
     if (kind === "task") {
-      updated = await db.tasks.updateEntityMeta(req.params.id, clubId, { competencyTags, sewaHours });
+      updated = await db.tasks.updateEntityMeta(req.params.id, clubId, { competencyTags, sewaHours }, schoolId);
     } else if (kind === "event") {
-      updated = await db.events.updateEntityMeta(req.params.id, clubId, { competencyTags, sewaHours });
+      updated = await db.events.updateEntityMeta(req.params.id, clubId, { competencyTags, sewaHours }, schoolId);
     } else if (kind === "badge") {
-      updated = await db.badges.updateEntityMeta(req.params.id, clubId, { competencyTags, sewaHours });
+      updated = await db.badges.updateEntityMeta(req.params.id, clubId, { competencyTags, sewaHours }, schoolId);
     } else if (kind === "activity") {
-      updated = await db.activities.updateEntityMeta(req.params.id, clubId, { competencyTags, sewaHours });
+      updated = await db.activities.updateEntityMeta(req.params.id, clubId, { competencyTags, sewaHours }, schoolId);
       if (updated) {
         STORE = getPersistedActivities();
         const mem = STORE.find(a => a.id === req.params.id);
@@ -3936,7 +4242,8 @@ app.put("/api/mentor/entities/:kind/:id/competencies", requireAuth, async (req, 
     if (!updated) return res.status(404).json({ error: "Entity not found for this club." });
     res.json({ kind, id: req.params.id, competencyTags, sewaHours, entity: updated });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -3951,7 +4258,7 @@ app.get("/api/student/reflection", requireStudentAuth, async (req, res) => {
 
     const [reflection, roster, allRefs] = await Promise.all([
       db.reflections.findOne(clubId, enrollmentNo, term, schoolId),
-      db.members.findActiveByClub(clubId),
+      db.members.findActiveByClub(clubId, schoolId),
       db.reflections.listByClub(clubId, term, schoolId)
     ]);
 
@@ -3969,7 +4276,8 @@ app.get("/api/student/reflection", requireStudentAuth, async (req, res) => {
       competencies: db.PARAKH_COMPETENCIES
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -4000,7 +4308,7 @@ app.post("/api/student/reflection", requireStudentAuth, async (req, res) => {
       if (nomEnr === enrollmentNo) {
         return res.status(400).json({ error: "You cannot nominate yourself. Select a teammate from your club." });
       }
-      const peerMember = await db.members.findOne(clubId, nomEnr);
+      const peerMember = await db.members.findOne(clubId, nomEnr, schoolId);
       if (!peerMember || peerMember.status === "revoked") {
         return res.status(404).json({ error: "Nominated teammate was not found in this club." });
       }
@@ -4026,7 +4334,8 @@ app.post("/api/student/reflection", requireStudentAuth, async (req, res) => {
 
     res.json({ reflection });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -4042,7 +4351,8 @@ app.get("/api/student/portfolio", requireStudentAuth, async (req, res) => {
     const portfolio = await db.buildStudentPortfolio(enrollmentNo, clubId, term, schoolId, resolveClubMeta);
     res.json(portfolio);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -4056,7 +4366,8 @@ app.get("/api/mentor/hpc", requireAuth, async (req, res) => {
     const students = await db.buildClubHpcRoster(clubId, term, schoolId);
     res.json({ term, clubId, competencies: db.PARAKH_COMPETENCIES, students });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -4077,8 +4388,8 @@ function buildDeterministicHpcRemark(telemetry, clubName) {
   return `${name} demonstrated commendable engagement in the ${clubName} Club, maintaining ${attStr} while completing ${telemetry.tasksCompleted} club task${telemetry.tasksCompleted === 1 ? "" : "s"}${badgePart}. Evidence reflects growing strengths in ${compPhrase} alongside ${sewaStr}.${peerPart}`;
 }
 
-// POST /api/mentor/hpc/generate — Groq fallback chain HPC remark drafter (strictly grounded)
-app.post("/api/mentor/hpc/generate", requireAuth, async (req, res) => {
+// POST /api/mentor/hpc/generate — Groq fallback chain HPC remark drafter (strictly grounded + DPDP safe)
+app.post("/api/mentor/hpc/generate", aiRateLimit, requireAuth, async (req, res) => {
   try {
     await connectDB();
     const clubId = req.mentor.clubId.toLowerCase();
@@ -4089,16 +4400,16 @@ app.post("/api/mentor/hpc/generate", requireAuth, async (req, res) => {
 
     if (!enrollmentNo) return res.status(400).json({ error: "enrollmentNo is required." });
 
-    const telemetry = await db.computeClubStudentTelemetry(clubId, enrollmentNo, term, schoolId);
+    const [member, telemetry] = await Promise.all([
+      db.members.findOne(clubId, enrollmentNo, schoolId),
+      db.computeClubStudentTelemetry(clubId, enrollmentNo, term, schoolId)
+    ]);
     if (!telemetry) return res.status(404).json({ error: "Student not found in active club roster." });
 
     const meta = resolveClubMeta(clubId);
     const clubName = meta?.name || req.mentor.clubName || clubId;
     const telemetryPayload = {
-      studentName: telemetry.name,
-      enrollmentNo: telemetry.enrollmentNo,
-      grade: telemetry.grade,
-      section: telemetry.section,
+      studentName: "[STUDENT]",
       clubName,
       role: telemetry.role,
       attendancePct: telemetry.attendancePct,
@@ -4121,7 +4432,7 @@ app.post("/api/mentor/hpc/generate", requireAuth, async (req, res) => {
 
     const HPC_SYSTEM_PROMPT =
       "You are an academic mentor drafting a CBSE PARAKH Holistic Progress Card (HPC) descriptive remark for a K-12 school student. " +
-      "Write strictly between 60 and 80 words in clear, warm, professional third-person prose. " +
+      "Write strictly between 60 and 80 words in clear, warm, professional third-person prose using '[STUDENT]' as the student's name. " +
       "GROUNDING RULE: Base every single claim EXCLUSIVELY on the verified telemetry JSON provided by the user. " +
       "NEVER invent exam marks, awards, competitions, dates, hours, or facts not present in the JSON. " +
       "Output only the remark paragraph with no heading or bullet points.";
@@ -4136,7 +4447,7 @@ app.post("/api/mentor/hpc/generate", requireAuth, async (req, res) => {
     let modelUsed = "";
     let source = "fallback";
 
-    if (GROQ_API_KEY) {
+    if (GROQ_API_KEY && member?.guardianConsent) {
       const hpcOut = await runGroqWithBudget({
         groqClient: groq,
         messages: [
@@ -4149,14 +4460,14 @@ app.post("/api/mentor/hpc/generate", requireAuth, async (req, res) => {
         totalBudgetMs: 6000,
         label: "Groq HPC"
       });
-      remarkText = hpcOut.text;
+      remarkText = hpcOut.text ? hpcOut.text.replace(/\[STUDENT\]/g, telemetry.name || "The student") : "";
       modelUsed = hpcOut.modelUsed;
       if (remarkText) source = "groq";
     }
 
     if (!remarkText) {
       remarkText = buildDeterministicHpcRemark(telemetry, clubName);
-      modelUsed = "deterministic-telemetry-fallback";
+      modelUsed = member?.guardianConsent ? "deterministic-telemetry-fallback" : "deterministic-dpdp-consent-required";
       source = "fallback";
     }
 
@@ -4168,7 +4479,7 @@ app.post("/api/mentor/hpc/generate", requireAuth, async (req, res) => {
         enrollmentNo,
         term,
         aiHpcRemark: remarkText,
-        mentorApprovedRemark: reflection?.mentorApprovedRemark ? reflection.mentorApprovedRemark : remarkText,
+        mentorApprovedRemark: reflection?.mentorApprovedRemark || "",
         reviewedBy: req.mentor.mentorName || "Club Mentor",
         ipAddress: normalizeClientIp(req.ip || req.headers["x-forwarded-for"])
       });
@@ -4184,7 +4495,8 @@ app.post("/api/mentor/hpc/generate", requireAuth, async (req, res) => {
       reflection
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -4197,7 +4509,7 @@ app.patch("/api/mentor/hpc/:enrollmentNo", requireAuth, async (req, res) => {
     const enrollmentNo = normalizeEnrollmentNo(req.params.enrollmentNo);
     const term = String(req.body?.term || "2026-27-T1").trim().slice(0, 32) || "2026-27-T1";
 
-    const member = await db.members.findOne(clubId, enrollmentNo);
+    const member = await db.members.findOne(clubId, enrollmentNo, schoolId);
     if (!member || member.status === "revoked") {
       return res.status(404).json({ error: "Student not found in active club roster." });
     }
@@ -4233,7 +4545,8 @@ app.patch("/api/mentor/hpc/:enrollmentNo", requireAuth, async (req, res) => {
 
     res.json({ reflection });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -4294,11 +4607,13 @@ app.get("/api/admin/hpc-export", requireAdmin, async (req, res) => {
       lines.push(headers.map(h => escapeCsvCell(r[h])).join(","));
     });
 
+    const safeTermFile = term.replace(/[^a-zA-Z0-9_-]/g, "") || "export";
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
-    res.setHeader("Content-Disposition", `attachment; filename="ccws-hpc-export-${term}.csv"`);
+    res.setHeader("Content-Disposition", `attachment; filename="ccws-hpc-export-${safeTermFile}.csv"`);
     res.send(lines.join("\r\n"));
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -4312,7 +4627,8 @@ app.get(["/api/public/house-standings", "/api/houses/standings"], async (req, re
     res.setHeader("Cache-Control", "public, max-age=10, stale-while-revalidate=20");
     res.json(data);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -4325,7 +4641,7 @@ app.post("/api/mentor/house-points", requireAuth, async (req, res) => {
     let house = String(req.body?.house || "").trim();
     let studentName = "";
     if (enrollmentNo) {
-      const m = await db.members.findOne(clubId, enrollmentNo);
+      const m = await db.members.findOne(clubId, enrollmentNo, schoolId);
       if (m) {
         studentName = m.name || "";
         if (!house) house = m.house || "";
@@ -4337,7 +4653,15 @@ app.post("/api/mentor/house-points", requireAuth, async (req, res) => {
     const reason = String(req.body?.reason || "Club milestone / competition award").trim();
 
     if (!house) return res.status(400).json({ error: "House is required." });
-    if (!Number.isFinite(points) || points <= 0) return res.status(400).json({ error: "Positive point value is required." });
+    if (!Number.isFinite(points) || points <= 0 || points > 500) {
+      return res.status(400).json({ error: "Point value must be between 1 and 500." });
+    }
+    const hCfg = await db.houses.getConfig(schoolId);
+    const validHouse = (hCfg.houses || []).find(h => String(h.name || "").toLowerCase() === house.toLowerCase());
+    if (!validHouse) {
+      return res.status(400).json({ error: "Selected house is not configured for this school." });
+    }
+    house = validHouse.name;
 
     const out = await db.houses.awardPoints({
       schoolId,
@@ -4359,7 +4683,8 @@ app.post("/api/mentor/house-points", requireAuth, async (req, res) => {
     if (out.error) return res.status(400).json({ error: out.error });
     res.status(201).json({ entry: out.entry });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -4373,7 +4698,8 @@ app.get("/api/admin/houses", requireAdmin, async (req, res) => {
     ]);
     res.json({ ...standings, recentLedger: ledger });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -4425,7 +4751,8 @@ app.post("/api/admin/house-points", requireAdmin, async (req, res) => {
     if (out.duplicate) return res.status(409).json({ error: "Duplicate point adjustment ID." });
     res.status(201).json({ entry: out.entry });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -4446,7 +4773,8 @@ app.get("/api/admin/command-centre", requireAdmin, async (req, res) => {
     const data = await db.getCommandCentre({ schoolId, term, clubIds: allIds, resolveClubMeta });
     res.json(data);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -4482,7 +4810,8 @@ app.get("/api/admin/inspection-dossier", requireAdmin, async (req, res) => {
 
     res.json(dossier);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -4512,7 +4841,7 @@ function buildDeterministicAdminInsight(snapshot, question) {
   };
 }
 
-app.post("/api/admin/ai-insights", requireAdmin, async (req, res) => {
+app.post("/api/admin/ai-insights", aiRateLimit, requireAdmin, async (req, res) => {
   try {
     await connectDB();
     const schoolId = req.admin.schoolId || "ccws";
@@ -4588,7 +4917,8 @@ app.post("/api/admin/ai-insights", requireAdmin, async (req, res) => {
       metricsSnapshot: snapshot.kpis
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -4619,7 +4949,8 @@ app.get("/api/public/school-config", async (req, res) => {
       houses: housesCfg.houses
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -4634,7 +4965,8 @@ app.get("/api/admin/school-config", requireAdmin, async (req, res) => {
     ]);
     res.json({ ...cfg, houses: housesCfg.houses, pointRules: housesCfg.pointRules });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -4648,6 +4980,24 @@ app.put("/api/admin/school-config", requireAdmin, async (req, res) => {
       peerChatEnabled, frameworkLabel,
       activeTerm, venues
     } = req.body || {};
+    let safeCustomDomain = undefined;
+    if (customDomain !== undefined) {
+      if (schoolId !== "ccws") {
+        return res.status(403).json({ error: "Custom domain configuration requires platform super-admin access." });
+      }
+      const cleanDom = String(customDomain || "").trim().toLowerCase().replace(/^https?:\/\//, "").split("/")[0].split(":")[0];
+      if (cleanDom && (cleanDom === "localhost" || cleanDom === "127.0.0.1" || cleanDom.endsWith(".vercel.app"))) {
+        return res.status(400).json({ error: "Platform or localhost domains cannot be assigned as custom domains." });
+      }
+      if (cleanDom) {
+        const allSchools = await db.schoolConfig.listSchools();
+        const clash = allSchools.find(s => s.schoolId !== schoolId && s.customDomain && s.customDomain.toLowerCase() === cleanDom);
+        if (clash) {
+          return res.status(409).json({ error: "This custom domain is already assigned to another school." });
+        }
+      }
+      safeCustomDomain = cleanDom;
+    }
     const updated = await db.schoolConfig.update(schoolId, {
       schoolName,
       shortName,
@@ -4657,7 +5007,7 @@ app.put("/api/admin/school-config", requireAdmin, async (req, res) => {
       primaryColor,
       accentColor,
       goldColor,
-      customDomain,
+      customDomain: safeCustomDomain,
       peerChatEnabled,
       frameworkLabel,
       activeTerm,
@@ -4683,7 +5033,8 @@ app.get("/api/admin/schools", requireAdmin, async (req, res) => {
     const schools = await db.schoolConfig.listSchools();
     res.json({ schools });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -4759,7 +5110,7 @@ app.post("/api/mentor/members/bulk-import", requireAuth, async (req, res) => {
     const out = await db.members.bulkImport({
       schoolId,
       defaultClubId: clubId,
-      rows: rows.map(r => ({ ...r, clubId })),
+      rows: rows.map(({ house: _ignoredHouse, ...r }) => ({ ...r, clubId })),
       addedBy: req.mentor.mentorName || "mentor",
       resetExisting: Boolean(req.body?.resetExisting),
       resolveClubMetaFn: resolveClubMeta
@@ -4780,7 +5131,8 @@ app.post("/api/mentor/members/bulk-import", requireAuth, async (req, res) => {
 
     res.json(out);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -4809,7 +5161,8 @@ app.post("/api/mentor/members/issue-pending-slips", requireAuth, async (req, res
     });
     res.json({ slips, count: slips.length });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -4845,7 +5198,8 @@ app.post("/api/admin/members/bulk-import", requireAdmin, async (req, res) => {
 
     res.json(out);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 
@@ -4853,8 +5207,16 @@ app.post("/api/admin/members/bulk-import", requireAdmin, async (req, res) => {
 const { createParentRouter } = require("./routes/parent.routes");
 app.use(createParentRouter({ db, jwt, getJwtSecret: () => JWT_SECRET, connectDB, requireAuth }));
 
-// GET /api/health — database & service health check
+// GET /api/health — minimal public liveness check (detailed status requires admin auth)
 app.get("/api/health", async (_req, res) => {
+  try {
+    await connectDB();
+  } catch {}
+  const status = db.getStatus();
+  res.status(status.ok ? 200 : 503).json({ ok: Boolean(status.ok) });
+});
+
+app.get("/api/admin/health", requireAdmin, async (_req, res) => {
   try {
     await connectDB();
   } catch {}
@@ -4869,8 +5231,8 @@ app.use((_req, res) => {
 
 // ─── Error handler ────────────────────────────────────────────────────────────
 app.use((err, _req, res, _next) => {
-  console.error(err.message);
-  res.status(400).json({ error: err.message });
+  console.error("Unhandled error:", err);
+  res.status(400).json({ error: "Invalid request." });
 });
 
 // ─── Start ────────────────────────────────────────────────────────────────────
