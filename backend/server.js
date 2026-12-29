@@ -125,7 +125,7 @@ app.use(cors({
   },
   credentials: true
 }));
-app.use(express.json({ limit: "2mb" }));
+app.use(express.json({ limit: "4mb" }));
 
 // Block accidental static/HTTP reads of backend source, secrets, dotfiles, tests, or config
 app.use((req, res, next) => {
@@ -176,6 +176,9 @@ if (!process.env.VERCEL) {
   });
   app.get("/admin", (_req, res) => {
     res.sendFile(path.join(__dirname, "portal", "admin.html"));
+  });
+  app.get(["/onboard", "/onboard/"], (_req, res) => {
+    res.sendFile(path.join(__dirname, "..", "onboard.html"));
   });
   app.get(["/portal", "/portal/", "/login"], (_req, res) => {
     res.sendFile(path.join(__dirname, "portal", "mentor.html"));
@@ -268,9 +271,10 @@ function generateReadableStudentPassword(clubId) {
   return (clubId || "CCW").slice(0, 3).toUpperCase() + "-" + suffix;
 }
 
-function generateStrongMentorPassword() {
+function generateStrongMentorPassword(prefix = "SCH") {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#";
-  let out = "CCWS-";
+  const clean = String(prefix || "SCH").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6) || "SCH";
+  let out = `${clean}-`;
   for (let i = 0; i < 8; i++) out += chars[crypto.randomInt(0, chars.length)];
   return out;
 }
@@ -632,10 +636,11 @@ async function storeUploadedAttachment(clubId, file, meta = {}) {
 }
 
 // ─── Optional Transactional Email Delivery (Resend API) ───────────────────────
-async function sendJoinWelcomeEmail({ toEmail, studentName, clubName, enrollmentNo, password }) {
+async function sendJoinWelcomeEmail({ toEmail, studentName, clubName, enrollmentNo, password, brandLabel = "School Clubs" }) {
   if (!process.env.RESEND_API_KEY || !toEmail) return false;
   try {
-    const fromAddr = process.env.MAIL_FROM || "CambridgeClubs <onboarding@resend.dev>";
+    const safeBrand = String(brandLabel || "School Clubs").trim().slice(0, 60);
+    const fromAddr = process.env.MAIL_FROM || `${safeBrand} <onboarding@resend.dev>`;
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
@@ -645,7 +650,7 @@ async function sendJoinWelcomeEmail({ toEmail, studentName, clubName, enrollment
       body: JSON.stringify({
         from: fromAddr,
         to: [toEmail],
-        subject: `Welcome to ${clubName} — Your CambridgeClubs Login`,
+        subject: `Welcome to ${clubName} — Your ${safeBrand} Login`,
         text: `Hi ${studentName},\n\nYour application to join ${clubName} has been approved!\n\nClub: ${clubName}\nEnrollment ID: ${enrollmentNo}\nInitial Password: ${password}\n\nSign in via the Student Portal. If you ever need a password reset, ask your club mentor.\n`
       })
     });
@@ -1246,7 +1251,18 @@ app.post("/api/chat", chatRateLimit, async (req, res) => {
     } catch {}
 
     const isFinalRecommendation = turnCount >= 4;
-    const liveClubs = getClubsList().filter(c => c.active !== false);
+    const schoolId = resolveTenantSchoolId(req);
+    let tenantCfg = { schoolName: "Cambridge Court World School", shortName: "CCWS", brand: {} };
+    let liveClubs = getClubsList().filter(c => c.active !== false);
+    if (db.isReady()) {
+      const [cfgRes, clubsRes] = await Promise.all([
+        db.schoolConfig.get(schoolId).catch(() => null),
+        db.clubs.findAll({ schoolId, includeInactive: false }).catch(() => [])
+      ]);
+      if (cfgRes) tenantCfg = cfgRes;
+      if (Array.isArray(clubsRes) && clubsRes.length) liveClubs = clubsRes;
+    }
+    const aiName = tenantCfg.brand?.aiName || `${tenantCfg.shortName || "School"} Clubs Advisor`;
     const clubListNames = liveClubs.length
       ? liveClubs.map(c => `${c.name} (${c.category || "General"})`).join(", ")
       : "Robotics, Science, Eco, TedEd, Theatre, Cookery, Literary";
@@ -1254,7 +1270,7 @@ app.post("/api/chat", chatRateLimit, async (req, res) => {
       ? liveClubs.map(c => `${c.category || "Interest"} -> ${c.name}`).join("; ")
       : "Hardware/Robots -> Robotics; Science/Discovery -> Science; Environment/Gardening -> Eco; Public Speaking/Ideas -> TedEd; Acting/Drama -> Theatre; Cooking/Food -> Cookery; Writing/Reading -> Literary";
 
-    const systemInstruction = `You are the "Cambridge Clubs Bot". 
+    const systemInstruction = `You are "${aiName}" for ${tenantCfg.schoolName}. 
 Role: Help students find ONE official club from this active school list: ${clubListNames}.
 
 STRICT LANGUAGE RULE:
@@ -1577,6 +1593,7 @@ app.get("/api/clubs", async (req, res) => {
     const schoolId = resolveTenantSchoolId(req);
     if (db.isReady()) {
       const list = await db.clubs.findAll({ schoolId, includeInactive: false });
+      res.setHeader("Cache-Control", "public, max-age=30, s-maxage=60, stale-while-revalidate=300");
       return res.json(list);
     }
     const mentors = getMentorsList();
@@ -1649,7 +1666,7 @@ app.post("/api/admin/clubs", requireAdmin, async (req, res) => {
   try {
     await connectDB();
     const schoolId = req.admin.schoolId || "ccws";
-    const { clubId, name, formattedName, mentorName, password, category, desc, color, link, joinLink, timings, grades, day, img } = req.body;
+    const { clubId, name, formattedName, mentorName, password, category, desc, color, link, joinLink, timings, grades, day, img, pageContent } = req.body;
     if (!clubId || !name) return res.status(400).json({ error: "clubId and name are required" });
 
     const cleanId = clubId.toLowerCase().trim().replace(/[^a-z0-9_-]/g, "");
@@ -1666,10 +1683,12 @@ app.post("/api/admin/clubs", requireAdmin, async (req, res) => {
     if (trimmedPwd && trimmedPwd.length < 10) {
       return res.status(400).json({ error: "Mentor password must be at least 10 characters." });
     }
-    const generatedPassword = trimmedPwd ? null : generateStrongMentorPassword();
+    const schoolCfgForClub = await db.schoolConfig.get(schoolId).catch(() => null);
+    const generatedPassword = trimmedPwd ? null : generateStrongMentorPassword(schoolCfgForClub?.shortName || schoolId);
     const passwordHash = bcrypt.hashSync(trimmedPwd || generatedPassword, 10);
 
-    const clubColor = color || "#1B2A3A";
+    const clubColor = color || schoolCfgForClub?.accentColor || "#1B2A3A";
+    const defaultImg = schoolCfgForClub?.logoUrl || schoolCfgForClub?.crestUrl || "images/favicon.jpg";
     const created = await db.clubs.create({
       clubId: cleanId,
       name: name.trim(),
@@ -1679,14 +1698,15 @@ app.post("/api/admin/clubs", requireAdmin, async (req, res) => {
       color: clubColor,
       bg: `${clubColor}1a`,
       border: `${clubColor}33`,
-      img: img || "images/favicon.jpg",
+      img: img || defaultImg,
       link: (link || "").trim() || `club.html?club=${cleanId}`,
       joinLink: (joinLink || "").trim(),
       mentorName: (mentorName || "").trim(),
       passwordHash,
       timings: (timings || "").trim(),
       grades: (grades || "").trim(),
-      day: (day || "").trim()
+      day: (day || "").trim(),
+      pageContent: pageContent && typeof pageContent === "object" ? pageContent : {}
     }, schoolId);
 
     await syncClubsCache(schoolId);
@@ -1720,7 +1740,7 @@ app.put("/api/admin/clubs/:clubId", requireAdmin, async (req, res) => {
     await connectDB();
     const schoolId = req.admin.schoolId || "ccws";
     const cleanId = req.params.clubId.toLowerCase().trim();
-    const { name, formattedName, mentorName, password, category, desc, color, link, joinLink, timings, grades, day, img, order, active } = req.body;
+    const { name, formattedName, mentorName, password, category, desc, color, link, joinLink, timings, grades, day, img, order, active, pageContent } = req.body;
 
     const patch = {
       name,
@@ -1736,7 +1756,8 @@ app.put("/api/admin/clubs/:clubId", requireAdmin, async (req, res) => {
       day,
       img,
       order,
-      active
+      active,
+      pageContent
     };
     if (password && String(password).trim()) {
       const p = String(password).trim();
@@ -3589,12 +3610,15 @@ app.post("/api/mentor/join-requests/:id/decision", requireAuth, async (req, res)
     const { request: updated, member } = txResult;
 
     const clubMeta = resolveClubMeta(clubId);
+    const tenantCfg = await db.schoolConfig.get(schoolId).catch(() => null);
+    const brandLabel = tenantCfg?.shortName ? `${tenantCfg.shortName} Clubs` : "School Clubs";
     const emailSent = await sendJoinWelcomeEmail({
       toEmail: reqItem.email,
       studentName: reqItem.studentName,
       clubName: `${clubMeta.name} Club`,
       enrollmentNo: reqItem.enrollmentNo,
-      password: generatedPassword
+      password: generatedPassword,
+      brandLabel
     });
 
     res.json({
@@ -4601,8 +4625,9 @@ app.get("/api/admin/hpc-export", requireAdmin, async (req, res) => {
     });
 
     const safeTermFile = term.replace(/[^a-zA-Z0-9_-]/g, "") || "export";
+    const safeSchoolFile = schoolId.replace(/[^a-zA-Z0-9_-]/g, "") || "school";
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
-    res.setHeader("Content-Disposition", `attachment; filename="ccws-hpc-export-${safeTermFile}.csv"`);
+    res.setHeader("Content-Disposition", `attachment; filename="${safeSchoolFile}-hpc-export-${safeTermFile}.csv"`);
     res.send(lines.join("\r\n"));
   } catch (err) {
     console.error(err);
@@ -4871,8 +4896,11 @@ app.post("/api/admin/ai-insights", aiRateLimit, requireAdmin, async (req, res) =
       }))
     };
 
+    const tenantCfg = await db.schoolConfig.get(schoolId).catch(() => null);
+    const aiSchoolName = tenantCfg?.schoolName || "the school";
+    const aiBrandName = tenantCfg?.shortName ? `${tenantCfg.shortName} Clubs` : "Clubs Portal";
     const SYSTEM_PROMPT =
-      "You are the Principal's Executive Analytics Assistant for Cambridge Court World School (CambridgeClubs). " +
+      `You are the Principal's Executive Analytics Assistant for ${aiSchoolName} (${aiBrandName}). ` +
       "Answer the Principal's question concisely in clear prose (80-130 words) plus brief actionable bullet highlights. " +
       "GROUNDING RULE: Cite ONLY the exact numbers, club names, house names, and metrics present in the verified PostgreSQL snapshot JSON provided. NEVER invent any figures.";
 
@@ -4920,10 +4948,12 @@ app.get("/api/public/school-config", async (req, res) => {
   try {
     await connectDB();
     const schoolId = resolveTenantSchoolId(req);
-    const [cfg, housesCfg] = await Promise.all([
+    const [cfg, housesCfg, clubsRows] = await Promise.all([
       db.schoolConfig.get(schoolId),
-      db.houses.getConfig(schoolId)
+      db.houses.getConfig(schoolId),
+      db.clubs.findAll({ schoolId, includeInactive: false }).catch(() => [])
     ]);
+    res.setHeader("Cache-Control", "public, max-age=30, s-maxage=60, stale-while-revalidate=300");
     res.json({
       schoolId: cfg.schoolId,
       schoolName: cfg.schoolName,
@@ -4931,6 +4961,8 @@ app.get("/api/public/school-config", async (req, res) => {
       tagline: cfg.tagline,
       logoUrl: cfg.logoUrl,
       crestUrl: cfg.crestUrl,
+      surfaceColor: cfg.surfaceColor || "#FFFFFF",
+      groundColor: cfg.groundColor || "#F8F7F3",
       primaryColor: cfg.primaryColor,
       accentColor: cfg.accentColor,
       goldColor: cfg.goldColor,
@@ -4939,12 +4971,55 @@ app.get("/api/public/school-config", async (req, res) => {
       peerChatEnabled: cfg.peerChatEnabled,
       activeTerm: cfg.activeTerm,
       venues: cfg.venues,
-      houses: housesCfg.houses
+      houses: housesCfg.houses,
+      brand: cfg.brand || {},
+      clubCount: Array.isArray(clubsRows) ? clubsRows.length : 0
     });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Internal server error." });
   }
+});
+
+// POST /api/admin/upload-brand-asset — upload school logo or crest (Cloudinary or base64 data URI fallback)
+app.post("/api/admin/upload-brand-asset", requireAdmin, (req, res) => {
+  upload.single("file")(req, res, async (err) => {
+    if (err) return res.status(400).json({ error: err.message || "Invalid image file." });
+    if (!req.file) return res.status(400).json({ error: "No image file provided." });
+    if (req.file.size > 5 * 1024 * 1024) {
+      return res.status(400).json({ error: "Logo/crest must be 5MB or smaller." });
+    }
+    if (!hasValidImageMagic(req.file.buffer)) {
+      return res.status(400).json({ error: "Uploaded file is not a valid JPG, PNG, WEBP, or GIF image." });
+    }
+    try {
+      const schoolId = req.admin.schoolId || "ccws";
+      if (hasCloudinaryConfig()) {
+        try {
+          const stored = await storeUploadedAttachment(`brand_${schoolId}`, req.file, {
+            schoolId,
+            entityType: "brand",
+            uploadedByRole: "admin",
+            uploadedById: req.admin.username || "admin"
+          });
+          if (stored?.url && /^https?:\/\//i.test(stored.url)) {
+            return res.status(201).json({ url: stored.url, storage: stored.storage });
+          }
+        } catch (cloudErr) {
+          console.warn("Cloudinary brand upload unavailable, falling back to inline data URI:", cloudErr.message);
+        }
+      }
+      if (req.file.buffer.length <= 200000) {
+        const mime = ALLOWED_IMAGE_MIMES.has(req.file.mimetype) ? req.file.mimetype : "image/png";
+        const dataUri = `data:${mime};base64,${req.file.buffer.toString("base64")}`;
+        return res.status(201).json({ url: dataUri, storage: "inline-data-uri" });
+      }
+      return res.status(400).json({ error: "Image is too large for inline storage (>200KB). Resize it or configure Cloudinary." });
+    } catch (upErr) {
+      console.error("Brand asset upload error:", upErr);
+      return res.status(500).json({ error: "Could not upload brand asset." });
+    }
+  });
 });
 
 // GET/PUT /api/admin/school-config — update white-label branding, activeTerm, venues
@@ -4969,9 +5044,9 @@ app.put("/api/admin/school-config", requireAdmin, async (req, res) => {
     const schoolId = req.admin.schoolId || "ccws";
     const {
       schoolName, shortName, tagline, logoUrl, crestUrl,
-      primaryColor, accentColor, goldColor, customDomain,
-      peerChatEnabled, frameworkLabel,
-      activeTerm, venues
+      surfaceColor, groundColor, primaryColor, accentColor, goldColor, customDomain,
+      peerChatEnabled, frameworkLabel, brand,
+      activeTerm, venues, housesList
     } = req.body || {};
     let safeCustomDomain = undefined;
     if (customDomain !== undefined) {
@@ -4997,21 +5072,121 @@ app.put("/api/admin/school-config", requireAdmin, async (req, res) => {
       tagline,
       logoUrl,
       crestUrl,
+      surfaceColor,
+      groundColor,
       primaryColor,
       accentColor,
       goldColor,
       customDomain: safeCustomDomain,
       peerChatEnabled,
       frameworkLabel,
+      brand,
       activeTerm,
       venues,
       actorId: req.admin.username || "admin",
       ipAddress: normalizeClientIp(req.ip || req.headers["x-forwarded-for"])
     });
+    if (Array.isArray(housesList) && housesList.length >= 2) {
+      const curHouses = await db.houses.getConfig(schoolId);
+      await db.houses.saveConfig({
+        schoolId,
+        housesList,
+        pointRules: curHouses.pointRules,
+        actorId: req.admin.username || "admin",
+        ipAddress: normalizeClientIp(req.ip || req.headers["x-forwarded-for"])
+      });
+    }
     await syncClubsCache(schoolId);
     res.json(updated);
   } catch (err) {
     res.status(400).json({ error: err.message });
+  }
+});
+
+// GET/POST /api/admin/backup & /api/admin/restore — full tenant data snapshots
+const BACKUPS_DIR = path.join(__dirname, "backups");
+
+app.get("/api/admin/backup", requireAdmin, async (req, res) => {
+  try {
+    await connectDB();
+    const schoolId = req.admin.schoolId || "ccws";
+    const snapshot = await db.backup.exportTenant(schoolId);
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="${schoolId}-backup-${stamp}.json"`);
+    res.send(JSON.stringify(snapshot, null, 2));
+  } catch (err) {
+    console.error("Backup export error:", err);
+    res.status(500).json({ error: "Could not export backup." });
+  }
+});
+
+app.get("/api/admin/backups", requireAdmin, async (req, res) => {
+  try {
+    const schoolId = req.admin.schoolId || "ccws";
+    const items = [];
+    if (schoolId === "ccws" && fs.existsSync(BACKUPS_DIR)) {
+      const files = fs.readdirSync(BACKUPS_DIR).filter(f => f.endsWith(".json")).sort().reverse();
+      for (const f of files) {
+        try {
+          const stat = fs.statSync(path.join(BACKUPS_DIR, f));
+          const parsed = JSON.parse(fs.readFileSync(path.join(BACKUPS_DIR, f), "utf8"));
+          items.push({
+            id: f,
+            label: parsed.type || f,
+            createdAt: parsed.createdAt || stat.mtime.toISOString(),
+            clubsCount: Array.isArray(parsed.clubs) ? parsed.clubs.length : 0,
+            membersCount: Array.isArray(parsed.members) ? parsed.members.length : 0,
+            activitiesCount: Array.isArray(parsed.activities) ? parsed.activities.length : 0
+          });
+        } catch {}
+      }
+    }
+    res.json({ backups: items });
+  } catch (err) {
+    console.error("Backup list error:", err);
+    res.status(500).json({ error: "Could not list backups." });
+  }
+});
+
+app.post("/api/admin/restore", requireAdmin, async (req, res) => {
+  try {
+    await connectDB();
+    const schoolId = req.admin.schoolId || "ccws";
+    const snapshot = req.body?.snapshot || req.body;
+    const out = await db.backup.restoreTenant(schoolId, snapshot, {
+      actorId: req.admin.username || "admin",
+      ipAddress: normalizeClientIp(req.ip || req.headers["x-forwarded-for"])
+    });
+    await syncClubsCache(schoolId);
+    res.json({ ok: true, ...out });
+  } catch (err) {
+    res.status(400).json({ error: err.message || "Could not restore backup." });
+  }
+});
+
+app.post("/api/admin/backups/reset-to-baseline", requireAdmin, async (req, res) => {
+  try {
+    const schoolId = req.admin.schoolId || "ccws";
+    if (schoolId !== "ccws") {
+      return res.status(403).json({ error: "Baseline restore is only available for the primary ccws tenant." });
+    }
+    const baselinePath = path.join(BACKUPS_DIR, "ccws-baseline-backup.json");
+    if (!fs.existsSync(baselinePath)) {
+      return res.status(404).json({ error: "Baseline backup file not found." });
+    }
+    await connectDB();
+    const snapshot = JSON.parse(fs.readFileSync(baselinePath, "utf8"));
+    const out = await db.backup.restoreTenant("ccws", snapshot, {
+      actorId: req.admin.username || "admin",
+      ipAddress: normalizeClientIp(req.ip || req.headers["x-forwarded-for"]),
+      replaceExisting: true
+    });
+    await syncClubsCache("ccws");
+    res.json({ ok: true, ...out });
+  } catch (err) {
+    console.error("Baseline restore error:", err);
+    res.status(500).json({ error: "Could not restore baseline backup." });
   }
 });
 
@@ -5039,16 +5214,18 @@ app.post("/api/admin/schools", requireAdmin, async (req, res) => {
     }
     await connectDB();
     const {
-      schoolId, schoolName, shortName, tagline,
-      primaryColor, accentColor, goldColor, customDomain,
-      activeTerm, venues, adminPassword, starterClubName, starterMentorName
+      schoolId, schoolName, shortName, tagline, logoUrl, crestUrl,
+      surfaceColor, groundColor, primaryColor, accentColor, goldColor, customDomain,
+      peerChatEnabled, frameworkLabel, brand, housesList,
+      activeTerm, venues, adminPassword, starterClubName, starterMentorName, clubs: clubsList
     } = req.body || {};
 
     const cleanPwd = String(adminPassword || "").trim();
     if (cleanPwd && cleanPwd.length < 8) {
       return res.status(400).json({ error: "Tenant admin password must be at least 8 characters." });
     }
-    const generatedAdminPassword = cleanPwd ? null : generateStrongMentorPassword();
+    const pwdPrefix = shortName || schoolId || "SCH";
+    const generatedAdminPassword = cleanPwd ? null : generateStrongMentorPassword(pwdPrefix);
     const adminHash = bcrypt.hashSync(cleanPwd || generatedAdminPassword, 10);
 
     const created = await db.schoolConfig.createTenant({
@@ -5056,10 +5233,18 @@ app.post("/api/admin/schools", requireAdmin, async (req, res) => {
       schoolName,
       shortName,
       tagline,
+      logoUrl,
+      crestUrl,
+      surfaceColor,
+      groundColor,
       primaryColor,
       accentColor,
       goldColor,
       customDomain,
+      peerChatEnabled,
+      frameworkLabel,
+      brand,
+      housesList,
       activeTerm,
       venues,
       adminPasswordHash: adminHash,
@@ -5067,22 +5252,43 @@ app.post("/api/admin/schools", requireAdmin, async (req, res) => {
       ipAddress: normalizeClientIp(req.ip || req.headers["x-forwarded-for"])
     });
 
-    if (starterClubName && String(starterClubName).trim()) {
-      const cid = String(starterClubName).toLowerCase().trim().replace(/[^a-z0-9_-]/g, "") || "general";
+    const createdClubs = [];
+    const incomingClubs = Array.isArray(clubsList) && clubsList.length
+      ? clubsList
+      : (starterClubName && String(starterClubName).trim()
+          ? [{ name: starterClubName, mentorName: starterMentorName || "Faculty Mentor", category: "General" }]
+          : []);
+
+    for (let i = 0; i < incomingClubs.length; i++) {
+      const c = incomingClubs[i] || {};
+      const cName = String(c.name || c.clubId || "").trim();
+      if (!cName) continue;
+      const cid = String(c.clubId || cName).toLowerCase().trim().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || `club-${i + 1}`;
+      const mentorPassword = c.password && String(c.password).trim().length >= 8
+        ? String(c.password).trim()
+        : generateStrongMentorPassword(pwdPrefix);
+      const clubColor = /^#[0-9a-f]{3,8}$/i.test(String(c.color || "")) ? c.color : (accentColor || primaryColor || "#1B2A3A");
       await db.clubs.create({
         clubId: cid,
-        name: String(starterClubName).trim(),
-        category: "General",
-        mentorName: String(starterMentorName || "Faculty Mentor").trim(),
-        color: primaryColor || "#1B2A3A",
-        link: `club.html?club=${cid}&school=${encodeURIComponent(created.schoolId)}`,
-        passwordHash: bcrypt.hashSync(generateStrongMentorPassword(), 10)
+        name: cName,
+        formattedName: c.formattedName || cName,
+        category: String(c.category || "General").trim(),
+        desc: String(c.desc || `Student-led ${cName} society.`).trim(),
+        mentorName: String(c.mentorName || "Faculty Mentor").trim(),
+        timings: String(c.timings || "").trim(),
+        grades: String(c.grades || "").trim(),
+        day: String(c.day || "").trim(),
+        color: clubColor,
+        link: `club.html?club=${encodeURIComponent(cid)}&school=${encodeURIComponent(created.schoolId)}`,
+        passwordHash: bcrypt.hashSync(mentorPassword, 10)
       }, created.schoolId);
+      createdClubs.push({ clubId: cid, name: cName, mentorPassword });
     }
 
     await syncClubsCache("ccws");
     res.status(201).json({
       school: created,
+      createdClubs,
       generatedAdminPassword,
       tenantUrl: `/?school=${encodeURIComponent(created.schoolId)}`
     });
@@ -5159,23 +5365,34 @@ app.post("/api/mentor/members/issue-pending-slips", requireAuth, async (req, res
   }
 });
 
-// POST /api/admin/members/bulk-import — school-wide CSV student + house import across clubs
+// POST /api/admin/members/bulk-import — school-wide CSV/JSON student + house import across clubs
 app.post("/api/admin/members/bulk-import", requireAdmin, async (req, res) => {
   try {
     await connectDB();
-    const schoolId = req.admin.schoolId || "ccws";
-    const rows = Array.isArray(req.body?.rows) ? req.body.rows.slice(0, 1200) : [];
+    const callerSchool = req.admin.schoolId || "ccws";
+    const requestedTarget = String(req.body?.targetSchoolId || "").toLowerCase().trim().replace(/[^a-z0-9_-]/g, "");
+    const schoolId = (requestedTarget && (callerSchool === "ccws" || req.admin.role === "superadmin"))
+      ? requestedTarget
+      : callerSchool;
+    const rows = Array.isArray(req.body?.rows) ? req.body.rows.slice(0, 600) : [];
     const defaultClubId = String(req.body?.defaultClubId || "").toLowerCase().trim();
+    const autoCreateClubs = Boolean(req.body?.autoCreateClubs);
     if (!rows.length) return res.status(400).json({ error: "Provide at least 1 student row to import." });
 
+    const schoolCfg = await db.schoolConfig.get(schoolId);
     const out = await db.members.bulkImport({
       schoolId,
       defaultClubId,
       rows,
       addedBy: req.admin.username || "admin",
       resetExisting: Boolean(req.body?.resetExisting),
+      autoCreateClubs,
+      passwordPrefix: schoolCfg?.shortName || schoolId,
       resolveClubMetaFn: resolveClubMeta
     });
+    if (out.createdClubs?.length) {
+      await syncClubsCache(schoolId);
+    }
 
     await db.logAuditEvent({
       schoolId,

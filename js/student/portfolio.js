@@ -38,9 +38,17 @@ export function generateStatusCardPng(opts = {}) {
   const profile = pf.profile || st.userProfile || {};
   const topBadge = (pf.badges && pf.badges[0]) || (st.studentBadgesCache && st.studentBadgesCache[0]) || null;
 
+  const brand = (typeof globalThis !== 'undefined' && globalThis.__ccSchoolBranding) || {};
+  const schoolNameUpper = String(brand.schoolName || 'Cambridge Court World School').toUpperCase();
+  const shortNameUpper = String(brand.shortName || 'CCWS').toUpperCase();
+  const slugPrefix = String(brand.schoolId || 'school').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  const priHex = brand.primaryColor || '#1B2A3A';
+  const accHex = brand.accentColor || '#8B1D2C';
+  const gldHex = brand.goldColor || '#D4AF37';
+
   const badgeTitle = String(opts.badgeTitle || topBadge?.title || 'Active Co-Curricular Scholar').trim();
-  const clubLabel = String(opts.clubName || topBadge?.clubName || profile.clubInfo?.name || profile.clubId || 'Cambridge Club').trim();
-  const displayName = String(opts.studentName || profile.name || profile.studentName || profile.enrollmentNo || 'CCWS Student').trim();
+  const clubLabel = String(opts.clubName || topBadge?.clubName || profile.clubInfo?.name || profile.clubId || `${shortNameUpper} Club`).trim();
+  const displayName = String(opts.studentName || profile.name || profile.studentName || profile.enrollmentNo || `${shortNameUpper} Student`).trim();
   const houseLabel = String(opts.house || profile.house || '').trim();
   const rawDate = opts.issueDate || topBadge?.awardedAt || new Date().toISOString();
   const issueDate = new Date(rawDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -53,44 +61,45 @@ export function generateStatusCardPng(opts = {}) {
   canvas.height = H;
   const ctx = canvas.getContext('2d');
 
-  // Oxford Navy Deep Backdrop
+  // Dynamic School Primary Backdrop
   const bg = ctx.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, '#13202E');
-  bg.addColorStop(0.55, '#1B2A3A');
-  bg.addColorStop(1, '#261420');
+  bg.addColorStop(0, priHex);
+  bg.addColorStop(0.55, priHex);
+  bg.addColorStop(1, accHex);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
 
   // Decorative soft radial glow behind centrepiece
   const rad = ctx.createRadialGradient(W / 2, 740, 40, W / 2, 740, 520);
-  rad.addColorStop(0, 'rgba(212, 175, 55, 0.22)');
-  rad.addColorStop(0.55, 'rgba(139, 29, 44, 0.14)');
-  rad.addColorStop(1, 'rgba(27, 42, 58, 0)');
+  rad.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
+  rad.addColorStop(0.55, 'rgba(255, 255, 255, 0.05)');
+  rad.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = rad;
   ctx.fillRect(0, 0, W, H);
 
   // Outer Gold Double Frame
-  ctx.strokeStyle = '#D4AF37';
+  ctx.strokeStyle = gldHex;
   ctx.lineWidth = 6;
   ctx.strokeRect(48, 48, W - 96, H - 96);
   ctx.lineWidth = 2;
-  ctx.strokeStyle = 'rgba(212, 175, 55, 0.45)';
+  ctx.globalAlpha = 0.55;
   ctx.strokeRect(68, 68, W - 136, H - 136);
+  ctx.globalAlpha = 1;
 
-  // Regal Crimson Header Band
-  ctx.fillStyle = '#8B1D2C';
+  // Accent Header Band
+  ctx.fillStyle = accHex;
   ctx.fillRect(110, 120, W - 220, 108);
-  ctx.strokeStyle = '#D4AF37';
+  ctx.strokeStyle = gldHex;
   ctx.lineWidth = 3;
   ctx.strokeRect(110, 120, W - 220, 108);
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '700 28px "Plus Jakarta Sans", Arial, sans-serif';
-  ctx.fillText('CAMBRIDGE COURT WORLD SCHOOL', W / 2, 172);
+  ctx.fillText(schoolNameUpper, W / 2, 172);
   ctx.fillStyle = '#FDE68A';
   ctx.font = '600 21px "Plus Jakarta Sans", Arial, sans-serif';
-  ctx.fillText('CAMBRIDGECLUBS · NEP 2020 HONOR RECORD', W / 2, 208);
+  ctx.fillText(`${shortNameUpper} CLUBS · NEP 2020 HONOR RECORD`, W / 2, 208);
 
   // Geometric Crest Emblem
   ctx.save();
@@ -189,7 +198,7 @@ export function generateStatusCardPng(opts = {}) {
           </div>
         </div>
         <div style="display:flex;gap:8px;align-items:center;">
-          <a id="statusCardDownloadLink" href="#" download="ccws-status-card.png" class="s-chat-send-btn" style="text-decoration:none;">Download PNG</a>
+          <a id="statusCardDownloadLink" href="#" download="${escHtml(slugPrefix)}-status-card.png" class="s-chat-send-btn" style="text-decoration:none;">Download PNG</a>
           <button type="button" class="s-head-action-btn" onclick="document.getElementById('statusCardPreviewBox').style.display='none'">Hide</button>
         </div>
       </div>
@@ -201,7 +210,7 @@ export function generateStatusCardPng(opts = {}) {
       if (!blob) return;
       const blobUrl = URL.createObjectURL(blob);
       const previewDl = document.getElementById('statusCardDownloadLink');
-      const fileName = `ccws-status-${badgeTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`;
+      const fileName = `${slugPrefix}-status-${badgeTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`;
       if (previewDl) {
         previewDl.href = blobUrl;
         previewDl.download = fileName;
@@ -260,7 +269,7 @@ export async function loadStudentPortfolio() {
       <div class="cc-portfolio-sheet">
         <div class="cc-pf-banner">
           <div>
-            <div class="cc-pf-school">CAMBRIDGE COURT WORLD SCHOOL &middot; ANNUAL DIGITAL PORTFOLIO</div>
+            <div class="cc-pf-school">${escHtml((globalThis.__ccSchoolBranding?.schoolName || 'School').toUpperCase())} &middot; ANNUAL DIGITAL PORTFOLIO</div>
             <h2 class="cc-pf-name">${escHtml(p.name || p.enrollmentNo)}</h2>
             <div class="cc-pf-meta">
               Enrollment No: <strong>${escHtml(p.enrollmentNo || '')}</strong>

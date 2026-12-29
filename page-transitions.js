@@ -37,15 +37,31 @@
     return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
   }
 
+  function getActiveBrandInfo() {
+    const b = window.__ccSchoolBranding || {};
+    return {
+      shortName: b.shortName || 'CCWS',
+      primaryColor: b.primaryColor || '#1b2a3a',
+      accentColor: b.accentColor || '#8b1d2c',
+      goldColor: b.goldColor || '#b88c28',
+      logoUrl: b.logoUrl || b.crestUrl || ''
+    };
+  }
+
   window.CCWS_CLUB_COLORS = CLUB_THEMES;
   window.ccwsResolveClubColor = function ccwsResolveClubColor(clubId) {
+    const brand = getActiveBrandInfo();
     const key = String(clubId || '').toLowerCase().trim();
-    if (!key) return '#1b2a3a';
+    if (!key) return brand.primaryColor;
+    if (key === 'student' || key === 'admin') return brand.accentColor;
+    if (key === 'start' || key === 'explore' || key === 'mentor' || key === 'dashboard' || key === 'home' || key === 'index' || key === 'credits' || key === 'default') {
+      return brand.primaryColor;
+    }
     if (CLUB_THEMES[key]) return CLUB_THEMES[key];
     for (const [k, color] of Object.entries(CLUB_THEMES)) {
       if (k !== 'default' && key.includes(k)) return color;
     }
-    return '#1b2a3a';
+    return brand.accentColor;
   };
 
   window.ccwsExtractFirstName = function ccwsExtractFirstName(rawName, fallback = 'there') {
@@ -130,14 +146,14 @@
         </div>
         <div class="v2-trans-fill">
           <div class="v2-trans-center">
-            <div class="v2-trans-spinner">
+            <div class="v2-trans-spinner" id="v2TransSpinner">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 2L2 7l10 5 10-5-10-5z"/>
                 <path d="M2 17l10 5 10-5"/>
                 <path d="M2 12l10 5 10-5"/>
               </svg>
             </div>
-            <div class="v2-trans-title">CCWS <span class="v2-trans-accent">Clubs</span></div>
+            <div class="v2-trans-title"><span data-brand-short-name id="v2TransShort">CCWS</span> <span class="v2-trans-accent">Clubs</span></div>
             <div class="v2-trans-pill" id="v2TransPill">Loading space...</div>
           </div>
         </div>
@@ -148,6 +164,13 @@
         </div>
       `;
       document.body.appendChild(curtain);
+    }
+    const brand = getActiveBrandInfo();
+    const shortEl = curtain.querySelector('#v2TransShort');
+    if (shortEl && brand.shortName) shortEl.textContent = brand.shortName;
+    const spinEl = curtain.querySelector('#v2TransSpinner');
+    if (spinEl && brand.logoUrl && brand.logoUrl !== '/images/favicon.jpg') {
+      spinEl.innerHTML = `<img src="${brand.logoUrl}" alt="" style="width:100%;height:100%;object-fit:contain;border-radius:50%;background:#fff;padding:4px;" />`;
     }
     return curtain;
   }
@@ -262,28 +285,38 @@
   };
 
   // ── 60FPS LAYERED PARABOLIC SVG WAVE ENGINE ──────────────────────────
-  const WAVE_PALETTES = {
-    navy: [
-      'rgba(15, 28, 41, 0.42)',
-      'rgba(139, 29, 44, 0.28)',
-      'rgba(255, 255, 255, 0.08)'
-    ],
-    crimson: [
-      'rgba(104, 17, 29, 0.42)',
-      'rgba(27, 42, 58, 0.36)',
-      'rgba(255, 255, 255, 0.09)'
-    ],
-    band: [
-      'rgba(15, 28, 41, 0.34)',
-      'rgba(139, 29, 44, 0.24)',
-      'rgba(255, 255, 255, 0.11)'
-    ],
-    light: [
-      'rgba(27, 42, 58, 0.07)',
-      'rgba(139, 29, 44, 0.06)',
-      'rgba(27, 42, 58, 0.035)'
-    ]
-  };
+  function getDynamicWavePalettes() {
+    const b = getActiveBrandInfo();
+    const p = hexToRgb(b.primaryColor);
+    const a = hexToRgb(b.accentColor);
+    return {
+      navy: [
+        `rgba(${p.r}, ${p.g}, ${p.b}, 0.42)`,
+        `rgba(${a.r}, ${a.g}, ${a.b}, 0.28)`,
+        'rgba(255, 255, 255, 0.08)'
+      ],
+      crimson: [
+        `rgba(${a.r}, ${a.g}, ${a.b}, 0.42)`,
+        `rgba(${p.r}, ${p.g}, ${p.b}, 0.36)`,
+        'rgba(255, 255, 255, 0.09)'
+      ],
+      band: [
+        `rgba(${p.r}, ${p.g}, ${p.b}, 0.34)`,
+        `rgba(${a.r}, ${a.g}, ${a.b}, 0.24)`,
+        'rgba(255, 255, 255, 0.11)'
+      ],
+      light: [
+        `rgba(${p.r}, ${p.g}, ${p.b}, 0.07)`,
+        `rgba(${a.r}, ${a.g}, ${a.b}, 0.06)`,
+        `rgba(${p.r}, ${p.g}, ${p.b}, 0.035)`
+      ]
+    };
+  }
+  const WAVE_PALETTES = new Proxy({}, {
+    get(_target, prop) {
+      return getDynamicWavePalettes()[prop];
+    }
+  });
 
   function buildClubWaveFills(hex, mode) {
     const { r, g, b } = hexToRgb(hex);

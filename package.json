@@ -1,7 +1,7 @@
 {
   "name": "cambridge-clubs",
   "version": "1.0.0",
-  "description": "Cambridge Clubs backend Node Server Deploy",
+  "description": "White-label multi-tenant school co-curricular clubs, attendance, and holistic portfolio platform (NEP 2020 / PARAKH / SEWA / SUPW / CAS)",
   "scripts": {
     "start": "cd backend && NODE_ENV=production node server.js",
     "db:migrate": "node backend/migrate.js",

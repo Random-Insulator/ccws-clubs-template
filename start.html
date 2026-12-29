@@ -486,10 +486,10 @@
 
   <header class="rd-header">
     <div class="rd-brand">
-      <img src="images/ccws_badge.png" alt="Cambridge Court World School Crest" class="rd-crest" />
+      <img src="images/ccws_badge.png" alt="Cambridge Court World School Crest" class="rd-crest" data-brand-crest />
       <div class="rd-brand-copy">
-        <span class="rd-school-name">Cambridge Court World School</span>
-        <span class="rd-school-tag">Student Societies</span>
+        <span class="rd-school-name" data-brand-school-name>Cambridge Court World School</span>
+        <span class="rd-school-tag" data-brand-tagline>Student Societies</span>
       </div>
     </div>
   </header>
@@ -506,17 +506,17 @@
       <svg class="rd-landscape-svg" id="rdSvg" viewBox="0 0 1440 620" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
         <defs>
           <linearGradient id="skyHorizon" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#f8f7f3" stop-opacity="0.98" />
-            <stop offset="55%" stop-color="#efeadb" stop-opacity="0.86" />
-            <stop offset="100%" stop-color="#e3dcc8" stop-opacity="0.98" />
+            <stop offset="0%" style="stop-color: var(--rd-ground, #f8f7f3);" stop-opacity="0.98" />
+            <stop offset="55%" style="stop-color: var(--brand-ground-soft, #efeadb);" stop-opacity="0.88" />
+            <stop offset="100%" style="stop-color: var(--brand-accent-tint, #e3dcc8);" stop-opacity="0.92" />
           </linearGradient>
           <linearGradient id="sunBeam" x1="0.5" y1="0" x2="0.5" y2="1">
-            <stop offset="0%" stop-color="#fff8e3" stop-opacity="0.65" />
-            <stop offset="100%" stop-color="#fff8e3" stop-opacity="0" />
+            <stop offset="0%" style="stop-color: var(--rd-gold, #fff8e3);" stop-opacity="0.18" />
+            <stop offset="100%" style="stop-color: var(--rd-ground, #fff8e3);" stop-opacity="0" />
           </linearGradient>
           <linearGradient id="roadSurface" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#ddd5c0" />
-            <stop offset="100%" stop-color="#cfc5ab" />
+            <stop offset="0%" style="stop-color: rgba(var(--ex-primary-rgb, 15, 28, 41), 0.14);" />
+            <stop offset="100%" style="stop-color: rgba(var(--ex-primary-rgb, 15, 28, 41), 0.22);" />
           </linearGradient>
         </defs>
 
@@ -529,22 +529,22 @@
         <!-- Delicate Explore-Style Parabolic Orbital Rings Around the Clearing -->
         <g class="rd-layer-far" fill="none">
           <ellipse cx="720" cy="240" rx="540" ry="155" transform="rotate(-7 720 240)"
-            stroke="rgba(15, 28, 41, 0.08)" stroke-width="1.2" />
+            style="stroke: rgba(var(--ex-primary-rgb, 15, 28, 41), 0.10);" stroke-width="1.2" />
           <ellipse cx="720" cy="255" rx="430" ry="118" transform="rotate(8 720 255)"
-            stroke="rgba(139, 29, 44, 0.11)" stroke-width="1.15" stroke-dasharray="6 9" />
+            style="stroke: rgba(var(--ex-accent-rgb, 139, 29, 44), 0.16);" stroke-width="1.15" stroke-dasharray="6 9" />
           <ellipse cx="720" cy="275" rx="310" ry="82" transform="rotate(-3 720 275)"
-            stroke="rgba(184, 140, 40, 0.15)" stroke-width="1.15" />
+            style="stroke: rgba(var(--ex-gold-rgb, 184, 140, 40), 0.24);" stroke-width="1.15" />
 
           <!-- Subtle Orbiting Nodes -->
-          <circle r="3.4" fill="#1b2a3a" opacity="0.48">
+          <circle r="3.4" style="fill: var(--rd-ink, #1b2a3a);" opacity="0.48">
             <animateMotion dur="22s" repeatCount="indefinite"
               path="M 180 240 A 540 155 -7 1 1 1260 240 A 540 155 -7 1 1 180 240" />
           </circle>
-          <circle r="3.2" fill="#8b1d2c" opacity="0.52">
+          <circle r="3.2" style="fill: var(--rd-crimson, #8b1d2c);" opacity="0.58">
             <animateMotion dur="18s" begin="3s" repeatCount="indefinite"
               path="M 290 255 A 430 118 8 1 0 1150 255 A 430 118 8 1 0 290 255" />
           </circle>
-          <circle r="3" fill="#b88c28" opacity="0.58">
+          <circle r="3" style="fill: var(--rd-gold, #b88c28);" opacity="0.65">
             <animateMotion dur="15s" begin="6s" repeatCount="indefinite"
               path="M 410 275 A 310 82 -3 1 1 1030 275 A 310 82 -3 1 1 410 275" />
           </circle>
@@ -625,19 +625,19 @@
                C 1210 375, 1000 465, 960 620 Z" />
 
           <!-- Continuous Animated Centerlines Flowing From Foreground Trunk Outward Along Each Road -->
-          <path id="trackExplore" class="rd-road-track" stroke="rgba(184, 140, 40, 0.62)" stroke-width="2.8"
+          <path id="trackExplore" class="rd-road-track" style="stroke: rgba(var(--ex-gold-rgb, 184, 140, 40), 0.72);" stroke-width="2.8"
             d="M 720 620 C 660 445, 360 350, -35 270" />
-          <path id="trackBelong" class="rd-road-track" stroke="rgba(184, 140, 40, 0.62)" stroke-width="2.8"
+          <path id="trackBelong" class="rd-road-track" style="stroke: rgba(var(--ex-gold-rgb, 184, 140, 40), 0.72);" stroke-width="2.8"
             d="M 720 620 L 720 145" />
-          <path id="trackLead" class="rd-road-track" stroke="rgba(184, 140, 40, 0.62)" stroke-width="2.8"
+          <path id="trackLead" class="rd-road-track" style="stroke: rgba(var(--ex-gold-rgb, 184, 140, 40), 0.72);" stroke-width="2.8"
             d="M 720 620 C 780 445, 1080 350, 1475 270" />
 
-          <!-- Illuminated Active Trace Curves (Strict CCWS Palette: Navy / Crimson / Gold) -->
-          <path id="glowExplore" class="rd-road-glow" stroke="#1b2a3a"
+          <!-- Illuminated Active Trace Curves (Dynamic School Palette) -->
+          <path id="glowExplore" class="rd-road-glow" style="stroke: var(--rd-ink, #1b2a3a);"
             d="M 720 620 C 660 445, 360 350, -35 270" />
-          <path id="glowBelong" class="rd-road-glow" stroke="#8b1d2c"
+          <path id="glowBelong" class="rd-road-glow" style="stroke: var(--rd-crimson, #8b1d2c);"
             d="M 720 620 L 720 145" />
-          <path id="glowLead" class="rd-road-glow" stroke="#b88c28"
+          <path id="glowLead" class="rd-road-glow" style="stroke: var(--rd-gold, #b88c28);"
             d="M 720 620 C 780 445, 1080 350, 1475 270" />
 
           <!-- Click/Hover Hit Regions Matching Each Branch -->
@@ -655,19 +655,19 @@
         <a href="explore.html"
            class="rd-waystone js-explore-trigger"
            data-path="explore"
-           data-trans-color="#1b2a3a"
+           data-trans-color="var(--rd-ink, #1b2a3a)"
            data-trans-label="Entering Societies Showcase...">
-          <h2 class="rd-ws-title">Explore</h2>
-          <span class="rd-ws-role">Just Visiting</span>
+          <h2 class="rd-ws-title" data-brand-copy="startExploreLabel">Explore</h2>
+          <span class="rd-ws-role" data-brand-copy="startExploreRole">Just Visiting</span>
         </a>
 
         <a href="student.html"
            class="rd-waystone js-student-trigger"
            data-path="belong"
-           data-trans-color="#8b1d2c"
+           data-trans-color="var(--rd-crimson, #8b1d2c)"
            data-trans-label="Entering Student Portal...">
-          <h2 class="rd-ws-title">Belong</h2>
-          <span class="rd-ws-role">Enrolled Student</span>
+          <h2 class="rd-ws-title" data-brand-copy="startBelongLabel">Belong</h2>
+          <span class="rd-ws-role" data-brand-copy="startBelongRole">Enrolled Student</span>
         </a>
 
         <a href="portal/mentor.html"
@@ -675,8 +675,8 @@
            data-path="lead"
            data-trans-color="#1b2a3a"
            data-trans-label="Entering Mentor Portal...">
-          <h2 class="rd-ws-title">Lead</h2>
-          <span class="rd-ws-role">Club Mentor</span>
+          <h2 class="rd-ws-title" data-brand-copy="startLeadLabel">Lead</h2>
+          <span class="rd-ws-role" data-brand-copy="startLeadRole">Club Mentor</span>
         </a>
       </div>
     </section>
@@ -761,6 +761,10 @@
         if (!document.hidden && !raf) raf = requestAnimationFrame(tick);
       });
     })();
+  </script>
+  <script type="module">
+    import { applySchoolBranding } from '/js/shared/branding.js';
+    applySchoolBranding();
   </script>
   <script src="kinetic-portal.js"></script>
   <script src="page-transitions.js"></script>

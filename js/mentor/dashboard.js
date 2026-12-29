@@ -180,7 +180,7 @@ let waUserEdited = false;
 
 function buildWaTemplateMessage(tpl) {
   const st = appStore.get();
-  const cLabel = `${clubName || clubId || 'Cambridge'} Club`;
+  const cLabel = `${clubName || clubId || (globalThis.__ccSchoolBranding?.shortName || 'School')} Club`;
   const mLabel = mentorName || 'Faculty Mentor';
   const today = todayIso();
   const events = (st.eventsCache || []).filter(e => String(e.eventDate || '') >= today).sort((a, b) => String(a.eventDate).localeCompare(String(b.eventDate)));
@@ -197,15 +197,16 @@ function buildWaTemplateMessage(tpl) {
   const schoolBrand = (typeof globalThis !== 'undefined' && globalThis.__ccSchoolBranding?.schoolName) || 'ABC School';
   return `Dear Parent,\n\n*${schoolBrand} — ${cLabel}*\nStudent participation consent requested for *${evtTitle}* on *${evtDate}* at *${evtLoc}*.\n\nKindly confirm your ward's attendance & dispersal arrangements with the club mentor.\n— ${mLabel}`;
   }
+  const shortBrand = (typeof globalThis !== 'undefined' && globalThis.__ccSchoolBranding?.shortName) || 'School';
   if (tpl === 'weekly') {
     const actsLine = approvedActs ? `${approvedActs} showcase moment${approvedActs === 1 ? '' : 's'} published` : 'sessions in full swing';
     const openTasks = (st.tasksCache || []).filter(t => t.status !== 'done').length;
-    return `Dear Parent,\n\n*Weekly ${cLabel} Update (CCWS)*\n• Active student members: ${activeMembers}\n• Club progress: ${actsLine}\n• Open student tasks/projects: ${openTasks}\n\nThank you for encouraging your child's NEP 2020 co-curricular growth!\n— ${mLabel}`;
+    return `Dear Parent,\n\n*Weekly ${cLabel} Update (${shortBrand})*\n• Active student members: ${activeMembers}\n• Club progress: ${actsLine}\n• Open student tasks/projects: ${openTasks}\n\nThank you for encouraging your child's NEP 2020 co-curricular growth!\n— ${mLabel}`;
   }
   const sesDate = nextSes?.sessionDate || nextEvt?.eventDate || today;
   const sesTime = nextSes?.startTime || nextEvt?.startTime || 'Club Hours';
   const sesLoc = nextSes?.location || nextEvt?.location || 'Designated Club Room';
-  return `Dear Parent,\n\n*${cLabel} Session Reminder (CCWS)*\nOur next club session is scheduled for *${sesDate}* (${sesTime}) at *${sesLoc}*. Kindly ensure your ward brings their notebook/club materials.\n— ${mLabel}`;
+  return `Dear Parent,\n\n*${cLabel} Session Reminder (${shortBrand})*\nOur next club session is scheduled for *${sesDate}* (${sesTime}) at *${sesLoc}*. Kindly ensure your ward brings their notebook/club materials.\n— ${mLabel}`;
 }
 
 export function syncWaPulseHref() {

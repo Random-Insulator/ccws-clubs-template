@@ -62,27 +62,57 @@ function showDashboard() {
 
 export function switchTab(tab) {
   currentTab = tab;
-  document.getElementById('tabPending')?.classList.toggle('active', tab === 'pending');
-  document.getElementById('tabAll')?.classList.toggle('active', tab === 'all');
-  document.getElementById('tabBookings')?.classList.toggle('active', tab === 'bookings');
-  document.getElementById('tabModeration')?.classList.toggle('active', tab === 'moderation');
-  document.getElementById('tabAnalytics')?.classList.toggle('active', tab === 'analytics');
-  document.getElementById('tabClubs')?.classList.toggle('active', tab === 'clubs');
-  document.getElementById('tabInspection')?.classList.toggle('active', tab === 'inspection');
+  const tabBtnMap = {
+    pending: 'tabPending',
+    all: 'tabPending',
+    bookings: 'tabBookings',
+    moderation: 'tabModeration',
+    branding: 'tabBranding',
+    clubs: 'tabClubs',
+    houses: 'tabHouses',
+    analytics: 'tabAnalytics',
+    inspection: 'tabInspection',
+    system: 'tabSystem'
+  };
+  document.querySelectorAll('.ad-nav .tab-btn').forEach(b => b.classList.remove('active'));
+  const activeBtnId = tabBtnMap[tab];
+  if (activeBtnId) document.getElementById(activeBtnId)?.classList.add('active');
 
-  const approvalSec = document.getElementById('approvalSection');
-  const bookingsSec = document.getElementById('bookingsSection');
-  const moderationSec = document.getElementById('moderationSection');
-  const analyticsSec = document.getElementById('analyticsSection');
-  const clubsSec = document.getElementById('clubsSection');
-  const inspectionSec = document.getElementById('inspectionSection');
+  document.getElementById('segPending')?.classList.toggle('is-active', tab === 'pending');
+  document.getElementById('segAll')?.classList.toggle('is-active', tab === 'all');
 
-  if (approvalSec) approvalSec.style.display = (tab === 'pending' || tab === 'all') ? 'block' : 'none';
-  if (bookingsSec) bookingsSec.style.display = tab === 'bookings' ? 'block' : 'none';
-  if (moderationSec) moderationSec.style.display = tab === 'moderation' ? 'block' : 'none';
-  if (analyticsSec) analyticsSec.style.display = tab === 'analytics' ? 'block' : 'none';
-  if (clubsSec) clubsSec.style.display = tab === 'clubs' ? 'block' : 'none';
-  if (inspectionSec) inspectionSec.style.display = tab === 'inspection' ? 'block' : 'none';
+  const sectionMap = {
+    pending: 'approvalSection',
+    all: 'approvalSection',
+    bookings: 'bookingsSection',
+    moderation: 'moderationSection',
+    branding: 'brandingSection',
+    clubs: 'clubsSection',
+    houses: 'housesSection',
+    analytics: 'analyticsSection',
+    inspection: 'inspectionSection',
+    system: 'systemSection'
+  };
+  document.querySelectorAll('.admin-sec').forEach(s => s.classList.remove('is-active'));
+  const activeSecId = sectionMap[tab] || 'approvalSection';
+  document.getElementById(activeSecId)?.classList.add('is-active');
+
+  const titleMap = {
+    pending: 'Activity Approvals',
+    all: 'All Activity Uploads',
+    bookings: 'Facility Bookings',
+    moderation: 'Safeguarding & Moderation',
+    branding: 'Brand, Colors & Settings',
+    clubs: 'Clubs Manager',
+    houses: 'Houses & Inter-House Cup',
+    analytics: 'Analytics & Principal AI',
+    inspection: 'Inspection & ERP Export',
+    system: 'Backup, Import & System'
+  };
+  const topTitle = document.getElementById('adTopTitle');
+  if (topTitle) topTitle.textContent = titleMap[tab] || 'Admin';
+
+  document.getElementById('adRail')?.classList.remove('is-open');
 
   if (tab === 'clubs') {
     loadAdminClubs();
@@ -90,12 +120,107 @@ export function switchTab(tab) {
     loadAdminBookings();
   } else if (tab === 'moderation') {
     loadAdminModeration();
+  } else if (tab === 'branding' || tab === 'houses') {
+    loadAdminSchoolConfig();
   } else if (tab === 'analytics') {
     loadAdminOverview();
   } else if (tab === 'inspection') {
     ensureDossierClubCheckboxes().then(() => loadInspectionDossier());
-  } else {
+  } else if (tab === 'pending' || tab === 'all') {
     renderList();
+  }
+}
+
+function clearBrandCaches() {
+  try {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('ccws_brand_cache:')) keys.push(k);
+    }
+    keys.forEach(k => localStorage.removeItem(k));
+  } catch {}
+}
+
+function setPairColor(key, hex, fallback = '#0F1C29') {
+  const clean = /^#[0-9a-f]{3,6}$/i.test(String(hex || '').trim()) ? String(hex).trim().toUpperCase() : fallback;
+  const full = clean.length === 4 ? '#' + clean.slice(1).split('').map(c => c + c).join('') : clean;
+  const pk = document.getElementById(`sc${key}Picker`);
+  const tx = document.getElementById(`sc${key}Color`);
+  if (pk) pk.value = full;
+  if (tx) tx.value = full;
+}
+
+export async function loadAdminSchoolConfig() {
+  try {
+    const cfg = await apiRequest('/api/admin/school-config', { authScope: 'admin' });
+    cachedSchoolConfig = cfg || {};
+    const b = cfg?.brand || {};
+    const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
+
+    // Brand & School Settings fields
+    setV('scSchoolName', cfg.schoolName);
+    setV('scShortName', cfg.shortName);
+    setV('scTagline', cfg.tagline);
+    setV('scCustomDomain', cfg.customDomain);
+    setV('scLogoUrl', cfg.logoUrl);
+    setV('scCrestUrl', cfg.crestUrl);
+    const lp = document.getElementById('scLogoPreview');
+    if (lp && cfg.logoUrl) lp.src = cfg.logoUrl;
+    const cp = document.getElementById('scCrestPreview');
+    if (cp && cfg.crestUrl) cp.src = cfg.crestUrl;
+    setPairColor('Surface', cfg.surfaceColor, '#FFFFFF');
+    setPairColor('Ground', cfg.groundColor, '#F8F7F3');
+    setPairColor('Primary', cfg.primaryColor, '#0F1C29');
+    setPairColor('Accent', cfg.accentColor, '#8B1D2C');
+    setPairColor('Gold', cfg.goldColor, '#B88C28');
+    setV('scActiveTerm', cfg.activeTerm || '2026-27-T1');
+    setV('scFrameworkLabel', cfg.frameworkLabel || 'SEWA');
+    setV('scPeerChatEnabled', cfg.peerChatEnabled === false ? 'false' : 'true');
+    setV('scAiName', b.aiName || '');
+    setV('scGradeRange', b.gradeRange || '');
+    setV('scVenuesInput', Array.isArray(cfg.venues) ? cfg.venues.join(', ') : '');
+
+    // Houses & Point Rules
+    if (Array.isArray(cfg.houses)) {
+      cachedHousesConfig = cfg.houses;
+      renderHouseCustomizeRows(cfg.houses);
+      const sel = document.getElementById('hmHouseSelect');
+      if (sel) {
+        sel.innerHTML = cfg.houses.map(h => `<option value="${escHtml(h.name)}">${escHtml(h.name)}</option>`).join('');
+      }
+    }
+    if (cfg.pointRules) {
+      setV('hrBadgePts', cfg.pointRules.badgeAward ?? 15);
+      setV('hrActivityPts', cfg.pointRules.activityApproval ?? 20);
+      setV('hrCompPts', cfg.pointRules.competitionWin ?? 30);
+      setV('hrTaskPts', cfg.pointRules.taskMilestone ?? 10);
+    }
+  } catch (err) {
+    showToast({ title: 'Could not load school settings', subtitle: err.message, isError: true });
+  }
+}
+
+async function uploadAdminAsset(file, urlInputId, previewImgId) {
+  if (!file) return;
+  try {
+    const fd = new FormData();
+    fd.append('file', file);
+    const tok = getToken('admin');
+    const res = await fetch('/api/admin/upload-brand-asset', {
+      method: 'POST',
+      headers: tok ? { Authorization: `Bearer ${tok}` } : {},
+      body: fd
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.url) throw new Error(data.error || 'Upload failed.');
+    const inp = document.getElementById(urlInputId);
+    const img = document.getElementById(previewImgId);
+    if (inp) inp.value = data.url;
+    if (img) img.src = data.url;
+    showToast({ title: 'Image uploaded', subtitle: data.storage || 'ready to save' });
+  } catch (err) {
+    showToast({ title: 'Upload failed', subtitle: err.message, isError: true });
   }
 }
 
@@ -266,7 +391,8 @@ export async function exportHpcCsv() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `ccws-hpc-export-${new Date().toISOString().slice(0, 10)}.csv`;
+    const schoolSlug = (globalThis.__ccSchoolBranding?.schoolId || 'school').replace(/[^a-z0-9_-]/gi, '');
+    a.download = `${schoolSlug}-hpc-export-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -1086,8 +1212,15 @@ export function openAddClubModal() {
   document.getElementById('fJoinLink').value = '';
   document.getElementById('fDesc').value = '';
   document.getElementById('fLink').value = '';
+  document.getElementById('fImg').value = '';
+  const fImgPrev = document.getElementById('fImgPreview');
+  if (fImgPrev) fImgPrev.src = globalThis.__ccSchoolBranding?.logoUrl || '/images/favicon.jpg';
+  document.getElementById('fOrder').value = String(adminClubsList.length + 1);
+  document.getElementById('fActive').value = 'true';
   document.getElementById('fPassword').value = '';
   document.getElementById('fPassword').placeholder = 'Leave blank to auto-generate strong password';
+  populateClubPageContentEditor({});
+  document.getElementById('fPageContentDetails')?.removeAttribute('open');
 
   document.getElementById('modalError')?.classList.remove('show');
   document.getElementById('clubEditModal')?.classList.add('open');
@@ -1116,7 +1249,16 @@ export function openEditClubModal(clubId) {
   document.getElementById('fJoinLink').value = club.joinLink || '';
   document.getElementById('fDesc').value = club.desc || '';
   document.getElementById('fLink').value = club.link || '';
+  document.getElementById('fImg').value = club.img || '';
+  const fImgPrev = document.getElementById('fImgPreview');
+  if (fImgPrev) fImgPrev.src = club.img || globalThis.__ccSchoolBranding?.logoUrl || '/images/favicon.jpg';
+  document.getElementById('fOrder').value = String(club.order ?? 0);
+  document.getElementById('fActive').value = club.active === false ? 'false' : 'true';
   document.getElementById('fPassword').value = '';
+  populateClubPageContentEditor(club.pageContent || {});
+  const hasCustom = Boolean(club.pageContent?.steps?.length || club.pageContent?.bestFor?.length);
+  const det = document.getElementById('fPageContentDetails');
+  if (det) det.open = hasCustom;
 
   document.getElementById('modalError')?.classList.remove('show');
   document.getElementById('clubEditModal')?.classList.add('open');
@@ -1125,6 +1267,46 @@ export function openEditClubModal(clubId) {
 export function closeClubModal() {
   document.getElementById('clubEditModal')?.classList.remove('open');
   editingClubId = null;
+}
+
+function populateClubPageContentEditor(pc = {}) {
+  const defaultDiagrams = ['bulb', 'circuit', 'salon', 'stage'];
+  const steps = Array.isArray(pc?.steps) ? pc.steps : [];
+  document.querySelectorAll('#fStepsEditor [data-step-row]').forEach((row, i) => {
+    const s = steps[i] || {};
+    const t = row.querySelector('.f-step-title');
+    const n = row.querySelector('.f-step-note');
+    const d = row.querySelector('.f-step-diagram');
+    if (t) t.value = s.title || '';
+    if (n) n.value = s.note || '';
+    if (d) d.value = s.diagram || defaultDiagrams[i % 4];
+  });
+  const bestFor = Array.isArray(pc?.bestFor) ? pc.bestFor : [];
+  document.querySelectorAll('#fBestForEditor [data-best-row]').forEach((row, i) => {
+    const r = bestFor[i] || {};
+    const t = row.querySelector('.f-best-title');
+    const d = row.querySelector('.f-best-desc');
+    if (t) t.value = r.title || '';
+    if (d) d.value = r.desc || '';
+  });
+}
+
+function readClubPageContentEditor() {
+  const steps = Array.from(document.querySelectorAll('#fStepsEditor [data-step-row]'))
+    .map((row, i) => ({
+      label: `0${i + 1}`,
+      title: row.querySelector('.f-step-title')?.value.trim() || '',
+      note: row.querySelector('.f-step-note')?.value.trim() || '',
+      diagram: row.querySelector('.f-step-diagram')?.value || 'bulb'
+    }))
+    .filter(s => s.title);
+  const bestFor = Array.from(document.querySelectorAll('#fBestForEditor [data-best-row]'))
+    .map(row => ({
+      title: row.querySelector('.f-best-title')?.value.trim() || '',
+      desc: row.querySelector('.f-best-desc')?.value.trim() || ''
+    }))
+    .filter(r => r.title);
+  return { steps, bestFor };
 }
 
 export async function handleSaveClub(event) {
@@ -1147,6 +1329,9 @@ export async function handleSaveClub(event) {
   const joinLink = document.getElementById('fJoinLink').value.trim();
   const desc = document.getElementById('fDesc').value.trim();
   const link = document.getElementById('fLink').value.trim() || `club.html?club=${clubId}`;
+  const img = document.getElementById('fImg')?.value.trim() || '';
+  const order = Number(document.getElementById('fOrder')?.value || 0);
+  const active = document.getElementById('fActive')?.value !== 'false';
   const password = document.getElementById('fPassword').value;
 
   if (!clubId || !name) {
@@ -1156,7 +1341,9 @@ export async function handleSaveClub(event) {
     return;
   }
 
-  const payload = { clubId, name, category, color, mentorName, timings, grades, joinLink, desc, link };
+  const pageContent = readClubPageContentEditor();
+  const payload = { clubId, name, category, color, mentorName, timings, grades, joinLink, desc, link, order, active, pageContent };
+  if (img) payload.img = img;
   if (password && password.trim()) payload.password = password.trim();
 
   try {
@@ -1282,31 +1469,131 @@ function bootAdminPortal() {
       .split(',')
       .map(s => s.trim())
       .filter(Boolean);
+    const mergedBrand = {
+      ...(cachedSchoolConfig?.brand || {}),
+      aiName: val('scAiName') || '',
+      gradeRange: val('scGradeRange') || ''
+    };
+    const body = {
+      schoolName: val('scSchoolName'),
+      shortName: val('scShortName'),
+      tagline: val('scTagline'),
+      logoUrl: val('scLogoUrl'),
+      crestUrl: val('scCrestUrl'),
+      surfaceColor: val('scSurfaceColor'),
+      groundColor: val('scGroundColor'),
+      primaryColor: val('scPrimaryColor'),
+      accentColor: val('scAccentColor'),
+      goldColor: val('scGoldColor'),
+      frameworkLabel: val('scFrameworkLabel') || 'SEWA',
+      peerChatEnabled: val('scPeerChatEnabled') !== 'false',
+      activeTerm: val('scActiveTerm'),
+      venues,
+      brand: mergedBrand
+    };
+    if (!cachedSchoolConfig?.schoolId || cachedSchoolConfig.schoolId === 'ccws') {
+      body.customDomain = val('scCustomDomain');
+    }
     try {
-      await apiRequest('/api/admin/school-config', {
+      const updated = await apiRequest('/api/admin/school-config', {
         authScope: 'admin',
         method: 'PUT',
-        body: {
-          schoolName: val('scSchoolName'),
-          shortName: val('scShortName'),
-          tagline: val('scTagline'),
-          customDomain: val('scCustomDomain'),
-          logoUrl: val('scLogoUrl'),
-          crestUrl: val('scCrestUrl'),
-          primaryColor: val('scPrimaryColor'),
-          accentColor: val('scAccentColor'),
-          goldColor: val('scGoldColor'),
-          frameworkLabel: val('scFrameworkLabel') || 'SEWA',
-          peerChatEnabled: val('scPeerChatEnabled') !== 'false',
-          activeTerm: val('scActiveTerm'),
-          venues
-        }
+        body
       });
+      cachedSchoolConfig = { ...(cachedSchoolConfig || {}), ...(updated || {}) };
+      clearBrandCaches();
       await applySchoolBranding();
-      showToast({ title: 'School branding & settings saved' });
-      await loadAdminOverview();
+      showToast({ title: 'Brand & settings saved live' });
     } catch (err) {
       showToast({ title: 'Could not save school settings', subtitle: err.message, isError: true });
+    }
+  });
+
+  // Mobile rail toggle
+  document.getElementById('adMenuBtn')?.addEventListener('click', () => document.getElementById('adRail')?.classList.add('is-open'));
+  document.getElementById('adRailClose')?.addEventListener('click', () => document.getElementById('adRail')?.classList.remove('is-open'));
+
+  // Brand color pickers two-way sync + presets
+  ['Surface', 'Ground', 'Primary', 'Accent', 'Gold'].forEach(key => {
+    const pk = document.getElementById(`sc${key}Picker`);
+    const tx = document.getElementById(`sc${key}Color`);
+    pk?.addEventListener('input', () => { if (tx) tx.value = pk.value.toUpperCase(); });
+    tx?.addEventListener('input', () => {
+      if (pk && /^#?[0-9a-f]{6}$/i.test(tx.value.trim())) pk.value = tx.value.trim().startsWith('#') ? tx.value.trim() : `#${tx.value.trim()}`;
+    });
+  });
+  document.querySelectorAll('#adBrandPresets .preset-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setPairColor('Surface', btn.dataset.surface, '#FFFFFF');
+      setPairColor('Ground', btn.dataset.ground, '#F8F7F3');
+      setPairColor('Primary', btn.dataset.primary, '#0F1C29');
+      setPairColor('Accent', btn.dataset.accent, '#8B1D2C');
+      setPairColor('Gold', btn.dataset.gold, '#B88C28');
+    });
+  });
+
+  // Image uploaders (Logo, Crest, Club Card Photo)
+  document.getElementById('scLogoFile')?.addEventListener('change', e => {
+    uploadAdminAsset(e.target.files?.[0], 'scLogoUrl', 'scLogoPreview');
+    e.target.value = '';
+  });
+  document.getElementById('scCrestFile')?.addEventListener('change', e => {
+    uploadAdminAsset(e.target.files?.[0], 'scCrestUrl', 'scCrestPreview');
+    e.target.value = '';
+  });
+  document.getElementById('fImgFile')?.addEventListener('change', e => {
+    uploadAdminAsset(e.target.files?.[0], 'fImg', 'fImgPreview');
+    e.target.value = '';
+  });
+
+  // Backup / Restore / 1-Click CCWS Switch
+  document.getElementById('adBackupBtn')?.addEventListener('click', async () => {
+    try {
+      const tok = getToken('admin');
+      const res = await fetch('/api/admin/backup', { headers: tok ? { Authorization: `Bearer ${tok}` } : {} });
+      if (!res.ok) throw new Error('Backup export failed');
+      const text = await res.text();
+      const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${cachedSchoolConfig?.schoolId || 'school'}-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 500);
+      showToast({ title: 'Backup downloaded' });
+    } catch (err) {
+      showToast({ title: 'Backup failed', subtitle: err.message, isError: true });
+    }
+  });
+  document.getElementById('adRestoreFile')?.addEventListener('change', async e => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    const ok = await openConfirmModal({ title: 'Restore Backup', message: `Restore school data from "${f.name}"?`, confirmLabel: 'Restore' });
+    if (!ok) return;
+    try {
+      const snapshot = JSON.parse(await f.text());
+      await apiRequest('/api/admin/restore', { authScope: 'admin', method: 'POST', body: { snapshot } });
+      clearBrandCaches();
+      await applySchoolBranding();
+      await loadAdminSchoolConfig();
+      showToast({ title: 'Backup restored' });
+    } catch (err) {
+      showToast({ title: 'Restore failed', subtitle: err.message, isError: true });
+    }
+  });
+  document.getElementById('adResetCcwsBtn')?.addEventListener('click', async () => {
+    const ok = await openConfirmModal({ title: 'Switch back to CCWS', message: 'Restore the original Cambridge Court World School branding, crest, 7 clubs, 49 members, and 33 activities?', confirmLabel: 'Switch to CCWS' });
+    if (!ok) return;
+    try {
+      await apiRequest('/api/admin/backups/reset-to-baseline', { authScope: 'admin', method: 'POST' });
+      clearBrandCaches();
+      await applySchoolBranding();
+      await loadAdminSchoolConfig();
+      await loadAll();
+      showToast({ title: 'Restored original CCWS data' });
+    } catch (err) {
+      showToast({ title: 'Could not restore CCWS', subtitle: err.message, isError: true });
     }
   });
 

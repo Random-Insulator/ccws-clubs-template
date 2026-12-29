@@ -832,8 +832,14 @@ input, textarea, select {
 }
 
 .ex-deck-para-bg .para-wave-1 { fill: rgba(15, 28, 41, 0.06); }
-.ex-deck-para-bg .para-wave-2 { fill: rgba(139, 29, 44, 0.08); }
-.ex-deck-para-bg .para-wave-3 { fill: rgba(184, 140, 40, 0.12); }
+.ex-deck-para-bg .para-wave-2 { fill: rgba(var(--ex-accent-rgb, 139, 29, 44), 0.09); }
+.ex-deck-para-bg .para-wave-3 { fill: rgba(var(--ex-gold-rgb, 184, 140, 40), 0.14); }
+.deck-card-photo img.is-logo-fallback,
+#exDlgImg.is-logo-fallback {
+  object-fit: contain !important;
+  padding: 16px;
+  background: var(--ex-surface, #ffffff);
+}
 
 .ex-deck-header {
   width: 100%;

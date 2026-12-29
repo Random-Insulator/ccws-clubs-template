@@ -3,6 +3,7 @@
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index.js" },
     { "source": "/backend/data/(.*)", "destination": "/404.html" },
+    { "source": "/backend/backups/(.*)", "destination": "/404.html" },
     { "source": "/backend/migrations/(.*)", "destination": "/404.html" },
     { "source": "/backend/middleware/(.*)", "destination": "/404.html" },
     { "source": "/backend/routes/(.*)", "destination": "/404.html" },
@@ -27,6 +28,8 @@
     { "source": "/portal/", "destination": "/backend/portal/mentor.html" },
     { "source": "/portal/(.*)", "destination": "/backend/portal/$1" },
     { "source": "/admin", "destination": "/backend/portal/admin.html" },
+    { "source": "/onboard", "destination": "/onboard.html" },
+    { "source": "/onboard/", "destination": "/onboard.html" },
     { "source": "/login", "destination": "/backend/portal/mentor.html" },
     { "source": "/teded/teded.html", "destination": "/club.html?club=teded" },
     { "source": "/robotics/robotics.html", "destination": "/club.html?club=robotics" },

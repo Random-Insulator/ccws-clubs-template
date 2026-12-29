@@ -524,10 +524,12 @@ CREATE TABLE IF NOT EXISTS clubs (
   day TEXT NOT NULL DEFAULT '',
   sort_order INT NOT NULL DEFAULT 99,
   active BOOLEAN NOT NULL DEFAULT TRUE,
+  page_json JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   PRIMARY KEY (school_id, club_id)
 );
+ALTER TABLE clubs ADD COLUMN IF NOT EXISTS page_json JSONB NOT NULL DEFAULT '{}'::jsonb;
 CREATE INDEX IF NOT EXISTS idx_clubs_school_order ON clubs (school_id, active, sort_order);
 
 -- ── 6. School Configuration (Venues, Active Term, Persistent Admin Auth) ─────
@@ -583,6 +585,11 @@ ALTER TABLE school_config ADD COLUMN IF NOT EXISTS peer_chat_enabled BOOLEAN NOT
 ALTER TABLE school_config ADD COLUMN IF NOT EXISTS framework_label VARCHAR(16) NOT NULL DEFAULT 'SEWA';
 ALTER TABLE club_members ADD COLUMN IF NOT EXISTS guardian_consent BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE club_members ADD COLUMN IF NOT EXISTS portfolio_public BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- ── 6b. Full White-Label Palette & Onboarding Metadata ────────────────────────
+ALTER TABLE school_config ADD COLUMN IF NOT EXISTS surface_color TEXT NOT NULL DEFAULT '#ffffff';
+ALTER TABLE school_config ADD COLUMN IF NOT EXISTS ground_color TEXT NOT NULL DEFAULT '#f8f7f3';
+ALTER TABLE school_config ADD COLUMN IF NOT EXISTS brand_json JSONB NOT NULL DEFAULT '{}'::jsonb;
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_school_config_custom_domain
   ON school_config (LOWER(custom_domain))

@@ -5,6 +5,7 @@ const { Pool: PgPool } = require("pg");
 const bcrypt = require("bcryptjs");
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 const { v4: uuidv4 } = require("uuid");
 
 const DATA_DIR = path.join(__dirname, "data");
@@ -1024,6 +1025,68 @@ const activities = {
 
 const DEFAULT_VENUES = ["Auditorium", "Robotics Lab", "Science Lab", "Computer Lab", "AV Room", "Sports Ground", "Library Hall"];
 
+function sanitizeBrandUrl(raw, fallback) {
+  const s = String(raw || "").trim();
+  if (!s) return fallback;
+  if (/^https?:\/\/\S+$/i.test(s) || /^\/(?!\/)\S+$/.test(s) || /^[a-z0-9_-]+\/\S+$/i.test(s)) {
+    return s.slice(0, 500);
+  }
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(s) && s.length <= 280000) {
+    return s;
+  }
+  return fallback;
+}
+
+function sanitizeBrandJson(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const str = (v, max = 160) => String(v ?? "").trim().slice(0, max);
+  const strArr = (v, maxItems = 12, maxLen = 80) => {
+    const arr = Array.isArray(v)
+      ? v
+      : (typeof v === "string" ? v.split(",") : []);
+    return arr.map(x => str(x, maxLen)).filter(Boolean).slice(0, maxItems);
+  };
+  const out = {};
+  if (raw.aiName !== undefined) out.aiName = str(raw.aiName, 60);
+  if (raw.aiEnabled !== undefined) out.aiEnabled = Boolean(raw.aiEnabled);
+  if (raw.welcomeHeadline !== undefined) out.welcomeHeadline = str(raw.welcomeHeadline, 120);
+  if (raw.welcomeSubhead !== undefined) out.welcomeSubhead = str(raw.welcomeSubhead, 200);
+  if (raw.manifestoLine !== undefined) out.manifestoLine = str(raw.manifestoLine, 120);
+  if (raw.gradeRange !== undefined) out.gradeRange = str(raw.gradeRange, 40);
+  if (raw.contactEmail !== undefined) out.contactEmail = str(raw.contactEmail, 120);
+  if (raw.websiteUrl !== undefined) {
+    const w = str(raw.websiteUrl, 240);
+    out.websiteUrl = /^https?:\/\//i.test(w) ? w : "";
+  }
+  if (raw.onboardingComplete !== undefined) out.onboardingComplete = Boolean(raw.onboardingComplete);
+  if (raw.presetName !== undefined) out.presetName = str(raw.presetName, 40);
+  // Start page (start.html) editable copy
+  if (raw.startExploreLabel !== undefined) out.startExploreLabel = str(raw.startExploreLabel, 32);
+  if (raw.startExploreRole !== undefined) out.startExploreRole = str(raw.startExploreRole, 40);
+  if (raw.startBelongLabel !== undefined) out.startBelongLabel = str(raw.startBelongLabel, 32);
+  if (raw.startBelongRole !== undefined) out.startBelongRole = str(raw.startBelongRole, 40);
+  if (raw.startLeadLabel !== undefined) out.startLeadLabel = str(raw.startLeadLabel, 32);
+  if (raw.startLeadRole !== undefined) out.startLeadRole = str(raw.startLeadRole, 40);
+  // Explore page (explore.html) editable copy
+  if (raw.menuIndexTitle !== undefined) out.menuIndexTitle = str(raw.menuIndexTitle, 60);
+  if (raw.presentsVerb !== undefined) out.presentsVerb = str(raw.presentsVerb, 40);
+  if (raw.purposeLine1 !== undefined) out.purposeLine1 = str(raw.purposeLine1, 60);
+  if (raw.purposeLine2 !== undefined) out.purposeLine2 = str(raw.purposeLine2, 60);
+  if (raw.manifestoLine1 !== undefined) out.manifestoLine1 = str(raw.manifestoLine1, 60);
+  if (raw.manifestoLine2 !== undefined) out.manifestoLine2 = str(raw.manifestoLine2, 60);
+  if (raw.focusWords !== undefined) out.focusWords = strArr(raw.focusWords, 12, 32);
+  if (raw.scrollCueText !== undefined) out.scrollCueText = str(raw.scrollCueText, 40);
+  if (raw.deckHeading1 !== undefined) out.deckHeading1 = str(raw.deckHeading1, 60);
+  if (raw.deckHeadingAccent !== undefined) out.deckHeadingAccent = str(raw.deckHeadingAccent, 40);
+  if (raw.deckHeading2 !== undefined) out.deckHeading2 = str(raw.deckHeading2, 60);
+  if (raw.aiOutroTitle !== undefined) out.aiOutroTitle = str(raw.aiOutroTitle, 100);
+  if (raw.aiOutroSub !== undefined) out.aiOutroSub = str(raw.aiOutroSub, 200);
+  if (raw.aiOutroCta !== undefined) out.aiOutroCta = str(raw.aiOutroCta, 60);
+  if (raw.aiGreeting !== undefined) out.aiGreeting = str(raw.aiGreeting, 240);
+  if (raw.aiStarterChips !== undefined) out.aiStarterChips = strArr(raw.aiStarterChips, 6, 80);
+  return out;
+}
+
 const schoolConfig = {
   _mapRow(r, fallbackId = "ccws") {
     if (!r) {
@@ -1034,16 +1097,24 @@ const schoolConfig = {
         tagline: "Co-Curricular Excellence · NEP 2020 & PARAKH Portal",
         logoUrl: "/images/favicon.jpg",
         crestUrl: "/images/ccws_badge.png",
-        primaryColor: "#1B2A3A",
+        surfaceColor: "#FFFFFF",
+        groundColor: "#F8F7F3",
+        primaryColor: "#0F1C29",
         accentColor: "#8B1D2C",
-        goldColor: "#D4AF37",
+        goldColor: "#B88C28",
         customDomain: "",
+        peerChatEnabled: true,
+        frameworkLabel: "SEWA",
         activeTerm: "2026-27-T1",
         venues: [...DEFAULT_VENUES],
+        brand: {},
         updatedAt: new Date().toISOString()
       };
     }
     const venues = Array.isArray(r.venues) && r.venues.length ? r.venues : [...DEFAULT_VENUES];
+    const brand = (r.brand_json && typeof r.brand_json === "object" && !Array.isArray(r.brand_json))
+      ? r.brand_json
+      : {};
     return {
       schoolId: r.school_id || fallbackId,
       schoolName: r.school_name || "Cambridge Court World School",
@@ -1051,14 +1122,17 @@ const schoolConfig = {
       tagline: r.tagline || "Co-Curricular Excellence · NEP 2020 & PARAKH Portal",
       logoUrl: r.logo_url || "/images/favicon.jpg",
       crestUrl: r.crest_url || "/images/ccws_badge.png",
-      primaryColor: r.primary_color || "#1B2A3A",
+      surfaceColor: r.surface_color || "#FFFFFF",
+      groundColor: r.ground_color || "#F8F7F3",
+      primaryColor: r.primary_color || "#0F1C29",
       accentColor: r.accent_color || "#8B1D2C",
-      goldColor: r.gold_color || "#D4AF37",
+      goldColor: r.gold_color || "#B88C28",
       customDomain: r.custom_domain || "",
       peerChatEnabled: r.peer_chat_enabled !== false,
       frameworkLabel: r.framework_label || "SEWA",
       activeTerm: r.active_term || "2026-27-T1",
       venues,
+      brand,
       updatedAt: r.updated_at ? new Date(r.updated_at).toISOString() : ""
     };
   },
@@ -1067,8 +1141,9 @@ const schoolConfig = {
     const sql = getSql();
     const rows = await sql`
       SELECT school_id, school_name, short_name, tagline, logo_url, crest_url,
-             primary_color, accent_color, gold_color, custom_domain,
-             peer_chat_enabled, framework_label, active_term, venues, updated_at
+             surface_color, ground_color, primary_color, accent_color, gold_color,
+             custom_domain, peer_chat_enabled, framework_label, active_term,
+             venues, brand_json, updated_at
       FROM school_config WHERE school_id = ${schoolId} LIMIT 1
     `;
     return this._mapRow(rows[0], schoolId);
@@ -1096,8 +1171,9 @@ const schoolConfig = {
     const sql = getSql();
     const rows = await sql`
       SELECT school_id, school_name, short_name, tagline, logo_url, crest_url,
-             primary_color, accent_color, gold_color, custom_domain,
-             active_term, venues, updated_at
+             surface_color, ground_color, primary_color, accent_color, gold_color,
+             custom_domain, peer_chat_enabled, framework_label, active_term,
+             venues, brand_json, updated_at
       FROM school_config ORDER BY school_id ASC
     `;
     return rows.map(r => this._mapRow(r, r.school_id));
@@ -1111,8 +1187,8 @@ const schoolConfig = {
 
   async update(schoolId = "ccws", {
     schoolName, shortName, tagline, logoUrl, crestUrl,
-    primaryColor, accentColor, goldColor, customDomain,
-    peerChatEnabled, frameworkLabel,
+    surfaceColor, groundColor, primaryColor, accentColor, goldColor, customDomain,
+    peerChatEnabled, frameworkLabel, brand,
     activeTerm, venues, adminPasswordHash, actorId = "admin", ipAddress = ""
   } = {}) {
     const sql = getSql();
@@ -1123,8 +1199,10 @@ const schoolConfig = {
     const nextName = schoolName !== undefined && String(schoolName).trim() ? String(schoolName).trim().slice(0, 140) : cur.schoolName;
     const nextShort = shortName !== undefined && String(shortName).trim() ? String(shortName).trim().slice(0, 24) : cur.shortName;
     const nextTag = tagline !== undefined ? String(tagline).trim().slice(0, 180) : cur.tagline;
-    const nextLogo = logoUrl !== undefined && String(logoUrl).trim() ? String(logoUrl).trim().slice(0, 500) : cur.logoUrl;
-    const nextCrest = crestUrl !== undefined && String(crestUrl).trim() ? String(crestUrl).trim().slice(0, 500) : cur.crestUrl;
+    const nextLogo = logoUrl !== undefined ? sanitizeBrandUrl(logoUrl, cur.logoUrl) : cur.logoUrl;
+    const nextCrest = crestUrl !== undefined ? sanitizeBrandUrl(crestUrl, cur.crestUrl) : cur.crestUrl;
+    const nextSurface = surfaceColor !== undefined ? cleanHex(surfaceColor, cur.surfaceColor || "#FFFFFF") : (cur.surfaceColor || "#FFFFFF");
+    const nextGround = groundColor !== undefined ? cleanHex(groundColor, cur.groundColor || "#F8F7F3") : (cur.groundColor || "#F8F7F3");
     const nextPrim = primaryColor !== undefined ? cleanHex(primaryColor, cur.primaryColor) : cur.primaryColor;
     const nextAcc = accentColor !== undefined ? cleanHex(accentColor, cur.accentColor) : cur.accentColor;
     const nextGold = goldColor !== undefined ? cleanHex(goldColor, cur.goldColor) : cur.goldColor;
@@ -1139,16 +1217,20 @@ const schoolConfig = {
     const nextFramework = ["SEWA", "SUPW", "CAS"].includes(String(frameworkLabel || "").toUpperCase())
       ? String(frameworkLabel).toUpperCase()
       : (cur.frameworkLabel || "SEWA");
+    const nextBrand = brand !== undefined
+      ? { ...(cur.brand || {}), ...sanitizeBrandJson(brand) }
+      : (cur.brand || {});
 
     await sql`
       INSERT INTO school_config (
         school_id, school_name, short_name, tagline, logo_url, crest_url,
-        primary_color, accent_color, gold_color, custom_domain,
-        peer_chat_enabled, framework_label, active_term, venues, admin_password_hash, updated_at
+        surface_color, ground_color, primary_color, accent_color, gold_color, custom_domain,
+        peer_chat_enabled, framework_label, active_term, venues, brand_json, admin_password_hash, updated_at
       ) VALUES (
         ${schoolId}, ${nextName}, ${nextShort}, ${nextTag}, ${nextLogo}, ${nextCrest},
-        ${nextPrim}, ${nextAcc}, ${nextGold}, ${nextDomain},
-        ${nextPeerChat}, ${nextFramework}, ${nextTerm}, ${JSON.stringify(nextVenues)}::jsonb, ${nextHash}, NOW()
+        ${nextSurface}, ${nextGround}, ${nextPrim}, ${nextAcc}, ${nextGold}, ${nextDomain},
+        ${nextPeerChat}, ${nextFramework}, ${nextTerm}, ${JSON.stringify(nextVenues)}::jsonb,
+        ${JSON.stringify(nextBrand)}::jsonb, ${nextHash}, NOW()
       )
       ON CONFLICT (school_id) DO UPDATE SET
         school_name = EXCLUDED.school_name,
@@ -1156,6 +1238,8 @@ const schoolConfig = {
         tagline = EXCLUDED.tagline,
         logo_url = EXCLUDED.logo_url,
         crest_url = EXCLUDED.crest_url,
+        surface_color = EXCLUDED.surface_color,
+        ground_color = EXCLUDED.ground_color,
         primary_color = EXCLUDED.primary_color,
         accent_color = EXCLUDED.accent_color,
         gold_color = EXCLUDED.gold_color,
@@ -1164,6 +1248,7 @@ const schoolConfig = {
         framework_label = EXCLUDED.framework_label,
         active_term = EXCLUDED.active_term,
         venues = EXCLUDED.venues,
+        brand_json = EXCLUDED.brand_json,
         admin_password_hash = EXCLUDED.admin_password_hash,
         updated_at = NOW()
     `;
@@ -1187,10 +1272,17 @@ const schoolConfig = {
     schoolName,
     shortName,
     tagline,
+    logoUrl,
+    crestUrl,
+    surfaceColor,
+    groundColor,
     primaryColor,
     accentColor,
     goldColor,
     customDomain,
+    peerChatEnabled,
+    frameworkLabel,
+    brand,
     activeTerm = "2026-27-T1",
     venues = DEFAULT_VENUES,
     housesList = null,
@@ -1208,10 +1300,17 @@ const schoolConfig = {
       schoolName: schoolName || cleanId.toUpperCase(),
       shortName: shortName || cleanId.slice(0, 6).toUpperCase(),
       tagline,
+      logoUrl,
+      crestUrl,
+      surfaceColor,
+      groundColor,
       primaryColor,
       accentColor,
       goldColor,
       customDomain,
+      peerChatEnabled,
+      frameworkLabel,
+      brand,
       activeTerm,
       venues,
       adminPasswordHash,
@@ -1242,6 +1341,38 @@ const schoolConfig = {
   }
 };
 
+function sanitizeClubPageJson(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const str = (v, max = 140) => String(v ?? "").trim().slice(0, max);
+  const allowedDiagrams = new Set(["bulb", "waveform", "stage", "circuit", "salon", "arc", "waves", "nib", "logic", "track", "knife", "flavor", "bowl", "plate", "press"]);
+  const allowedIcons = new Set(["spark", "wrench", "compass", "trophy", "mic", "search", "globe", "cpu"]);
+  const out = {};
+  if (raw.happeningsHeading !== undefined) out.happeningsHeading = str(raw.happeningsHeading, 80);
+  if (raw.reasonsNote !== undefined) out.reasonsNote = str(raw.reasonsNote, 100);
+  if (Array.isArray(raw.steps)) {
+    out.steps = raw.steps
+      .slice(0, 4)
+      .map((s, idx) => ({
+        label: str(s?.label || `0${idx + 1}`, 32),
+        title: str(s?.title, 48),
+        note: str(s?.note, 90),
+        diagram: allowedDiagrams.has(String(s?.diagram || "")) ? String(s.diagram) : ["bulb", "circuit", "salon", "stage"][idx % 4]
+      }))
+      .filter(s => s.title);
+  }
+  if (Array.isArray(raw.bestFor)) {
+    out.bestFor = raw.bestFor
+      .slice(0, 4)
+      .map((r, idx) => ({
+        title: str(r?.title, 48),
+        desc: str(r?.desc, 160),
+        icon: allowedIcons.has(String(r?.icon || "")) ? String(r.icon) : ["spark", "wrench", "compass", "trophy"][idx % 4]
+      }))
+      .filter(r => r.title);
+  }
+  return out;
+}
+
 const clubs = {
   _mapRow(r, includeSecret = false) {
     if (!r) return null;
@@ -1263,7 +1394,8 @@ const clubs = {
       grades: r.grades || "",
       day: r.day || "",
       order: Number(r.sort_order ?? 99),
-      active: r.active !== false
+      active: r.active !== false,
+      pageContent: r.page_json && typeof r.page_json === "object" ? r.page_json : {}
     };
     if (includeSecret) {
       obj.passwordHash = r.password_hash || "";
@@ -1303,10 +1435,11 @@ const clubs = {
     const color = clubData.color || "#1B2A3A";
     const cntRows = await sql`SELECT COALESCE(MAX(sort_order), 0)::int AS m FROM clubs WHERE school_id = ${schoolId}`;
     const order = clubData.order !== undefined ? Number(clubData.order) : (Number(cntRows[0]?.m || 0) + 1);
+    const pageJson = sanitizeClubPageJson(clubData.pageContent || clubData.pageJson);
     const rows = await sql`
       INSERT INTO clubs (
         school_id, club_id, name, formatted_name, category, desc_text, color, bg, border,
-        img, link, join_link, mentor_name, password_hash, timings, grades, day, sort_order, active
+        img, link, join_link, mentor_name, password_hash, timings, grades, day, sort_order, active, page_json
       ) VALUES (
         ${schoolId}, ${cid}, ${String(clubData.name || cid)},
         ${String(clubData.formattedName || clubData.name || cid)},
@@ -1315,7 +1448,8 @@ const clubs = {
         ${String(clubData.img || "images/favicon.jpg")}, ${String(clubData.link || `club.html?club=${cid}`)},
         ${String(clubData.joinLink || "")}, ${String(clubData.mentorName || "")},
         ${String(clubData.passwordHash || "")}, ${String(clubData.timings || "")},
-        ${String(clubData.grades || "")}, ${String(clubData.day || "")}, ${order}, TRUE
+        ${String(clubData.grades || "")}, ${String(clubData.day || "")}, ${order}, TRUE,
+        ${JSON.stringify(pageJson)}::jsonb
       )
       RETURNING *
     `;
@@ -1328,10 +1462,13 @@ const clubs = {
     const existing = await this.getMentorAuth(cid, schoolId);
     const color = patch.color || existing?.color || "#1B2A3A";
     const nextName = patch.name !== undefined ? String(patch.name).trim() : (existing?.name || cid);
+    const pageJson = patch.pageContent !== undefined
+      ? sanitizeClubPageJson(patch.pageContent)
+      : (existing?.pageContent || {});
     const rows = await sql`
       INSERT INTO clubs (
         school_id, club_id, name, formatted_name, category, desc_text, color, bg, border,
-        img, link, join_link, mentor_name, password_hash, timings, grades, day, sort_order, active, updated_at
+        img, link, join_link, mentor_name, password_hash, timings, grades, day, sort_order, active, page_json, updated_at
       ) VALUES (
         ${schoolId}, ${cid}, ${nextName},
         ${String(patch.formattedName !== undefined ? patch.formattedName : (existing?.formattedName || nextName))},
@@ -1350,6 +1487,7 @@ const clubs = {
         ${String(patch.day !== undefined ? patch.day : (existing?.day || ""))},
         ${Number(patch.order !== undefined ? patch.order : (existing?.order ?? 99))},
         ${patch.active !== undefined ? Boolean(patch.active) : true},
+        ${JSON.stringify(pageJson)}::jsonb,
         NOW()
       )
       ON CONFLICT (school_id, club_id) DO UPDATE SET
@@ -1370,6 +1508,7 @@ const clubs = {
         day = EXCLUDED.day,
         sort_order = EXCLUDED.sort_order,
         active = EXCLUDED.active,
+        page_json = EXCLUDED.page_json,
         updated_at = NOW()
       RETURNING *
     `;
@@ -1612,28 +1751,48 @@ const members = {
     rows = [],
     addedBy = "coordinator",
     resetExisting = false,
+    autoCreateClubs = false,
+    passwordPrefix = "",
     resolveClubMetaFn = null
   }) {
     const housesCfg = await houses.getConfig(schoolId);
+    const schoolCfgRow = autoCreateClubs ? await schoolConfig.get(schoolId) : null;
     const houseNames = (housesCfg.houses || []).map(h => h.name).filter(Boolean);
     const now = new Date().toISOString();
     const credentials = [];
+    const createdClubs = [];
     const errors = [];
     let importedCount = 0;
     let updatedCount = 0;
     let skippedCount = 0;
+    const cleanPfx = String(passwordPrefix || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase();
 
     return withTransaction(async txSql => {
+      // Pre-fetch existing members and clubs in 2 queries instead of N+1
+      const [existingMembersRows, existingClubsRows] = await Promise.all([
+        txSql`SELECT club_id, enrollment_no, status, last_login_at, password_hash FROM club_members WHERE school_id = ${schoolId}`,
+        txSql`SELECT club_id, name, color FROM clubs WHERE school_id = ${schoolId}`
+      ]);
+      const existingMemberMap = new Map();
+      for (const em of existingMembersRows) {
+        existingMemberMap.set(`${String(em.club_id).toLowerCase()}::${String(em.enrollment_no).toUpperCase()}`, em);
+      }
+      const existingClubMap = new Map();
+      for (const ec of existingClubsRows) {
+        existingClubMap.set(String(ec.club_id).toLowerCase(), ec);
+      }
+
       for (let i = 0; i < rows.length; i++) {
         const raw = rows[i] || {};
-        const cid = String(raw.clubId || defaultClubId || "").toLowerCase().trim();
-        const enrollmentNo = String(raw.enrollmentNo || raw.enrollment_no || raw.id || "")
+        const rawClub = String(raw.clubId || raw.club || raw.society || defaultClubId || "").trim();
+        const cid = rawClub.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
+        const enrollmentNo = String(raw.enrollmentNo || raw.enrollment_no || raw.admissionNo || raw.admission_no || raw.rollNo || raw.studentId || raw.id || "")
           .trim()
           .toUpperCase()
           .replace(/[^A-Z0-9\-\/]/g, "");
-        const name = String(raw.name || raw.studentName || raw.student_name || "").trim().slice(0, 120);
-        const grade = String(raw.grade || "").trim().slice(0, 16);
-        const section = String(raw.section || "").trim().toUpperCase().slice(0, 12);
+        const name = String(raw.name || raw.studentName || raw.student_name || raw.fullName || raw.full_name || "").trim().slice(0, 120);
+        const grade = String(raw.grade || raw.class || "").trim().slice(0, 16);
+        const section = String(raw.section || raw.div || "").trim().toUpperCase().slice(0, 12);
         const rawRole = String(raw.role || "member").toLowerCase().trim();
         const role = ["president", "vice_president", "member"].includes(rawRole) ? rawRole : "member";
 
@@ -1646,6 +1805,32 @@ const members = {
           skippedCount++;
           errors.push({ row: i + 1, enrollmentNo, reason: "Valid enrollment number (min 3 chars) and student name required" });
           continue;
+        }
+
+        if (autoCreateClubs && !existingClubMap.has(cid)) {
+          const prettyName = rawClub && !/^[a-z0-9_-]+$/.test(rawClub)
+            ? rawClub.slice(0, 60)
+            : cid.split(/[-_]/).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+          const mentorChars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+          let mentorSuffix = "";
+          for (let k = 0; k < 8; k++) mentorSuffix += mentorChars[crypto.randomInt(0, mentorChars.length)];
+          const mentorPassword = `${cleanPfx || "SCH"}-${mentorSuffix}`;
+          const clubColor = schoolCfgRow?.accentColor || "#8B1D2C";
+          const clubImg = schoolCfgRow?.logoUrl || schoolCfgRow?.crestUrl || "images/favicon.jpg";
+          await txSql`
+            INSERT INTO clubs (
+              school_id, club_id, name, formatted_name, category, desc_text, color, bg, border,
+              img, link, join_link, mentor_name, password_hash, timings, grades, day, sort_order, active
+            ) VALUES (
+              ${schoolId}, ${cid}, ${prettyName}, ${prettyName}, 'General',
+              ${`Student-led ${prettyName} society.`}, ${clubColor}, ${`${clubColor}1a`}, ${`${clubColor}33`},
+              ${clubImg}, ${`club.html?club=${encodeURIComponent(cid)}&school=${encodeURIComponent(schoolId)}`},
+              '', 'Faculty Mentor', ${bcrypt.hashSync(mentorPassword, 10)}, '', '', '', ${existingClubMap.size + 1}, TRUE
+            )
+            ON CONFLICT (school_id, club_id) DO NOTHING
+          `;
+          existingClubMap.set(cid, { club_id: cid, name: prettyName, color: clubColor });
+          createdClubs.push({ clubId: cid, name: prettyName, mentorPassword });
         }
 
         let resolvedHouse = "";
@@ -1664,14 +1849,12 @@ const members = {
           `;
         }
 
-        const existingRows = await txSql`
-          SELECT id, status, last_login_at, password_hash FROM club_members
-          WHERE school_id = ${schoolId} AND club_id = ${cid} AND enrollment_no = ${enrollmentNo} LIMIT 1
-        `;
-        const existed = existingRows.length > 0;
-        const shouldIssuePassword = !existed || resetExisting || !existingRows[0]?.last_login_at;
-        const plainPassword = shouldIssuePassword ? generateReadableStudentPassword(cid) : "";
-        const pwdHash = shouldIssuePassword ? bcrypt.hashSync(plainPassword, 10) : existingRows[0].password_hash;
+        const key = `${cid}::${enrollmentNo}`;
+        const existingRec = existingMemberMap.get(key);
+        const existed = Boolean(existingRec);
+        const shouldIssuePassword = !existed || resetExisting || !existingRec?.last_login_at;
+        const plainPassword = shouldIssuePassword ? generateReadableStudentPassword(cleanPfx || cid) : "";
+        const pwdHash = shouldIssuePassword ? bcrypt.hashSync(plainPassword, 10) : existingRec.password_hash;
 
         await txSql`
           INSERT INTO club_members (
@@ -1690,10 +1873,19 @@ const members = {
             password_hash = EXCLUDED.password_hash
         `;
 
+        existingMemberMap.set(key, {
+          club_id: cid,
+          enrollment_no: enrollmentNo,
+          status: "active",
+          last_login_at: existingRec?.last_login_at || "",
+          password_hash: pwdHash
+        });
+
         if (existed) updatedCount++;
         else importedCount++;
 
-        const meta = resolveClubMetaFn ? resolveClubMetaFn(cid) : { name: cid };
+        const knownClub = existingClubMap.get(cid);
+        const meta = knownClub ? { name: knownClub.name } : (resolveClubMetaFn ? resolveClubMetaFn(cid) : { name: cid });
         credentials.push({
           enrollmentNo,
           name,
@@ -1704,11 +1896,11 @@ const members = {
           clubId: cid,
           clubName: meta.name || cid,
           password: plainPassword || "(existing account — unchanged)",
-          alreadyActivated: Boolean(existed && existingRows[0]?.last_login_at && !resetExisting)
+          alreadyActivated: Boolean(existed && existingRec?.last_login_at && !resetExisting)
         });
       }
 
-      return { importedCount, updatedCount, skippedCount, credentials, errors };
+      return { importedCount, updatedCount, skippedCount, createdClubs, credentials, errors };
     });
   },
 
@@ -4436,6 +4628,235 @@ async function getInspectionDossier({
   };
 }
 
+const backup = {
+  async exportTenant(schoolId) {
+    if (!schoolId) throw new Error("schoolId is required");
+    const sql = getSql();
+    const [
+      scRows, hRows, clubRows, memberRows, actRows, taskRows, eventRows,
+      pollRows, badgeRows, resourceRows, joinRows, bookingRows, refRows, ledgerRows
+    ] = await Promise.all([
+      sql`SELECT school_id, school_name, short_name, tagline, logo_url, crest_url, surface_color, ground_color, primary_color, accent_color, gold_color, custom_domain, peer_chat_enabled, framework_label, active_term, venues, brand_json, updated_at FROM school_config WHERE school_id = ${schoolId} LIMIT 1`,
+      houses.getConfig(schoolId),
+      sql`SELECT club_id, name, formatted_name, category, desc_text, color, bg, border, img, link, join_link, mentor_name, timings, grades, day, sort_order, active FROM clubs WHERE school_id = ${schoolId} ORDER BY sort_order ASC, club_id ASC`,
+      sql`SELECT club_id, enrollment_no, name, grade, section, role, house, status, bio, guardian_consent, portfolio_public, added_by, added_at, last_login_at FROM club_members WHERE school_id = ${schoolId} ORDER BY club_id ASC, enrollment_no ASC`,
+      sql`SELECT id, club_id, data, competency_tags, sewa_hours FROM activities WHERE school_id = ${schoolId}`,
+      sql`SELECT id, club_id, title, description, assigned_to, assigned_to_name, due_date, priority, status, completed_by, competency_tags, sewa_hours, created_by_label, created_at FROM club_tasks WHERE school_id = ${schoolId}`,
+      sql`SELECT id, club_id, title, description, event_date, start_time, location, rsvps_json, competency_tags, sewa_hours, created_by, created_at FROM club_events WHERE school_id = ${schoolId}`,
+      sql`SELECT id, club_id, question, options, created_by, closed, created_at FROM club_polls WHERE school_id = ${schoolId}`,
+      sql`SELECT id, club_id, enrollment_no, student_name, title, icon, note, competency_tags, sewa_hours, awarded_by, awarded_at FROM club_badges WHERE school_id = ${schoolId}`,
+      sql`SELECT id, club_id, title, description, category, kind, url, file_id, file_name, mime_type, size, created_by, created_at FROM club_resources WHERE school_id = ${schoolId}`,
+      sql`SELECT id, club_id, enrollment_no, student_name, grade_section, email, interest_note, status, claim_code, claimed_at, reviewed_by, reviewed_at, created_at FROM club_join_requests WHERE school_id = ${schoolId}`,
+      sql`SELECT id, club_id, facility_name, resource_name, facility_type, booking_date, start_time, end_time, purpose, expected_headcount, status, booked_by, admin_note, reviewed_by, reviewed_at, created_at FROM facility_bookings WHERE school_id = ${schoolId}`,
+      sql`SELECT id, club_id, enrollment_no, term, skill_built, project_contribution, self_rating, growth_goal, competency_self_tags, peer_nomination_enrollment_no, peer_nomination_category, peer_nomination_reason, ai_hpc_remark, mentor_approved_remark, mentor_observation, approved_for_hpc, created_at FROM student_reflections WHERE school_id = ${schoolId}`,
+      sql`SELECT id, club_id, house, enrollment_no, student_name, points, source_type, source_id, reason, awarded_by_role, awarded_by, awarded_at FROM house_points_ledger WHERE school_id = ${schoolId}`
+    ]);
+    return {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      schoolId,
+      schoolConfig: schoolConfig._mapRow(scRows[0], schoolId),
+      houseConfig: hRows,
+      clubs: clubRows.map(c => ({
+        clubId: c.club_id,
+        name: c.name,
+        formattedName: c.formatted_name,
+        category: c.category,
+        desc: c.desc_text,
+        color: c.color,
+        bg: c.bg,
+        border: c.border,
+        img: c.img,
+        link: c.link,
+        joinLink: c.join_link,
+        mentorName: c.mentor_name,
+        timings: c.timings,
+        grades: c.grades,
+        day: c.day,
+        order: c.sort_order,
+        active: c.active !== false
+      })),
+      members: memberRows.map(m => ({
+        clubId: m.club_id,
+        enrollmentNo: m.enrollment_no,
+        name: m.name,
+        grade: m.grade,
+        section: m.section,
+        role: m.role,
+        house: m.house,
+        status: m.status,
+        bio: m.bio || "",
+        guardianConsent: Boolean(m.guardian_consent),
+        portfolioPublic: Boolean(m.portfolio_public),
+        addedBy: m.added_by || "backup",
+        addedAt: m.added_at || ""
+      })),
+      activities: actRows.map(a => ({ id: a.id, clubId: a.club_id, ...(a.data || {}), competencyTags: a.competency_tags || [], sewaHours: Number(a.sewa_hours || 0) })),
+      tasks: taskRows,
+      events: eventRows,
+      polls: pollRows,
+      badges: badgeRows,
+      resources: resourceRows,
+      joinRequests: joinRows,
+      bookings: bookingRows,
+      reflections: refRows,
+      housePointsLedger: ledgerRows
+    };
+  },
+
+  async restoreTenant(schoolId, snapshot, { actorId = "admin", ipAddress = "", replaceExisting = false } = {}) {
+    if (!schoolId) throw new Error("schoolId is required");
+    if (!snapshot || typeof snapshot !== "object") throw new Error("Invalid backup snapshot.");
+    const cfg = snapshot.schoolConfig;
+    if (cfg && typeof cfg === "object") {
+      await schoolConfig.update(schoolId, {
+        schoolName: cfg.schoolName,
+        shortName: cfg.shortName,
+        tagline: cfg.tagline,
+        logoUrl: cfg.logoUrl,
+        crestUrl: cfg.crestUrl,
+        surfaceColor: cfg.surfaceColor,
+        groundColor: cfg.groundColor,
+        primaryColor: cfg.primaryColor,
+        accentColor: cfg.accentColor,
+        goldColor: cfg.goldColor,
+        peerChatEnabled: cfg.peerChatEnabled,
+        frameworkLabel: cfg.frameworkLabel,
+        activeTerm: cfg.activeTerm,
+        venues: Array.isArray(cfg.venues) && cfg.venues.length ? cfg.venues : undefined,
+        brand: cfg.brand,
+        actorId,
+        ipAddress
+      });
+    }
+    if (snapshot.houseConfig?.houses?.length) {
+      await houses.saveConfig({
+        schoolId,
+        housesList: snapshot.houseConfig.houses,
+        pointRules: snapshot.houseConfig.pointRules || DEFAULT_HOUSE_CONFIG.pointRules,
+        actorId,
+        ipAddress
+      });
+    }
+    const restored = { clubs: 0, members: 0, activities: 0 };
+    await withTransaction(async txSql => {
+      if (replaceExisting) {
+        if (Array.isArray(snapshot.clubs)) {
+          const keepClubIds = snapshot.clubs.map(c => String(c.clubId || "").toLowerCase().trim()).filter(Boolean);
+          if (keepClubIds.length) {
+            await txSql`DELETE FROM clubs WHERE school_id = ${schoolId} AND NOT (club_id = ANY(${keepClubIds}::text[]))`;
+          }
+        }
+        if (Array.isArray(snapshot.members)) {
+          await txSql`DELETE FROM club_members WHERE school_id = ${schoolId}`;
+        }
+        if (Array.isArray(snapshot.activities)) {
+          const keepActIds = snapshot.activities.map(a => String(a.id || "")).filter(Boolean);
+          if (keepActIds.length) {
+            await txSql`DELETE FROM activities WHERE school_id = ${schoolId} AND NOT (id = ANY(${keepActIds}::text[]))`;
+          }
+        }
+      }
+      if (Array.isArray(snapshot.clubs)) {
+        for (let i = 0; i < snapshot.clubs.length; i++) {
+          const c = snapshot.clubs[i];
+          const cid = String(c.clubId || "").toLowerCase().trim();
+          if (!cid) continue;
+          const color = c.color || "#1B2A3A";
+          await txSql`
+            INSERT INTO clubs (
+              school_id, club_id, name, formatted_name, category, desc_text, color, bg, border,
+              img, link, join_link, mentor_name, password_hash, timings, grades, day, sort_order, active
+            ) VALUES (
+              ${schoolId}, ${cid}, ${String(c.name || cid)}, ${String(c.formattedName || c.name || cid)},
+              ${String(c.category || "General")}, ${String(c.desc || "")}, ${color},
+              ${String(c.bg || `${color}1a`)}, ${String(c.border || `${color}33`)},
+              ${String(c.img || "images/favicon.jpg")}, ${String(c.link || `club.html?club=${cid}`)},
+              ${String(c.joinLink || "")}, ${String(c.mentorName || "")}, '',
+              ${String(c.timings || "")}, ${String(c.grades || "")}, ${String(c.day || "")},
+              ${Number(c.order ?? (i + 1))}, ${c.active !== false}
+            )
+            ON CONFLICT (school_id, club_id) DO UPDATE SET
+              name = EXCLUDED.name,
+              formatted_name = EXCLUDED.formatted_name,
+              category = EXCLUDED.category,
+              desc_text = EXCLUDED.desc_text,
+              color = EXCLUDED.color,
+              bg = EXCLUDED.bg,
+              border = EXCLUDED.border,
+              img = EXCLUDED.img,
+              link = EXCLUDED.link,
+              join_link = EXCLUDED.join_link,
+              mentor_name = EXCLUDED.mentor_name,
+              timings = EXCLUDED.timings,
+              grades = EXCLUDED.grades,
+              day = EXCLUDED.day,
+              sort_order = EXCLUDED.sort_order,
+              active = EXCLUDED.active
+          `;
+          restored.clubs++;
+        }
+      }
+      if (Array.isArray(snapshot.members)) {
+        for (const m of snapshot.members) {
+          const cid = String(m.clubId || "").toLowerCase().trim();
+          const enr = String(m.enrollmentNo || "").toUpperCase().trim();
+          if (!cid || !enr) continue;
+          await txSql`
+            INSERT INTO club_members (
+              id, school_id, club_id, enrollment_no, name, grade, section, role, house, status, bio, added_by, added_at
+            ) VALUES (
+              ${uuidv4()}, ${schoolId}, ${cid}, ${enr}, ${String(m.name || "")}, ${String(m.grade || "")},
+              ${String(m.section || "")}, ${String(m.role || "member")}, ${String(m.house || "")},
+              ${String(m.status || "active")}, ${String(m.bio || "")}, 'backup_restore', ${String(m.addedAt || new Date().toISOString())}
+            )
+            ON CONFLICT (school_id, club_id, enrollment_no) DO UPDATE SET
+              name = EXCLUDED.name,
+              grade = EXCLUDED.grade,
+              section = EXCLUDED.section,
+              role = EXCLUDED.role,
+              house = EXCLUDED.house,
+              status = EXCLUDED.status
+          `;
+          restored.members++;
+        }
+      }
+      if (Array.isArray(snapshot.activities)) {
+        for (const a of snapshot.activities) {
+          const id = String(a.id || uuidv4());
+          const cid = String(a.clubId || "").toLowerCase().trim();
+          if (!cid) continue;
+          await txSql`
+            INSERT INTO activities (id, school_id, club_id, data, competency_tags, sewa_hours)
+            VALUES (
+              ${id}, ${schoolId}, ${cid}, ${JSON.stringify(a)}::jsonb,
+              ${JSON.stringify(Array.isArray(a.competencyTags) ? a.competencyTags : [])}::jsonb,
+              ${Number(a.sewaHours || 0)}
+            )
+            ON CONFLICT (id) DO UPDATE SET
+              data = EXCLUDED.data,
+              competency_tags = EXCLUDED.competency_tags,
+              sewa_hours = EXCLUDED.sewa_hours
+            WHERE activities.school_id = ${schoolId}
+          `;
+          restored.activities++;
+        }
+      }
+    });
+    await logAuditEvent({
+      schoolId,
+      actorRole: "admin",
+      actorId,
+      action: "school.backup_restored",
+      targetType: "school_config",
+      targetId: schoolId,
+      metadata: restored,
+      ipAddress
+    });
+    return { restored };
+  }
+};
+
 module.exports = {
   PARAKH_COMPETENCIES,
   PEER_NOMINATION_CATEGORIES,
@@ -4450,6 +4871,7 @@ module.exports = {
   auditLogs,
   security,
   schoolConfig,
+  backup,
   clubs,
   activities,
   settings,

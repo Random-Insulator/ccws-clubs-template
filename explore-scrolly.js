@@ -17,9 +17,26 @@
     science: 'images/science_act1.jpg'
   };
 
+  function getActiveBrandLogo() {
+    const b = window.__ccSchoolBranding || {};
+    return b.logoUrl || b.crestUrl || 'images/favicon.jpg';
+  }
+
+  function isDefaultLogoPhoto(src) {
+    const s = String(src || '').trim().toLowerCase();
+    const bl = getActiveBrandLogo().toLowerCase();
+    return !s || s === 'images/favicon.jpg' || s === '/images/favicon.jpg' || s === bl;
+  }
+
   function getClubPhoto(c) {
     const slug = slugFromClub(c);
-    return PHOTO_OVERRIDE[slug] || c.img || 'images/favicon.jpg';
+    const b = window.__ccSchoolBranding || {};
+    const isCustomTenant = b.schoolId && b.schoolId !== 'ccws' || (b.logoUrl && b.logoUrl !== '/images/favicon.jpg');
+    const raw = PHOTO_OVERRIDE[slug] || c.img || '';
+    if (!raw || (isCustomTenant && (raw === 'images/favicon.jpg' || raw === '/images/favicon.jpg'))) {
+      return getActiveBrandLogo();
+    }
+    return raw;
   }
 
   const CLUB_TLDR = {
@@ -201,6 +218,22 @@
     const yIn = smoothstep(0.44, 0.68, p);
     const yFadeToCarpet = smoothstep(0.76, 1.00, p);
 
+    const _hexToRgb = (hx, fb) => {
+      const m = String(hx || '').replace('#', '').trim();
+      const f = m.length === 3 ? m.split('').map(c => c + c).join('') : m.slice(0, 6);
+      return /^[0-9a-f]{6}$/i.test(f) ? [parseInt(f.slice(0, 2), 16), parseInt(f.slice(2, 4), 16), parseInt(f.slice(4, 6), 16)] : fb;
+    };
+    const _b = window.__ccSchoolBranding || {};
+    const _pri = _hexToRgb(_b.primaryColor, [15, 28, 41]);
+    const _acc = _hexToRgb(_b.accentColor, [139, 29, 44]);
+    const _gld = _hexToRgb(_b.goldColor, [184, 140, 40]);
+    const _grd = _hexToRgb(_b.groundColor, [248, 247, 243]);
+    const _rgba = (rgb, a) => `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${a})`;
+    const _accHex = _b.accentColor || '#8b1d2c';
+    const _priHex = _b.primaryColor || '#0f1c29';
+    const _gldHex = _b.goldColor || '#b88c28';
+    const _grdHex = _b.groundColor || '#f8f7f3';
+
     // ── OBJECT X: Sculpted 3D Faceted Brass/Crimson Astrolabe & Orbiting Satellites ──
     const xVis = 1 - xOut;
     if (xVis > 0.02) {
@@ -230,14 +263,14 @@
         ctx.closePath();
 
         if (f % 3 === 0) {
-          ctx.fillStyle = 'rgba(139, 29, 44, 0.16)';
-          ctx.strokeStyle = 'rgba(139, 29, 44, 0.58)';
+          ctx.fillStyle = _rgba(_acc, 0.16);
+          ctx.strokeStyle = _rgba(_acc, 0.58);
         } else if (f % 3 === 1) {
-          ctx.fillStyle = 'rgba(184, 140, 40, 0.18)';
-          ctx.strokeStyle = 'rgba(184, 140, 40, 0.65)';
+          ctx.fillStyle = _rgba(_gld, 0.18);
+          ctx.strokeStyle = _rgba(_gld, 0.65);
         } else {
-          ctx.fillStyle = 'rgba(15, 28, 41, 0.10)';
-          ctx.strokeStyle = 'rgba(15, 28, 41, 0.38)';
+          ctx.fillStyle = _rgba(_pri, 0.10);
+          ctx.strokeStyle = _rgba(_pri, 0.38);
         }
         ctx.lineWidth = 1.6;
         ctx.fill();
@@ -251,7 +284,7 @@
         ctx.rotate(ring * 0.65 + timeSec * (0.22 - ring * 0.14) + pointer.y * 0.18);
         ctx.beginPath();
         ctx.ellipse(0, 0, r * (1.02 + ring * 0.12), r * (0.38 + ring * 0.14), 0, 0, Math.PI * 2);
-        ctx.strokeStyle = ring === 1 ? 'rgba(139, 29, 44, 0.72)' : 'rgba(15, 28, 41, 0.42)';
+        ctx.strokeStyle = ring === 1 ? _rgba(_acc, 0.72) : _rgba(_pri, 0.42);
         ctx.lineWidth = ring === 1 ? 2.6 : 1.6;
         ctx.stroke();
         ctx.restore();
@@ -264,7 +297,7 @@
         const ry = r * (0.42 + (s % 3) * 0.12);
         const sx = Math.cos(satAng) * rx;
         const sy = Math.sin(satAng) * ry;
-        ctx.fillStyle = s % 2 === 0 ? '#8b1d2c' : '#b88c28';
+        ctx.fillStyle = s % 2 === 0 ? _accHex : _gldHex;
         ctx.beginPath();
         ctx.arc(sx, sy, 6 + (s % 2) * 3, 0, Math.PI * 2);
         ctx.fill();
@@ -273,8 +306,8 @@
         ctx.stroke();
       }
 
-      // 4) Soft center breathing disc so "Cambridge Court World School presents" reads effortlessly
-      ctx.fillStyle = 'rgba(248, 247, 243, 0.72)';
+      // 4) Soft center breathing disc so "<School> presents" reads effortlessly
+      ctx.fillStyle = _rgba(_grd, 0.72);
       ctx.beginPath();
       ctx.ellipse(0, 0, Math.min(r * 0.92, 230), Math.min(r * 0.34, 72), 0, 0, Math.PI * 2);
       ctx.fill();
@@ -287,9 +320,9 @@
     if (carpetReveal > 0.01) {
       const waveAmp = Math.max(ribbonPeak, 0.45);
       const waveCols = [
-        { fill: `rgba(15, 28, 41, ${(0.06 * carpetReveal).toFixed(3)})`, stroke: `rgba(15, 28, 41, ${(0.22 * carpetReveal).toFixed(3)})`, amp: 84, base: 0.66, speed: 0.6 },
-        { fill: `rgba(139, 29, 44, ${(0.09 * carpetReveal).toFixed(3)})`, stroke: `rgba(139, 29, 44, ${(0.38 * carpetReveal).toFixed(3)})`, amp: 108, base: 0.74, speed: 0.85 },
-        { fill: `rgba(184, 140, 40, ${(0.12 * carpetReveal).toFixed(3)})`, stroke: `rgba(184, 140, 40, ${(0.44 * carpetReveal).toFixed(3)})`, amp: 68, base: 0.82, speed: 1.05 }
+        { fill: _rgba(_pri, (0.06 * carpetReveal).toFixed(3)), stroke: _rgba(_pri, (0.22 * carpetReveal).toFixed(3)), amp: 84, base: 0.66, speed: 0.6 },
+        { fill: _rgba(_acc, (0.09 * carpetReveal).toFixed(3)), stroke: _rgba(_acc, (0.38 * carpetReveal).toFixed(3)), amp: 108, base: 0.74, speed: 0.85 },
+        { fill: _rgba(_gld, (0.12 * carpetReveal).toFixed(3)), stroke: _rgba(_gld, (0.44 * carpetReveal).toFixed(3)), amp: 68, base: 0.82, speed: 1.05 }
       ];
 
       waveCols.forEach((w, idx) => {
@@ -328,7 +361,7 @@
       ctx.globalAlpha = yVis;
 
       // Concentric crisp compass halo rings
-      ctx.strokeStyle = 'rgba(15, 28, 41, 0.22)';
+      ctx.strokeStyle = _rgba(_pri, 0.22);
       ctx.lineWidth = 1.5;
       ctx.setLineDash([6, 8]);
       ctx.beginPath();
@@ -350,11 +383,11 @@
         ctx.closePath();
 
         if (b % 2 === 0) {
-          ctx.fillStyle = 'rgba(139, 29, 44, 0.14)';
-          ctx.strokeStyle = 'rgba(139, 29, 44, 0.68)';
+          ctx.fillStyle = _rgba(_acc, 0.14);
+          ctx.strokeStyle = _rgba(_acc, 0.68);
         } else {
-          ctx.fillStyle = 'rgba(184, 140, 40, 0.16)';
-          ctx.strokeStyle = 'rgba(184, 140, 40, 0.72)';
+          ctx.fillStyle = _rgba(_gld, 0.16);
+          ctx.strokeStyle = _rgba(_gld, 0.72);
         }
         ctx.lineWidth = 1.8;
         ctx.fill();
@@ -362,16 +395,16 @@
         ctx.restore();
       }
 
-      // Outer crimson/gold floating jewel nodes
+      // Outer floating jewel nodes
       for (let j = 0; j < 4; j++) {
         const a = (j / 4) * Math.PI * 2 + timeSec * 0.45;
         const jx = Math.cos(a) * radiusY * 1.18;
         const jy = Math.sin(a) * radiusY * 1.18;
-        ctx.fillStyle = j % 2 === 0 ? '#8b1d2c' : '#0f1c29';
+        ctx.fillStyle = j % 2 === 0 ? _accHex : _priHex;
         ctx.beginPath();
         ctx.arc(jx, jy, 6.5, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = '#f8f7f3';
+        ctx.strokeStyle = _grdHex;
         ctx.lineWidth = 2;
         ctx.stroke();
       }
@@ -600,7 +633,9 @@
     d.querySelector('#exDlgBullets').innerHTML = tldr.bullets.map((b) => `<li>${esc(b)}</li>`).join('');
 
     const imgEl = d.querySelector('#exDlgImg');
-    imgEl.src = getClubPhoto(c);
+    const dlgSrc = getClubPhoto(c);
+    imgEl.src = dlgSrc;
+    imgEl.classList.toggle('is-logo-fallback', isDefaultLogoPhoto(dlgSrc));
     imgEl.alt = `${c.name} photograph`;
 
     d.querySelector('#exDlgBestFor').innerHTML = `<strong>Best for:</strong> ${esc(tldr.bestFor)}`;
@@ -650,17 +685,27 @@
       card.style.setProperty('--cc', col);
 
       const escEx = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+      const cardPhoto = getClubPhoto(c);
+      const logoFallbackCls = isDefaultLogoPhoto(cardPhoto) ? ' is-logo-fallback' : '';
+      const errFallback = escEx(getActiveBrandLogo());
       card.innerHTML = `
         <div class="deck-card-head">
           <span class="deck-card-num">${String(idx + 1).padStart(2, '0')}</span>
         </div>
         <div class="deck-card-photo">
-          <img src="${escEx(getClubPhoto(c))}" alt="${escEx(c.name)}" loading="lazy" onerror="this.src='images/favicon.jpg'">
+          <img src="${escEx(cardPhoto)}" alt="${escEx(c.name)}" class="${logoFallbackCls.trim()}" loading="lazy" data-fallback="${errFallback}">
         </div>
         <div class="deck-card-title">${escEx(stripHtml(c.formattedName || c.name))}</div>
         <div class="deck-card-hook">${escEx(hook)}</div>
         <div class="deck-card-cta">Quick Summary &rarr;</div>
       `;
+      const cardImg = card.querySelector('.deck-card-photo img');
+      if (cardImg) {
+        cardImg.addEventListener('error', () => {
+          cardImg.src = getActiveBrandLogo();
+          cardImg.classList.add('is-logo-fallback');
+        }, { once: true });
+      }
 
       card.addEventListener('click', () => openClubDialog(idx));
       card.addEventListener('keydown', (e) => {

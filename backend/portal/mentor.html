@@ -613,8 +613,8 @@
 <body>
   <header class="mt-topbar">
     <a href="/start.html" class="mt-brand-pill" data-trans-color="#1b2a3a" data-trans-label="Returning to Gateway...">
-      <img src="/images/ccws_badge.png" alt="CCWS Crest" />
-      <span class="mt-brand-word">CCWS<span>Clubs</span></span>
+      <img src="/images/ccws_badge.png" alt="School Crest" data-brand-crest />
+      <span class="mt-brand-word"><span data-brand-short-name>CCWS</span><span>Clubs</span></span>
     </a>
   </header>
 
@@ -636,7 +636,7 @@
         </svg>
 
         <div class="mt-seal-core" id="mtSealCore">
-          <img src="/images/ccws_badge.png" alt="" class="mt-seal-crest" />
+          <img src="/images/ccws_badge.png" alt="School Crest" class="mt-seal-crest" data-brand-crest />
           <div class="mt-seal-club" id="mtSealClub">Mentor</div>
           <div class="mt-seal-mentor" id="mtSealMentor">Select society</div>
         </div>
@@ -645,7 +645,7 @@
       <p class="mt-stage-caption">Type your key — light up the <span>brass dial.</span></p>
 
       <svg class="mt-edge-wave" viewBox="0 0 60 900" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M60,0 C8,220 8,680 60,900 L60,0 Z" fill="#f8f7f3" />
+        <path d="M60,0 C8,220 8,680 60,900 L60,0 Z" fill="var(--bg, #f8f7f3)" />
       </svg>
     </section>
 
@@ -662,14 +662,7 @@
           <div class="mt-field">
             <label class="mt-label" for="clubSelect">Your club</label>
             <select id="clubSelect" class="mt-select" name="clubId" required>
-              <option value="" disabled selected>Select your club…</option>
-              <option value="teded" data-club="TedEd" data-mentor="Ms. Shipika">TedEd — Ms. Shipika</option>
-              <option value="robotics" data-club="Robotics" data-mentor="Ms. Manpreet">Robotics — Ms. Manpreet</option>
-              <option value="cookery" data-club="Cookery" data-mentor="Ms. Chandrika">Cookery — Ms. Chandrika</option>
-              <option value="Theatre" data-club="Theatre" data-mentor="Mr. Vikram">Theatre — Mr. Vikram</option>
-              <option value="eco" data-club="Eco" data-mentor="Ms. Chinky &amp; Ms. Swati">Eco — Ms. Chinky &amp; Ms. Swati Mehta</option>
-              <option value="Technocrates" data-club="Science" data-mentor="Ms. Tripti &amp; Ms. Nisha">Science — Ms. Tripti &amp; Ms. Nisha</option>
-              <option value="literary" data-club="Literary" data-mentor="Ms. Shikha Bedi">Literary — Ms. Shikha Bedi</option>
+              <option value="" disabled selected>Loading clubs…</option>
             </select>
           </div>
 
@@ -707,12 +700,17 @@
         </form>
 
         <div class="mt-foot">
-          <span>Cambridge Court World School</span>
+          <span data-brand-school-name>Cambridge Court World School</span>
           <a href="/explore.html" data-trans-color="#1b2a3a" data-trans-label="Exploring Societies...">Back to societies &rarr;</a>
         </div>
       </div>
     </section>
   </main>
+
+  <script type="module">
+    import { applySchoolBranding } from '/js/shared/branding.js';
+    applySchoolBranding();
+  </script>
 
   <script>
     (() => {
@@ -746,6 +744,36 @@
 
       let orbitTilt = 0.25;
       let targetTilt = 0.25;
+
+      // Dynamically load the active school's clubs (100% white-label)
+      (async () => {
+        try {
+          const sp = new URLSearchParams(window.location.search).get('school');
+          const qs = sp ? `?school=${encodeURIComponent(sp)}` : '';
+          const res = await fetch(`/api/clubs${qs}`);
+          const data = res.ok ? await res.json() : [];
+          const list = Array.isArray(data) ? data : (data.clubs || []);
+          clubSelect.innerHTML = '';
+          const ph = document.createElement('option');
+          ph.value = '';
+          ph.disabled = true;
+          ph.selected = true;
+          ph.textContent = list.length ? 'Select your club…' : 'No clubs configured yet';
+          clubSelect.appendChild(ph);
+          list.forEach(c => {
+            const opt = document.createElement('option');
+            const label = (c.formattedName || c.name || c.clubId || '').replace(/<[^>]+>/g, '');
+            const mentor = c.mentorName || '';
+            opt.value = c.clubId || c.id || '';
+            opt.dataset.club = label;
+            opt.dataset.mentor = mentor || 'Faculty Mentor';
+            opt.textContent = mentor && mentor !== 'Faculty Mentor' ? `${label} — ${mentor}` : label;
+            clubSelect.appendChild(opt);
+          });
+        } catch {
+          clubSelect.innerHTML = '<option value="" disabled selected>Could not load clubs</option>';
+        }
+      })();
 
       clubSelect.addEventListener('change', () => {
         const opt = clubSelect.options[clubSelect.selectedIndex];

@@ -1,0 +1,1074 @@
+{
+  "version": 1,
+  "type": "ccws-baseline-backup",
+  "createdAt": "2026-12-28T09:49:31.864Z",
+  "schoolId": "ccws",
+  "schoolConfig": {
+    "schoolId": "ccws",
+    "schoolName": "Cambridge Court World School",
+    "shortName": "CCWS",
+    "tagline": "Co-Curricular Excellence · NEP 2020 & PARAKH Portal",
+    "logoUrl": "/images/favicon.jpg",
+    "crestUrl": "/images/ccws_badge.png",
+    "surfaceColor": "#ffffff",
+    "groundColor": "#f8f7f3",
+    "primaryColor": "#0f1c29",
+    "accentColor": "#8b1d2c",
+    "goldColor": "#b88c28",
+    "customDomain": "",
+    "peerChatEnabled": true,
+    "frameworkLabel": "SEWA",
+    "activeTerm": "2026-27-T1",
+    "venues": [
+      "Auditorium",
+      "Robotics Lab",
+      "Science Lab",
+      "Computer Lab",
+      "AV Room",
+      "Sports Ground",
+      "Library Hall"
+    ],
+    "brand": {
+      "aiName": "CCWS Clubs Advisor",
+      "welcomeHeadline": "Where your road diverges.",
+      "gradeRange": "VI to X"
+    }
+  },
+  "clubs": [
+    {
+      "clubId": "teded",
+      "name": "TedEd",
+      "formattedName": "Ted<em>Ed.</em>",
+      "category": "Speaking",
+      "desc": "Ideas worth spreading. Student-led talks on topics that matter to you — science, society, art, tech, anything.",
+      "color": "#e8504a",
+      "bg": "rgba(232,80,74,0.1)",
+      "border": "rgba(232,80,74,0.2)",
+      "img": "images/teded.jpg",
+      "link": "teded/teded.html",
+      "joinLink": "https://docs.google.com/forms/d/e/1FAIpQLSd3xvyh201gn3BJKcMsP9XizXj8MEzj4VJZh903YDPbuktZMw/viewform",
+      "mentorName": "Ms. Shipika",
+      "day": "Every Monday/Tuesday",
+      "timings": "2:00 – 2:50 PM",
+      "grades": "Grades VIII – X",
+      "order": 1
+    },
+    {
+      "clubId": "robotics",
+      "name": "Robotics",
+      "formattedName": "Robot<em>ics.</em>",
+      "category": "Technology",
+      "desc": "Build, program, and compete with robots. Hands-on microcontrollers, sensor integration, and autonomous machines.",
+      "color": "#2563eb",
+      "bg": "rgba(37,99,235,0.1)",
+      "border": "rgba(37,99,235,0.2)",
+      "img": "images/robotics.jpg",
+      "link": "robotics/robotics.html",
+      "joinLink": "https://docs.google.com/forms/d/e/1FAIpQLSd3xvyh201gn3BJKcMsP9XizXj8MEzj4VJZh903YDPbuktZMw/viewform",
+      "mentorName": "Ms. Manpreet",
+      "day": "Every Monday/Tuesday",
+      "timings": "2:00 – 2:50 PM",
+      "grades": "Grades VIII – X",
+      "order": 2
+    },
+    {
+      "clubId": "cookery",
+      "name": "Cookery",
+      "formattedName": "Cook<em>ery.</em>",
+      "category": "Life Skills",
+      "desc": "Master essential culinary techniques, explore global flavors, and learn fireless gourmet cooking and nutritional balance.",
+      "color": "#df4615",
+      "bg": "rgba(223,70,21,0.1)",
+      "border": "rgba(223,70,21,0.2)",
+      "img": "images/cookery.jpg",
+      "link": "cookery/cookery.html",
+      "joinLink": "https://docs.google.com/forms/d/e/1FAIpQLSd3xvyh201gn3BJKcMsP9XizXj8MEzj4VJZh903YDPbuktZMw/viewform",
+      "mentorName": "Ms. Chandrika",
+      "day": "Every Monday/Tuesday",
+      "timings": "2:00 – 2:50 PM",
+      "grades": "Grades VIII – X",
+      "order": 3
+    },
+    {
+      "clubId": "theatre",
+      "name": "Theatre",
+      "formattedName": "Thea<em>tre.</em>",
+      "category": "Arts",
+      "desc": "Dramatic storytelling, stage direction, character embodiment, and live theatrical productions on the school stage.",
+      "color": "#d946b0",
+      "bg": "rgba(217,70,176,0.1)",
+      "border": "rgba(217,70,176,0.2)",
+      "img": "images/Theatre.jpg",
+      "link": "drama/drama.html",
+      "joinLink": "https://docs.google.com/forms/d/e/1FAIpQLSd3xvyh201gn3BJKcMsP9XizXj8MEzj4VJZh903YDPbuktZMw/viewform",
+      "mentorName": "Mr. Vikram",
+      "day": "Every Monday/Tuesday",
+      "timings": "2:00 – 2:50 PM",
+      "grades": "Grades VIII – X",
+      "order": 4
+    },
+    {
+      "clubId": "eco",
+      "name": "Eco",
+      "formattedName": "Eco<em>.</em>",
+      "category": "Environment",
+      "desc": "Campus sustainability projects, circular upcycling, vertical gardening, and direct climate action campaigns.",
+      "color": "#16a34a",
+      "bg": "rgba(22,163,74,0.1)",
+      "border": "rgba(22,163,74,0.2)",
+      "img": "images/eco.jpg",
+      "link": "eco/eco.html",
+      "joinLink": "https://docs.google.com/forms/d/e/1FAIpQLSd3xvyh201gn3BJKcMsP9XizXj8MEzj4VJZh903YDPbuktZMw/viewform",
+      "mentorName": "Ms. Chinky",
+      "day": "Every Monday/Tuesday",
+      "timings": "2:00 – 2:50 PM",
+      "grades": "Grades VIII – X",
+      "order": 5
+    },
+    {
+      "clubId": "technocrates",
+      "name": "Science",
+      "formattedName": "Sci<em>ence.</em>",
+      "category": "Science",
+      "desc": "Hands-on empirical experimentation, physics apparatus testing, plant cell microscopy, and natural law discovery.",
+      "color": "#0284c7",
+      "bg": "rgba(2,132,199,0.1)",
+      "border": "rgba(2,132,199,0.2)",
+      "img": "images/Technocrates.jpg",
+      "link": "technogrades/technogrades.html",
+      "joinLink": "https://docs.google.com/forms/d/e/1FAIpQLSd3xvyh201gn3BJKcMsP9XizXj8MEzj4VJZh903YDPbuktZMw/viewform",
+      "mentorName": "Ms. Tripti",
+      "day": "Every Monday/Tuesday",
+      "timings": "2:00 – 2:50 PM",
+      "grades": "Grades VIII – X",
+      "order": 6
+    },
+    {
+      "clubId": "literary",
+      "name": "Literary",
+      "formattedName": "Liter<em>ary.</em>",
+      "category": "Arts",
+      "desc": "Sanctuary for passionate readers and creative writers. Classical book salons, chapter analyses, and literary critique.",
+      "color": "#b45309",
+      "bg": "rgba(180,83,9,0.1)",
+      "border": "rgba(180,83,9,0.2)",
+      "img": "images/literary.jpg",
+      "link": "literary/literary.html",
+      "joinLink": "https://docs.google.com/forms/d/e/1FAIpQLSd3xvyh201gn3BJKcMsP9XizXj8MEzj4VJZh903YDPbuktZMw/viewform",
+      "mentorName": "Ms. Shikha Bedi",
+      "day": "Every Monday/Tuesday",
+      "timings": "2:00 – 2:50 PM",
+      "grades": "Grades VIII – X",
+      "order": 7
+    }
+  ],
+  "mentors": [
+    {
+      "clubId": "teded",
+      "name": "TedEd",
+      "mentorName": "Ms. Shipika (Grades 8-10)"
+    },
+    {
+      "clubId": "cybersonic",
+      "name": "Cybersonic",
+      "mentorName": "Ms. Richa"
+    },
+    {
+      "clubId": "robotics",
+      "name": "Robotics",
+      "mentorName": "Ms. Manpreet (Grades 8-10)"
+    },
+    {
+      "clubId": "cookery",
+      "name": "Cookery",
+      "mentorName": "Ms. Chandrika (Grades 8-10)"
+    },
+    {
+      "clubId": "quizzarders",
+      "name": "Quizzaders",
+      "mentorName": "Ms. Akanksha (Grades 8-10)"
+    },
+    {
+      "clubId": "finance",
+      "name": "Finance",
+      "mentorName": "Ms. Bhawana (Gr 8) & Ms. Ekta (Gr 9-10)"
+    },
+    {
+      "clubId": "Theatre",
+      "name": "Theatre",
+      "mentorName": "Mr. Vikram (Grades 1st-12th)"
+    },
+    {
+      "clubId": "eco",
+      "name": "Eco",
+      "mentorName": "Ms. Chinky (Gr 8) & Ms. Swati Mehta (Gr 9-10)"
+    },
+    {
+      "clubId": "Technocrates",
+      "name": "Technocrates",
+      "mentorName": "Ms. Tripti (Gr 8) & Ms. Nisha (Gr 9-10)"
+    },
+    {
+      "clubId": "debate",
+      "name": "Debate",
+      "mentorName": "Dr. Meenakshi"
+    },
+    {
+      "clubId": "literary",
+      "name": "Literary",
+      "mentorName": "Ms. Shikha Bedi (Grades 8-10)"
+    }
+  ],
+  "members": [
+    {
+      "clubId": "robotics",
+      "enrollmentNo": "202220231924",
+      "role": "president",
+      "name": "Aarav Joshi",
+      "grade": "IX",
+      "section": "A"
+    },
+    {
+      "clubId": "robotics",
+      "enrollmentNo": "202320242386",
+      "role": "vice_president",
+      "name": "Ananya Mehta",
+      "grade": "X",
+      "section": "C"
+    },
+    {
+      "clubId": "robotics",
+      "enrollmentNo": "202420250588",
+      "role": "member",
+      "name": "Vivaan Tandon",
+      "grade": "VIII",
+      "section": "A"
+    },
+    {
+      "clubId": "robotics",
+      "enrollmentNo": "202520269295",
+      "role": "member",
+      "name": "Diya Saxena",
+      "grade": "IX",
+      "section": "C"
+    },
+    {
+      "clubId": "robotics",
+      "enrollmentNo": "202620279754",
+      "role": "member",
+      "name": "Kabir Nanda",
+      "grade": "X",
+      "section": "A"
+    },
+    {
+      "clubId": "robotics",
+      "enrollmentNo": "202220235674",
+      "role": "member",
+      "name": "Ishita Tiwari",
+      "grade": "VIII",
+      "section": "C"
+    },
+    {
+      "clubId": "robotics",
+      "enrollmentNo": "202320241774",
+      "role": "member",
+      "name": "Reyansh Rastogi",
+      "grade": "IX",
+      "section": "A"
+    },
+    {
+      "clubId": "teded",
+      "enrollmentNo": "202320245735",
+      "role": "president",
+      "name": "Sanya Verma",
+      "grade": "X",
+      "section": "C"
+    },
+    {
+      "clubId": "teded",
+      "enrollmentNo": "202420256301",
+      "role": "vice_president",
+      "name": "Aditya Kapoor",
+      "grade": "VIII",
+      "section": "A"
+    },
+    {
+      "clubId": "teded",
+      "enrollmentNo": "202520261239",
+      "role": "member",
+      "name": "Kiara Arora",
+      "grade": "IX",
+      "section": "C"
+    },
+    {
+      "clubId": "teded",
+      "enrollmentNo": "202620273914",
+      "role": "member",
+      "name": "Arjun Bansal",
+      "grade": "X",
+      "section": "A"
+    },
+    {
+      "clubId": "teded",
+      "enrollmentNo": "202220236077",
+      "role": "member",
+      "name": "Myra Bhatia",
+      "grade": "VIII",
+      "section": "C"
+    },
+    {
+      "clubId": "teded",
+      "enrollmentNo": "202320244474",
+      "role": "member",
+      "name": "Rohan Chopra",
+      "grade": "IX",
+      "section": "A"
+    },
+    {
+      "clubId": "teded",
+      "enrollmentNo": "202420257673",
+      "role": "member",
+      "name": "Riddhi Sood",
+      "grade": "X",
+      "section": "C"
+    },
+    {
+      "clubId": "cookery",
+      "enrollmentNo": "202420251016",
+      "role": "president",
+      "name": "Atharv Dubey",
+      "grade": "VIII",
+      "section": "A"
+    },
+    {
+      "clubId": "cookery",
+      "enrollmentNo": "202520264486",
+      "role": "vice_president",
+      "name": "Tanvi Sharma",
+      "grade": "IX",
+      "section": "C"
+    },
+    {
+      "clubId": "cookery",
+      "enrollmentNo": "202620278279",
+      "role": "member",
+      "name": "Yash Gupta",
+      "grade": "X",
+      "section": "A"
+    },
+    {
+      "clubId": "cookery",
+      "enrollmentNo": "202220232387",
+      "role": "member",
+      "name": "Navya Khanna",
+      "grade": "VIII",
+      "section": "C"
+    },
+    {
+      "clubId": "cookery",
+      "enrollmentNo": "202320246030",
+      "role": "member",
+      "name": "Dev Sethi",
+      "grade": "IX",
+      "section": "A"
+    },
+    {
+      "clubId": "cookery",
+      "enrollmentNo": "202420250871",
+      "role": "member",
+      "name": "Meher Chauhan",
+      "grade": "X",
+      "section": "C"
+    },
+    {
+      "clubId": "cookery",
+      "enrollmentNo": "202520269871",
+      "role": "member",
+      "name": "Pranav Agarwal",
+      "grade": "VIII",
+      "section": "A"
+    },
+    {
+      "clubId": "theatre",
+      "enrollmentNo": "202520268769",
+      "role": "president",
+      "name": "Niharika Kohli",
+      "grade": "IX",
+      "section": "C"
+    },
+    {
+      "clubId": "theatre",
+      "enrollmentNo": "202620275673",
+      "role": "vice_president",
+      "name": "Karan Mishra",
+      "grade": "X",
+      "section": "A"
+    },
+    {
+      "clubId": "theatre",
+      "enrollmentNo": "202220237533",
+      "role": "member",
+      "name": "Pari Mittal",
+      "grade": "VIII",
+      "section": "C"
+    },
+    {
+      "clubId": "theatre",
+      "enrollmentNo": "202320244989",
+      "role": "member",
+      "name": "Shaurya Malhotra",
+      "grade": "IX",
+      "section": "A"
+    },
+    {
+      "clubId": "theatre",
+      "enrollmentNo": "202420258937",
+      "role": "member",
+      "name": "Avni Joshi",
+      "grade": "X",
+      "section": "C"
+    },
+    {
+      "clubId": "theatre",
+      "enrollmentNo": "202520261932",
+      "role": "member",
+      "name": "Siddharth Mehta",
+      "grade": "VIII",
+      "section": "A"
+    },
+    {
+      "clubId": "theatre",
+      "enrollmentNo": "202620274046",
+      "role": "member",
+      "name": "Kritika Tandon",
+      "grade": "IX",
+      "section": "C"
+    },
+    {
+      "clubId": "eco",
+      "enrollmentNo": "202620278827",
+      "role": "president",
+      "name": "Harsh Saxena",
+      "grade": "X",
+      "section": "A"
+    },
+    {
+      "clubId": "eco",
+      "enrollmentNo": "202220234442",
+      "role": "vice_president",
+      "name": "Gauri Nanda",
+      "grade": "VIII",
+      "section": "C"
+    },
+    {
+      "clubId": "eco",
+      "enrollmentNo": "202320246637",
+      "role": "member",
+      "name": "Manav Tiwari",
+      "grade": "IX",
+      "section": "A"
+    },
+    {
+      "clubId": "eco",
+      "enrollmentNo": "202420254161",
+      "role": "member",
+      "name": "Aanya Rastogi",
+      "grade": "X",
+      "section": "C"
+    },
+    {
+      "clubId": "eco",
+      "enrollmentNo": "202520269738",
+      "role": "member",
+      "name": "Nikhil Verma",
+      "grade": "VIII",
+      "section": "A"
+    },
+    {
+      "clubId": "eco",
+      "enrollmentNo": "202620271064",
+      "role": "member",
+      "name": "Aditi Kapoor",
+      "grade": "IX",
+      "section": "C"
+    },
+    {
+      "clubId": "eco",
+      "enrollmentNo": "202220231260",
+      "role": "member",
+      "name": "Lakshay Arora",
+      "grade": "X",
+      "section": "A"
+    },
+    {
+      "clubId": "technocrates",
+      "enrollmentNo": "202220238934",
+      "role": "president",
+      "name": "Shreya Bansal",
+      "grade": "VIII",
+      "section": "C"
+    },
+    {
+      "clubId": "technocrates",
+      "enrollmentNo": "202320246769",
+      "role": "vice_president",
+      "name": "Utkarsh Bhatia",
+      "grade": "IX",
+      "section": "A"
+    },
+    {
+      "clubId": "technocrates",
+      "enrollmentNo": "202420255904",
+      "role": "member",
+      "name": "Bhavya Chopra",
+      "grade": "X",
+      "section": "C"
+    },
+    {
+      "clubId": "technocrates",
+      "enrollmentNo": "202520261712",
+      "role": "member",
+      "name": "Dhruv Sood",
+      "grade": "VIII",
+      "section": "A"
+    },
+    {
+      "clubId": "technocrates",
+      "enrollmentNo": "202620274173",
+      "role": "member",
+      "name": "Khushi Dubey",
+      "grade": "IX",
+      "section": "C"
+    },
+    {
+      "clubId": "technocrates",
+      "enrollmentNo": "202220237012",
+      "role": "member",
+      "name": "Parth Sharma",
+      "grade": "X",
+      "section": "A"
+    },
+    {
+      "clubId": "technocrates",
+      "enrollmentNo": "202320241335",
+      "role": "member",
+      "name": "Ira Gupta",
+      "grade": "VIII",
+      "section": "C"
+    },
+    {
+      "clubId": "literary",
+      "enrollmentNo": "202320241628",
+      "role": "president",
+      "name": "Tushar Khanna",
+      "grade": "IX",
+      "section": "A"
+    },
+    {
+      "clubId": "literary",
+      "enrollmentNo": "202420257986",
+      "role": "vice_president",
+      "name": "Vanshika Sethi",
+      "grade": "X",
+      "section": "C"
+    },
+    {
+      "clubId": "literary",
+      "enrollmentNo": "202520266309",
+      "role": "member",
+      "name": "Ritvik Chauhan",
+      "grade": "VIII",
+      "section": "A"
+    },
+    {
+      "clubId": "literary",
+      "enrollmentNo": "202620274773",
+      "role": "member",
+      "name": "Sakshi Agarwal",
+      "grade": "IX",
+      "section": "C"
+    },
+    {
+      "clubId": "literary",
+      "enrollmentNo": "202220234961",
+      "role": "member",
+      "name": "Ansh Kohli",
+      "grade": "X",
+      "section": "A"
+    },
+    {
+      "clubId": "literary",
+      "enrollmentNo": "202320241036",
+      "role": "member",
+      "name": "Muskan Mishra",
+      "grade": "VIII",
+      "section": "C"
+    },
+    {
+      "clubId": "literary",
+      "enrollmentNo": "202420258420",
+      "role": "member",
+      "name": "Kartik Mittal",
+      "grade": "IX",
+      "section": "A"
+    }
+  ],
+  "activities": [
+    {
+      "_id": "69cbcb2f02493e22fc888723",
+      "id": "30e5cf03-759b-44e6-b390-9f930fa57f56",
+      "clubId": "cookery",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1774956873/cambridge_clubs/cookery/1774686808922-5f622d23-6b26-4320-bfad-e8c52be53bcd.jpg",
+      "title": "Nutrition Month",
+      "date": "2025-12-01",
+      "tag": "Activity",
+      "desc": "The Members of the club had a nutrition month, where they made a lot of dishes which were very healthy",
+      "approved": true,
+      "uploadedAt": "2026-03-28T08:33:28.925Z",
+      "approvedAt": "2026-03-28T08:33:59.588Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cbcb2f02493e22fc888724",
+      "id": "6304abe6-1e9b-48a8-9c8c-0cbe293bebca",
+      "clubId": "cookery",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1774956874/cambridge_clubs/cookery/1774730759504-2d9c0a61-737e-4375-a3a1-b81bab95f724.jpg",
+      "title": "Learning the art of plating",
+      "date": "2025-08-11",
+      "tag": "Workshop",
+      "desc": "The members of the club learned how to present the food that they made with the best manner because first impression is everything",
+      "approved": true,
+      "uploadedAt": "2026-03-28T20:45:59.507Z",
+      "approvedAt": "2026-03-28T20:46:33.042Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cbcb2f02493e22fc888725",
+      "id": "0d695fc6-b20d-4198-abb9-01dcb2a3aee1",
+      "clubId": "cookery",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1774956876/cambridge_clubs/cookery/1774730953438-2b9dcfdd-9263-463e-ac12-9aba2a725817.jpg",
+      "title": "Making Fireless dishes",
+      "date": "2025-07-28",
+      "tag": "Cook",
+      "desc": "The club members learned that making food doesn't always need fire.",
+      "approved": true,
+      "uploadedAt": "2026-03-28T20:49:13.440Z",
+      "approvedAt": "2026-03-28T20:49:28.584Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cbcb2f02493e22fc888726",
+      "id": "513bc995-45eb-4dfb-aff2-e48ea5af2dc6",
+      "clubId": "eco",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1774956878/cambridge_clubs/eco/1774857769414-babda69e-cc4c-4574-b718-373c3acb0370.jpg",
+      "title": "Making sustainable bags",
+      "date": "2025-06-23",
+      "tag": "Activity",
+      "desc": "The memebers of eco club made sustainable bags out of cloth to combat the growing polution cased by single use plastic bags",
+      "approved": true,
+      "uploadedAt": "2026-03-30T08:02:49.416Z",
+      "approvedAt": "2026-03-30T08:04:10.397Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cbcb2f02493e22fc888727",
+      "id": "801c5d7d-6bdf-4c65-b172-65caa864959f",
+      "clubId": "eco",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1774956879/cambridge_clubs/eco/1774858182447-ac6a73b2-22a0-400f-af88-049fe9069221.jpg",
+      "title": "Making sustainable and beautiful pen holders",
+      "date": "2025-09-11",
+      "tag": "Project",
+      "desc": "The menmbers of Eco Club made sustainble and beautiful pen holders for students chasing astheticness and sustainablity",
+      "approved": true,
+      "uploadedAt": "2026-03-30T08:09:42.448Z",
+      "approvedAt": "2026-03-30T08:09:50.794Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cbcb2f02493e22fc888728",
+      "id": "e57dd7d0-cc89-4cf3-9999-b50c71ac325d",
+      "clubId": "eco",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1774956880/cambridge_clubs/eco/1774858403025-368edf60-bffe-44d4-bb00-99756818de3d.jpg",
+      "title": "Discussion and project of saving the Earth",
+      "date": "2025-11-24",
+      "tag": "Talk",
+      "desc": "The members of Eco club made posters on the ways we ccan save the Earth and had a discussion on it",
+      "approved": true,
+      "uploadedAt": "2026-03-30T08:13:23.026Z",
+      "approvedAt": "2026-03-30T08:13:27.403Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cbcb2f02493e22fc888729",
+      "id": "9e7f83d4-5437-4d5e-a45e-ff6002078960",
+      "clubId": "Theatre",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1774956882/cambridge_clubs/Theatre/1774907499719-e1f64577-ec85-47a8-8495-650c4e8b1e56.jpg",
+      "title": "Tragic Act in inter-school competiton",
+      "date": "2025-09-20",
+      "tag": "Competition",
+      "desc": "The members of Theatre club went to another school to present their tragic and thought-provoking act",
+      "approved": true,
+      "uploadedAt": "2026-03-30T21:51:39.721Z",
+      "approvedAt": "2026-03-30T21:57:38.732Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cbcb2f02493e22fc88872a",
+      "id": "d5bbf255-6e6f-4547-84b0-4acbc3938e37",
+      "clubId": "Theatre",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1774956883/cambridge_clubs/Theatre/1774907638771-4e8743bc-5629-4b8e-82f4-0fa16e573ac9.jpg",
+      "title": "Hindu story retold with an act",
+      "date": "2025-11-15",
+      "tag": "Performance",
+      "desc": "The members of Theatre club presented an act showing a classic story in Hinduism in front of other students",
+      "approved": true,
+      "uploadedAt": "2026-03-30T21:53:58.772Z",
+      "approvedAt": "2026-03-30T21:57:37.976Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cbcb2f02493e22fc88872b",
+      "id": "997d51b3-3ce8-45ef-8c9b-6a7d8bb86143",
+      "clubId": "Theatre",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1774956884/cambridge_clubs/Theatre/1774907814275-19c6145f-a056-47b4-996f-269402b9fa7c.jpg",
+      "title": "Member winning an award for his great perfomance",
+      "date": "2025-09-19",
+      "tag": "Competition",
+      "desc": "A member of Theatre club went to a prestigious acting competition and showed his skills and got an award for his performance by the organizers",
+      "approved": true,
+      "uploadedAt": "2026-03-30T21:56:54.276Z",
+      "approvedAt": "2026-03-30T21:57:36.837Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cbcb2f02493e22fc88872c",
+      "id": "466f8caf-b006-41d0-a107-c4b258cbf5c8",
+      "clubId": "teded",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1774956885/cambridge_clubs/teded/1774909225283-0f255c8e-12f3-4a9c-ab47-5ee968ec1b04.jpg",
+      "title": "The Idea Lab: Peer Pitch & Review Session",
+      "date": "2025-06-02",
+      "tag": "Talk",
+      "desc": "Members of the TED-Ed Club actively listen and provide critical feedback as a peer pitches their \"Idea Worth Spreading\" to refine its impact before the final script.",
+      "approved": true,
+      "uploadedAt": "2026-03-30T22:20:25.283Z",
+      "approvedAt": "2026-03-30T22:26:09.783Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cbcb2f02493e22fc88872d",
+      "id": "af0c080c-2e6d-42f6-994a-4c2f8bad6a64",
+      "clubId": "teded",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1774956886/cambridge_clubs/teded/1774909356324-8e97bd4e-1daf-4336-a830-cd53fb522e97.jpg",
+      "title": "Debate on global issues",
+      "date": "2025-12-26",
+      "tag": "Competition",
+      "desc": "The members of Ted-Ed club had a friendly debate competition on the topic of standardization of education across the globe.",
+      "approved": true,
+      "uploadedAt": "2026-03-30T22:22:36.326Z",
+      "approvedAt": "2026-03-30T22:26:08.759Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cbcb2f02493e22fc88872e",
+      "id": "f1cdb5ed-4a3f-487b-9630-2c502d963d35",
+      "clubId": "teded",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1774956887/cambridge_clubs/teded/1774909555532-2ba803bc-9885-413d-84a7-0d634e216010.jpg",
+      "title": "Taking tips about Story telling from the mentor",
+      "date": "2025-04-14",
+      "tag": "Talk",
+      "desc": "The members of Ted-Ed club had a massive discussion with their mentor about the best ways to deliver a story before a competition",
+      "approved": true,
+      "uploadedAt": "2026-03-30T22:25:55.534Z",
+      "approvedAt": "2026-03-30T22:26:08.066Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cbcb2f02493e22fc88872f",
+      "id": "bbd47129-2a73-4c2f-9392-2152f8a1f9af",
+      "clubId": "Technocrates",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1774956889/cambridge_clubs/Technocrates/1774918845459-519d473c-743c-4445-b564-668c031bfda2.jpg",
+      "title": "The Sink or Float Experiment",
+      "date": "2026-03-30",
+      "tag": "Activity",
+      "desc": "Members of the Technogrades Club demonstrated the properties of buoyancy by testing various materials in water and explaining the science behind density to their peers.",
+      "approved": true,
+      "uploadedAt": "2026-03-31T01:00:45.461Z",
+      "approvedAt": "2026-03-31T01:03:55.922Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cbcb2f02493e22fc888730",
+      "id": "6e64a0b0-bfbc-4467-9744-f6aa53181776",
+      "clubId": "Technocrates",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1774956890/cambridge_clubs/Technocrates/1774918925598-13ed91f6-d4b1-45dd-93fa-9babd86d0733.jpg",
+      "title": "Exploring the Science of Osmosis",
+      "date": "2026-03-31",
+      "tag": "Project",
+      "desc": "Exploring the Science of OsmosisMembers of the Technocrats Club delivered a presentation on the process of osmosis, using diagrams and experimental data to explain how water molecules move through biological membranes.",
+      "approved": true,
+      "uploadedAt": "2026-03-31T01:02:05.600Z",
+      "approvedAt": "2026-03-31T01:03:57.016Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cbcb2f02493e22fc888731",
+      "id": "68e08567-3bfe-41f3-a8c9-084594f5ac83",
+      "clubId": "Technocrates",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1774956891/cambridge_clubs/Technocrates/1774919007113-827c018b-4216-42db-856f-258fe1508af3.jpg",
+      "title": "Mechanics on Wheel Photogame",
+      "date": "2025-11-17",
+      "tag": "Talk",
+      "desc": "Members of the club organized an interactive exhibit featuring mechanical models and digital displays to demonstrate the principles of automotive engineering and physics through a gamified learning experience.",
+      "approved": true,
+      "uploadedAt": "2026-03-31T01:03:27.115Z",
+      "approvedAt": "2026-03-31T01:03:59.130Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cbcb2f02493e22fc888733",
+      "id": "af39d15e-68b3-4541-8ef4-f471c10de415",
+      "clubId": "robotics",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1774959851/cambridge_clubs/robotics/e5ow7txlfqrjhm9gvxmw.jpg",
+      "title": "Automated Infrastructure Model",
+      "date": "2025-11-17",
+      "tag": "Project",
+      "desc": "The members of the Robotics Club designed and engineered a functional \"Automatic Toll Gate\" prototype to demonstrate how sensor-based automation can streamline traffic flow and modernize transit infrastructure.",
+      "approved": true,
+      "uploadedAt": "2026-03-31T12:24:12.248Z",
+      "approvedAt": "2026-03-31T12:27:10.475Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cbcb2f02493e22fc888734",
+      "id": "3f89b1df-3d33-4014-8856-77b1b36247b6",
+      "clubId": "robotics",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1774960040/cambridge_clubs/robotics/vh0kuuvwmczh1o0to448.jpg",
+      "title": "Hands-on Robotics and Coding",
+      "date": "2026-03-31",
+      "tag": "Activity",
+      "desc": "The members of the Robotics Club engaged in a dynamic, hands-on workshop, working together with their mentor to build and program a robotic component. This session focused on integrating physical engineering with core programming logic, helping students move from theory to actual implementation.",
+      "approved": true,
+      "uploadedAt": "2026-03-31T12:27:21.088Z",
+      "approvedAt": "2026-03-31T12:27:28.148Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cbcb2f02493e22fc888735",
+      "id": "d21aa395-5cc3-449d-bfcc-067b505e4478",
+      "clubId": "robotics",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1774960256/cambridge_clubs/robotics/qzou015h9bdmn7xgucpm.jpg",
+      "title": "Radar System Development",
+      "date": "2025-12-30",
+      "tag": "Project",
+      "desc": "The members of the Robotics Club applied their engineering and programming knowledge to develop a real-time \"Sonar Radar System.\" Students constructed the hardware using sensor technology and designed a dynamic software interface to detect object positions, demonstrating practical applications of detection systems.",
+      "approved": true,
+      "uploadedAt": "2026-03-31T12:30:57.206Z",
+      "approvedAt": "2026-03-31T12:31:00.441Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cda6fc15349879870ab6b2",
+      "id": "bvj774mw6",
+      "clubId": "cybersonic",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1775085307/cambridge_clubs/cybersonic/kvgxoj6qnukyxkcfaxt8.jpg",
+      "title": "Python Screensaver Development",
+      "date": "2026-04-01",
+      "tag": "Activity",
+      "desc": "Students learn how to build a dynamic, colorful screensaver using Python's math and turtle modules.",
+      "approved": true,
+      "uploadedAt": "2026-04-01T23:15:08.238Z",
+      "approvedAt": "2026-04-01T23:15:08.238Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cda6fd15349879870ab6b4",
+      "id": "4s818149w",
+      "clubId": "cybersonic",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1775085308/cambridge_clubs/cybersonic/fuu5stzeidvgrdafk9ev.jpg",
+      "title": "Gen AI & Future Tech",
+      "date": "2026-04-01",
+      "tag": "Activity",
+      "desc": "A deep dive into how Generative AI works, with students discussing its impact on the future of software development.",
+      "approved": true,
+      "uploadedAt": "2026-04-01T23:15:09.108Z",
+      "approvedAt": "2026-04-01T23:15:09.108Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cda6fe15349879870ab6b6",
+      "id": "6z6m7vfbq",
+      "clubId": "cybersonic",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1775085309/cambridge_clubs/cybersonic/onrgs2czacfmntx5f0jg.jpg",
+      "title": "AI Chatbot Workshop",
+      "date": "2026-04-01",
+      "tag": "Activity",
+      "desc": "A hands-on session where students build their own AI-powered chatbot using modern NLP frameworks.",
+      "approved": true,
+      "uploadedAt": "2026-04-01T23:15:10.261Z",
+      "approvedAt": "2026-04-01T23:15:10.261Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cda6ff15349879870ab6b8",
+      "id": "9yvl8xp0v",
+      "clubId": "quizzaders",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1775085310/cambridge_clubs/quizzaders/ygs7ijjmfqexd64e6vpn.jpg",
+      "title": "Intra-School Quiz Championship",
+      "date": "2026-04-01",
+      "tag": "Activity",
+      "desc": "A fierce competition between grades testing general knowledge on global events and technology.",
+      "approved": true,
+      "uploadedAt": "2026-04-01T23:15:11.324Z",
+      "approvedAt": "2026-04-01T23:15:11.324Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cda70015349879870ab6ba",
+      "id": "b3jv2x58a",
+      "clubId": "quizzaders",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1775085311/cambridge_clubs/quizzaders/m1tbkyv86xfsasagxyoh.jpg",
+      "title": "Indian Heritage Quiz",
+      "date": "2026-04-01",
+      "tag": "Activity",
+      "desc": "Exploring the rich history and culture of India through an interactive multimedia quiz session.",
+      "approved": true,
+      "uploadedAt": "2026-04-01T23:15:12.489Z",
+      "approvedAt": "2026-04-01T23:15:12.489Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cda70115349879870ab6bc",
+      "id": "bmt598rro",
+      "clubId": "quizzaders",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1775085312/cambridge_clubs/quizzaders/zro9htf6fuuqdsqubag3.jpg",
+      "title": "Geography & Mapping Contest",
+      "date": "2026-04-01",
+      "tag": "Activity",
+      "desc": "Students identifying world capitals and geographical landmarks in a fast-paced map challenge.",
+      "approved": true,
+      "uploadedAt": "2026-04-01T23:15:13.385Z",
+      "approvedAt": "2026-04-01T23:15:13.385Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cda70215349879870ab6be",
+      "id": "pkfzkkz3x",
+      "clubId": "finance",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1775085313/cambridge_clubs/finance/syvim5ws7csz5umfdmu6.jpg",
+      "title": "Stock Market Simulation",
+      "date": "2026-04-01",
+      "tag": "Activity",
+      "desc": "Learning the basics of trading and investment by managing a virtual portfolio in real-time.",
+      "approved": true,
+      "uploadedAt": "2026-04-01T23:15:14.383Z",
+      "approvedAt": "2026-04-01T23:15:14.383Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cda70315349879870ab6c0",
+      "id": "61k568y9m",
+      "clubId": "finance",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1775085314/cambridge_clubs/finance/att2vuwgu4ip6h0e08pw.jpg",
+      "title": "Personal Budgeting Workshop",
+      "date": "2026-04-01",
+      "tag": "Activity",
+      "desc": "High schoolers learning to manage their future allowances and the power of compound interest.",
+      "approved": true,
+      "uploadedAt": "2026-04-01T23:15:15.292Z",
+      "approvedAt": "2026-04-01T23:15:15.292Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cda70415349879870ab6c2",
+      "id": "o08yxtje4",
+      "clubId": "finance",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1775085315/cambridge_clubs/finance/voiwgmsqj3dkw6vqqn3n.jpg",
+      "title": "The Future of Digital Finance",
+      "date": "2026-04-01",
+      "tag": "Activity",
+      "desc": "Discussing blockchain, cryptocurrency, and how digital wallets are changing the global economy.",
+      "approved": true,
+      "uploadedAt": "2026-04-01T23:15:16.180Z",
+      "approvedAt": "2026-04-01T23:15:16.180Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cda70515349879870ab6c4",
+      "id": "x1n57urt9",
+      "clubId": "debate",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1775085316/cambridge_clubs/debate/zjdqrtya80ghmidhjfpz.jpg",
+      "title": "Formal School Debate",
+      "date": "2026-04-01",
+      "tag": "Activity",
+      "desc": "Students at the CCWS podium debating critical social issues in front of their peers.",
+      "approved": true,
+      "uploadedAt": "2026-04-01T23:15:17.037Z",
+      "approvedAt": "2026-04-01T23:15:17.037Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cda70615349879870ab6c6",
+      "id": "ruykk6fgq",
+      "clubId": "debate",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1775085317/cambridge_clubs/debate/osrtyq140qmq2kvqxqa3.jpg",
+      "title": "Roundtable Discussion",
+      "date": "2026-04-01",
+      "tag": "Activity",
+      "desc": "Collaborative debate workshop led by an Indian mentor to refine research skills and strategy.",
+      "approved": true,
+      "uploadedAt": "2026-04-01T23:15:18.061Z",
+      "approvedAt": "2026-04-01T23:15:18.061Z",
+      "__v": 0
+    },
+    {
+      "_id": "69cda70715349879870ab6c8",
+      "id": "7wglmd19j",
+      "clubId": "debate",
+      "img": "https://res.cloudinary.com/dynno0f9q/image/upload/v1775085318/cambridge_clubs/debate/k7vbddutkw5lgbkshciy.jpg",
+      "title": "Script Writing Session",
+      "date": "2026-04-01",
+      "tag": "Activity",
+      "desc": "Detailed drafting of constructive arguments and rebuttals for an upcoming inter-school competition.",
+      "approved": true,
+      "uploadedAt": "2026-04-01T23:15:19.089Z",
+      "approvedAt": "2026-04-01T23:15:19.089Z",
+      "__v": 0
+    },
+    {
+      "id": "lit-act-001",
+      "clubId": "literary",
+      "img": "/images/literary1.jpg",
+      "title": "Classic Literature & Book Circle",
+      "date": "2026-04-10",
+      "tag": "Discussion",
+      "desc": "Members gathered for an in-depth book discussion analyzing thematic structure, narrative perspective, and symbolism in classic 19th and 20th-century novels under the guidance of Ms. Shikha Bedi.",
+      "approved": true,
+      "uploadedAt": "2026-04-10T10:00:00.000Z",
+      "approvedAt": "2026-04-10T10:00:00.000Z"
+    },
+    {
+      "id": "lit-act-002",
+      "clubId": "literary",
+      "img": "/images/literary2.jpg",
+      "title": "Contemporary Fiction & Chapter Review",
+      "date": "2026-04-05",
+      "tag": "Reading",
+      "desc": "A quiet reading and interactive roundtable session where students shared favorite chapter highlights, character motives, and plot twists from contemporary young adult novels.",
+      "approved": true,
+      "uploadedAt": "2026-04-05T10:00:00.000Z",
+      "approvedAt": "2026-04-05T10:00:00.000Z"
+    },
+    {
+      "id": "lit-act-003",
+      "clubId": "literary",
+      "img": "/images/literary3.jpg",
+      "title": "Library Shelf Exploration & Book Recommendations",
+      "date": "2026-03-25",
+      "tag": "Library",
+      "desc": "Students spent the session curating a recommended reading list for grades VIII to X, exploring diverse literary genres across the school library shelves.",
+      "approved": true,
+      "uploadedAt": "2026-03-25T10:00:00.000Z",
+      "approvedAt": "2026-03-25T10:00:00.000Z"
+    }
+  ]
+}

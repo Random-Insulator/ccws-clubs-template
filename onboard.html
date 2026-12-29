@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>White-Label Onboarding Studio</title>
+  <link rel="icon" href="/images/favicon.jpg" type="image/jpeg" />
+  <style>
+    :root {
+      --wl-bg: #f8fafc;
+      --wl-surface: #ffffff;
+      --wl-border: #e2e8f0;
+      --wl-border-strong: #cbd5e1;
+      --wl-ink: #0f172a;
+      --wl-muted: #475569;
+      --wl-subtle: #64748b;
+      --wl-accent: #0f172a;
+      --wl-ok: #0f766e;
+      --wl-ok-bg: #f0fdfa;
+      --wl-warn: #b45309;
+      --wl-warn-bg: #fffbeb;
+      --wl-err: #b91c1c;
+      --wl-err-bg: #fef2f2;
+      --pv-surface: #ffffff;
+      --pv-ground: #f8f7f3;
+      --pv-primary: #0f1c29;
+      --pv-accent: #8b1d2c;
+      --pv-gold: #b88c28;
+      --pv-primary-ink: #ffffff;
+      --pv-accent-ink: #ffffff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background: var(--wl-bg);
+      color: var(--wl-ink);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    .wl-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: 60px;
+      background: var(--wl-surface);
+      border-bottom: 1px solid var(--wl-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      gap: 16px;
+    }
+    .wl-top-left { display: flex; align-items: center; gap: 12px; }
+    .wl-top-title { font-size: 0.96rem; font-weight: 700; letter-spacing: -0.01em; }
+    .wl-top-badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--wl-subtle);
+      background: #f1f5f9;
+      border: 1px solid var(--wl-border);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .wl-top-right { display: flex; align-items: center; gap: 10px; }
+    .wl-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 8px;
+      border: 1px solid var(--wl-border-strong);
+      background: var(--wl-surface);
+      color: var(--wl-ink);
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 140ms ease, border-color 140ms ease;
+    }
+    .wl-btn:hover { background: #f1f5f9; }
+    .wl-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .wl-btn-primary {
+      background: var(--wl-ink);
+      border-color: var(--wl-ink);
+      color: #ffffff;
+    }
+    .wl-btn-primary:hover { background: #1e293b; }
+    .wl-btn-danger {
+      border-color: #fecaca;
+      color: var(--wl-err);
+      background: var(--wl-err-bg);
+    }
+    .wl-btn-danger:hover { background: #fee2e2; }
+    .wl-layout {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 220px minmax(0, 1fr) 340px;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 1120px) {
+      .wl-layout { grid-template-columns: 1fr; }
+      .wl-preview-col { position: static !important; }
+    }
+    .wl-stepper {
+      position: sticky;
+      top: 84px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .wl-step-btn {
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--wl-muted);
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .wl-step-btn:hover { background: #eef2f6; color: var(--wl-ink); }
+    .wl-step-btn.is-active {
+      background: var(--wl-surface);
+      border-color: var(--wl-border);
+      color: var(--wl-ink);
+      font-weight: 700;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .wl-step-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: #e2e8f0;
+      color: var(--wl-muted);
+      font-size: 0.74rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .wl-step-btn.is-active .wl-step-num {
+      background: var(--wl-ink);
+      color: #ffffff;
+    }
+    .wl-card {
+      background: var(--wl-surface);
+      border: 1px solid var(--wl-border);
+      border-radius: 12px;
+      padding: 24px;
+    }
+    .wl-section { display: none; }
+    .wl-section.is-active { display: block; }
+    .wl-h2 { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 4px; }
+    .wl-desc { font-size: 0.87rem; color: var(--wl-subtle); margin-bottom: 20px; }
+    .wl-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .wl-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    @media (max-width: 680px) { .wl-grid-2, .wl-grid-3 { grid-template-columns: 1fr; } }
+    .wl-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px; }
+    .wl-field label { font-size: 0.8rem; font-weight: 600; color: var(--wl-ink); }
+    .wl-hint { font-size: 0.74rem; color: var(--wl-subtle); }
+    .wl-input, .wl-select, .wl-textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--wl-border-strong);
+      background: var(--wl-surface);
+      color: var(--wl-ink);
+      font-size: 0.88rem;
+      font-family: inherit;
+    }
+    .wl-input:focus, .wl-select:focus, .wl-textarea:focus {
+      outline: none;
+      border-color: var(--wl-ink);
+      box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08);
+    }
+    .wl-textarea { min-height: 92px; resize: vertical; }
+    .wl-radio-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .wl-radio-card {
+      border: 1px solid var(--wl-border-strong);
+      border-radius: 8px;
+      padding: 12px;
+      cursor: pointer;
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      background: #fff;
+    }
+    .wl-radio-card.is-selected {
+      border-color: var(--wl-ink);
+      background: #f8fafc;
+    }
+    .wl-color-box {
+      border: 1px solid var(--wl-border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: #fcfdff;
+    }
+    .wl-color-row { display: flex; align-items: center; gap: 8px; }
+    .wl-color-row input[type="color"] {
+      width: 40px;
+      height: 36px;
+      border: 1px solid var(--wl-border-strong);
+      border-radius: 6px;
+      padding: 2px;
+      background: #fff;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .wl-preset-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .wl-preset-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border: 1px solid var(--wl-border-strong);
+      border-radius: 999px;
+      background: #fff;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .wl-preset-dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.12); }
+    .wl-dropzone {
+      border: 1.5px dashed var(--wl-border-strong);
+      border-radius: 10px;
+      padding: 20px;
+      text-align: center;
+      background: #f8fafc;
+      cursor: pointer;
+      transition: border-color 140ms ease, background 140ms ease;
+    }
+    .wl-dropzone.is-drag { border-color: var(--wl-ink); background: #eef2f6; }
+    .wl-dropzone img { max-height: 54px; max-width: 140px; object-fit: contain; margin-bottom: 8px; border-radius: 6px; }
+    .wl-table-wrap { overflow-x: auto; border: 1px solid var(--wl-border); border-radius: 8px; margin-top: 12px; }
+    .wl-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    .wl-table th, .wl-table td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--wl-border); }
+    .wl-table th { background: #f1f5f9; font-weight: 600; color: var(--wl-muted); white-space: nowrap; }
+    .wl-table tr:last-child td { border-bottom: none; }
+    .wl-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+    .wl-pill-ok { background: var(--wl-ok-bg); color: var(--wl-ok); border: 1px solid #99f6e4; }
+    .wl-pill-warn { background: var(--wl-warn-bg); color: var(--wl-warn); border: 1px solid #fde68a; }
+    .wl-pill-err { background: var(--wl-err-bg); color: var(--wl-err); border: 1px solid #fecaca; }
+    .wl-progress { height: 8px; border-radius: 999px; background: #e2e8f0; overflow: hidden; margin-top: 10px; }
+    .wl-progress > span { display: block; height: 100%; background: var(--wl-ink); width: 0%; transition: width 160ms ease; }
+    .wl-row-item {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .wl-club-item {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr 1fr auto;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    @media (max-width: 680px) { .wl-club-item, .wl-row-item { grid-template-columns: 1fr; } }
+    .wl-footer-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-top: 22px;
+      padding-top: 16px;
+      border-top: 1px solid var(--wl-border);
+    }
+    /* Right Live Preview */
+    .wl-preview-col { position: sticky; top: 84px; display: flex; flex-direction: column; gap: 14px; }
+    .wl-pv-frame {
+      background: var(--pv-ground);
+      border: 1px solid var(--wl-border-strong);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    }
+    .wl-pv-head {
+      background: var(--pv-surface);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+    }
+    .wl-pv-brand { display: flex; align-items: center; gap: 8px; }
+    .wl-pv-brand img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(0,0,0,0.08); }
+    .wl-pv-brand-txt { font-size: 0.78rem; font-weight: 800; color: var(--pv-primary); }
+    .wl-pv-brand-txt em { color: var(--pv-accent); font-style: normal; }
+    .wl-pv-body { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .wl-pv-pass {
+      background: var(--pv-surface);
+      border-radius: 10px;
+      padding: 14px;
+      border: 1px solid rgba(15, 23, 42, 0.1);
+      position: relative;
+      overflow: hidden;
+    }
+    .wl-pv-pass-school { font-size: 0.72rem; font-weight: 700; color: var(--pv-primary); }
+    .wl-pv-pass-sub { font-size: 0.65rem; color: #64748b; }
+    .wl-pv-pass-big { font-size: 1.25rem; font-weight: 900; color: var(--pv-primary); margin: 12px 0; letter-spacing: -0.02em; }
+    .wl-pv-pass-big em { color: var(--pv-accent); font-style: italic; }
+    .wl-pv-cta-row { display: flex; gap: 8px; }
+    .wl-pv-btn-pri {
+      flex: 1;
+      text-align: center;
+      padding: 8px 10px;
+      border-radius: 7px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: var(--pv-primary);
+      color: var(--pv-primary-ink);
+    }
+    .wl-pv-btn-acc {
+      flex: 1;
+      text-align: center;
+      padding: 8px 10px;
+      border-radius: 7px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: var(--pv-accent);
+      color: var(--pv-accent-ink);
+    }
+    .wl-pv-swatches { display: flex; gap: 6px; padding-top: 8px; border-top: 1px solid rgba(15,23,42,0.08); }
+    .wl-pv-sw { flex: 1; height: 6px; border-radius: 999px; }
+    .wl-auth-banner {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 0.84rem;
+    }
+    .wl-status {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.83rem;
+      display: none;
+    }
+    .wl-status.show { display: block; }
+    .wl-status.ok { background: var(--wl-ok-bg); color: var(--wl-ok); border: 1px solid #99f6e4; }
+    .wl-status.err { background: var(--wl-err-bg); color: var(--wl-err); border: 1px solid #fecaca; }
+    .wl-links-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <header class="wl-topbar">
+    <div class="wl-top-left">
+      <span class="wl-top-title">White-Label Onboarding Studio</span>
+      <span class="wl-top-badge" id="wlAuthStatus">Checking sign-in…</span>
+    </div>
+    <div class="wl-top-right">
+      <a href="/admin" class="wl-btn">&larr; Admin Portal</a>
+      <button type="button" class="wl-btn wl-btn-danger" id="wlSwitchCcwsTopBtn" title="Restore original CCWS branding, 7 clubs &amp; baseline data">Switch to CCWS</button>
+      <button type="button" class="wl-btn" id="wlQuickBackupBtn">Download Backup</button>
+      <button type="button" class="wl-btn wl-btn-primary" id="wlPreviewLiveBtn">Preview Live</button>
+    </div>
+  </header>
+
+  <div class="wl-layout">
+    <!-- Left Stepper -->
+    <nav class="wl-stepper" aria-label="Onboarding steps">
+      <button type="button" class="wl-step-btn is-active" data-step="1"><span class="wl-step-num">1</span>School Identity</button>
+      <button type="button" class="wl-step-btn" data-step="2"><span class="wl-step-num">2</span>Logo &amp; Colors</button>
+      <button type="button" class="wl-step-btn" data-step="3"><span class="wl-step-num">3</span>Houses &amp; Clubs</button>
+      <button type="button" class="wl-step-btn" data-step="4"><span class="wl-step-num">4</span>Student Data File</button>
+      <button type="button" class="wl-step-btn" data-step="5"><span class="wl-step-num">5</span>Backup &amp; Launch</button>
+    </nav>
+
+    <!-- Main Form Area -->
+    <main>
+      <div class="wl-auth-banner" id="wlLoginBanner" style="display:none;">
+        <div style="flex:1;min-width:220px;">
+          <span>Sign in with your Admin password to save changes, upload logos, import students, or restore backups. You can still preview freely.</span>
+          <div id="wlLoginError" style="display:none;color:#b91c1c;font-weight:600;margin-top:4px;font-size:0.8rem;"></div>
+        </div>
+        <form id="wlInlineLoginForm" style="display:flex;gap:8px;align-items:center;">
+          <input type="password" id="wlAdminPassword" class="wl-input" style="width:200px;height:34px;" placeholder="Admin password" required />
+          <button type="submit" class="wl-btn wl-btn-primary" style="height:34px;">Sign in</button>
+        </form>
+      </div>
+
+      <div class="wl-card">
+        <!-- STEP 1: IDENTITY -->
+        <section class="wl-section is-active" data-panel="1">
+          <h2 class="wl-h2">1. School Identity &amp; Workspace Mode</h2>
+          <p class="wl-desc">Choose whether to rebrand your active school or spin up a completely isolated new school tenant.</p>
+
+          <div class="wl-radio-row">
+            <label class="wl-radio-card is-selected" id="modeUpdateCard">
+              <input type="radio" name="wlMode" value="update" checked />
+              <div>
+                <div style="font-size:0.86rem;font-weight:700;">Update active school</div>
+                <div class="wl-hint">Rebrand &amp; configure the current tenant (download a backup first in Step 5).</div>
+              </div>
+            </label>
+            <label class="wl-radio-card" id="modeCreateCard">
+              <input type="radio" name="wlMode" value="create" />
+              <div>
+                <div style="font-size:0.86rem;font-weight:700;">Provision new school tenant</div>
+                <div class="wl-hint">Create a blank isolated workspace with its own admin password, clubs &amp; URL.</div>
+              </div>
+            </label>
+          </div>
+
+          <div class="wl-grid-2">
+            <div class="wl-field">
+              <label for="wlSchoolName">School Full Name *</label>
+              <input id="wlSchoolName" class="wl-input" placeholder="e.g. Oakridge International School" />
+            </div>
+            <div class="wl-field">
+              <label for="wlShortName">Short Name / Acronym *</label>
+              <input id="wlShortName" class="wl-input" placeholder="e.g. OIS" />
+            </div>
+          </div>
+
+          <div class="wl-grid-2">
+            <div class="wl-field">
+              <label for="wlSchoolSlug">School ID Slug</label>
+              <input id="wlSchoolSlug" class="wl-input" placeholder="e.g. oakridge" />
+              <span class="wl-hint">Used for tenant URL <code>/?school=oakridge</code> when provisioning new tenants.</span>
+            </div>
+            <div class="wl-field">
+              <label for="wlCustomDomain">Custom Domain (optional)</label>
+              <input id="wlCustomDomain" class="wl-input" placeholder="clubs.oakridge.edu" />
+            </div>
+          </div>
+
+          <div class="wl-field">
+            <label for="wlTagline">Tagline / Subtitle</label>
+            <input id="wlTagline" class="wl-input" placeholder="Student Societies &amp; Holistic Progress Portal" />
+          </div>
+
+          <div class="wl-grid-3">
+            <div class="wl-field">
+              <label for="wlActiveTerm">Academic Term</label>
+              <input id="wlActiveTerm" class="wl-input" value="2026-27-T1" />
+            </div>
+            <div class="wl-field">
+              <label for="wlFramework">Curriculum Framework</label>
+              <select id="wlFramework" class="wl-select">
+                <option value="SEWA">CBSE SEWA</option>
+                <option value="SUPW">ICSE SUPW</option>
+                <option value="CAS">IB CAS</option>
+              </select>
+            </div>
+            <div class="wl-field">
+              <label for="wlGradeRange">Grade Range</label>
+              <input id="wlGradeRange" class="wl-input" placeholder="VI to XII" />
+            </div>
+          </div>
+
+          <div class="wl-grid-2">
+            <div class="wl-field">
+              <label for="wlAiName">AI Advisor Name</label>
+              <input id="wlAiName" class="wl-input" placeholder="e.g. OIS Clubs Advisor" />
+            </div>
+            <div class="wl-field">
+              <label for="wlPeerChat">Student Peer Chat</label>
+              <select id="wlPeerChat" class="wl-select">
+                <option value="true">Enabled (mentor-moderated)</option>
+                <option value="false">Disabled (Broadcast-Only)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="wl-field" id="wlNewTenantPwWrap" style="display:none;">
+            <label for="wlNewTenantPw">New School Admin Password (min 8 chars, leave blank to auto-generate)</label>
+            <input id="wlNewTenantPw" type="password" class="wl-input" placeholder="Auto-generate strong password" />
+          </div>
+
+          <div class="wl-footer-nav">
+            <span></span>
+            <button type="button" class="wl-btn wl-btn-primary" data-next="2">Next: Logo &amp; Colors &rarr;</button>
+          </div>
+        </section>
+
+        <!-- STEP 2: BRAND KIT -->
+        <section class="wl-section" data-panel="2">
+          <h2 class="wl-h2">2. Logo &amp; 3-Color Brand Palette</h2>
+          <p class="wl-desc">Upload the school logo and pick your white/surface color plus the primary 2 school colors. Every page, portal, canvas animation, favicon, and title updates automatically.</p>
+
+          <div class="wl-preset-row" id="wlPresets">
+            <button type="button" class="wl-preset-btn" data-surface="#FFFFFF" data-ground="#F8F7F3" data-primary="#0F1C29" data-accent="#8B1D2C" data-gold="#B88C28">
+              <span class="wl-preset-dot" style="background:#0F1C29"></span><span class="wl-preset-dot" style="background:#8B1D2C"></span>Oxford Crimson
+            </button>
+            <button type="button" class="wl-preset-btn" data-surface="#FFFFFF" data-ground="#F4F7F5" data-primary="#0F2922" data-accent="#14532D" data-gold="#B45309">
+              <span class="wl-preset-dot" style="background:#0F2922"></span><span class="wl-preset-dot" style="background:#14532D"></span>Emerald Academy
+            </button>
+            <button type="button" class="wl-preset-btn" data-surface="#FFFFFF" data-ground="#F4F5FA" data-primary="#1E1B4B" data-accent="#4338CA" data-gold="#CA8A04">
+              <span class="wl-preset-dot" style="background:#1E1B4B"></span><span class="wl-preset-dot" style="background:#4338CA"></span>Royal Indigo
+            </button>
+            <button type="button" class="wl-preset-btn" data-surface="#FFFFFF" data-ground="#F8FAFC" data-primary="#0F172A" data-accent="#0284C7" data-gold="#64748B">
+              <span class="wl-preset-dot" style="background:#0F172A"></span><span class="wl-preset-dot" style="background:#0284C7"></span>Modern Slate
+            </button>
+            <button type="button" class="wl-preset-btn" data-surface="#FFFFFF" data-ground="#FAF6F2" data-primary="#27201B" data-accent="#9A3412" data-gold="#B45309">
+              <span class="wl-preset-dot" style="background:#27201B"></span><span class="wl-preset-dot" style="background:#9A3412"></span>Terracotta Heritage
+            </button>
+          </div>
+
+          <div class="wl-grid-2" style="margin-bottom:16px;">
+            <div class="wl-dropzone" id="wlLogoDrop">
+              <img id="wlLogoPreview" src="/images/favicon.jpg" alt="Logo preview" />
+              <div style="font-size:0.82rem;font-weight:600;">Upload School Logo</div>
+              <div class="wl-hint">PNG, JPG, WEBP, GIF &middot; click or drop</div>
+              <input type="file" id="wlLogoFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+            </div>
+            <div class="wl-dropzone" id="wlCrestDrop">
+              <img id="wlCrestPreview" src="/images/ccws_badge.png" alt="Crest preview" />
+              <div style="font-size:0.82rem;font-weight:600;">Upload School Crest / Badge</div>
+              <div class="wl-hint">Transparent PNG recommended &middot; click or drop</div>
+              <input type="file" id="wlCrestFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+            </div>
+          </div>
+
+          <div class="wl-grid-2">
+            <div class="wl-field">
+              <label for="wlLogoUrl">Logo URL (auto-filled on upload)</label>
+              <input id="wlLogoUrl" class="wl-input" placeholder="/images/favicon.jpg" />
+            </div>
+            <div class="wl-field">
+              <label for="wlCrestUrl">Crest URL (auto-filled on upload)</label>
+              <input id="wlCrestUrl" class="wl-input" placeholder="/images/ccws_badge.png" />
+            </div>
+          </div>
+
+          <div class="wl-grid-2">
+            <div class="wl-color-box">
+              <label for="wlSurfaceHex" style="font-size:0.78rem;font-weight:700;">White / Card Surface</label>
+              <div class="wl-color-row">
+                <input type="color" id="wlSurfaceColor" value="#FFFFFF" />
+                <input type="text" id="wlSurfaceHex" class="wl-input" value="#FFFFFF" />
+              </div>
+              <span class="wl-hint">Cards, pass &amp; portals</span>
+            </div>
+            <div class="wl-color-box">
+              <label for="wlGroundHex" style="font-size:0.78rem;font-weight:700;">Page Background Tint</label>
+              <div class="wl-color-row">
+                <input type="color" id="wlGroundColor" value="#F8F7F3" />
+                <input type="text" id="wlGroundHex" class="wl-input" value="#F8F7F3" />
+              </div>
+              <span class="wl-hint">Main canvas background</span>
+            </div>
+            <div class="wl-color-box">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <label for="wlPrimaryHex" style="font-size:0.78rem;font-weight:700;">Primary School Color</label>
+                <span class="wl-pill wl-pill-ok" id="wlContrastPri">16:1</span>
+              </div>
+              <div class="wl-color-row">
+                <input type="color" id="wlPrimaryColor" value="#0F1C29" />
+                <input type="text" id="wlPrimaryHex" class="wl-input" value="#0F1C29" />
+              </div>
+              <span class="wl-hint">Headings, sidebar &amp; primary actions</span>
+            </div>
+            <div class="wl-color-box">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <label for="wlAccentHex" style="font-size:0.78rem;font-weight:700;">Secondary / Accent Color</label>
+                <span class="wl-pill wl-pill-ok" id="wlContrastAcc">7.2:1</span>
+              </div>
+              <div class="wl-color-row">
+                <input type="color" id="wlAccentColor" value="#8B1D2C" />
+                <input type="text" id="wlAccentHex" class="wl-input" value="#8B1D2C" />
+              </div>
+              <span class="wl-hint">Buttons, highlights &amp; ribbons</span>
+            </div>
+          </div>
+
+          <div class="wl-color-box" style="margin-top:14px;">
+            <label for="wlGoldHex" style="font-size:0.78rem;font-weight:700;">Optional 3rd Highlight / Crest Color</label>
+            <div class="wl-color-row">
+              <input type="color" id="wlGoldColor" value="#B88C28" />
+              <input type="text" id="wlGoldHex" class="wl-input" value="#B88C28" style="max-width:180px;" />
+              <span class="wl-hint">Used subtly for awards, rings &amp; accents.</span>
+            </div>
+          </div>
+
+          <div class="wl-footer-nav">
+            <button type="button" class="wl-btn" data-prev="1">&larr; Back</button>
+            <button type="button" class="wl-btn wl-btn-primary" data-next="3">Next: Houses &amp; Clubs &rarr;</button>
+          </div>
+        </section>
+
+        <!-- STEP 3: HOUSES & CLUBS -->
+        <section class="wl-section" data-panel="3">
+          <h2 class="wl-h2">3. Venues, Houses &amp; Societies</h2>
+          <p class="wl-desc">Define the school's rooms, house system, and starter clubs. Missing clubs referenced in your student CSV can also be auto-created in Step 4.</p>
+
+          <div class="wl-field">
+            <label for="wlVenues">Campus Venues (comma-separated)</label>
+            <input id="wlVenues" class="wl-input" value="Auditorium, Robotics Lab, Science Lab, Computer Lab, AV Room, Sports Ground, Library Hall" />
+          </div>
+
+          <div class="wl-field">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <label>School Houses</label>
+              <button type="button" class="wl-btn" id="wlAddHouseBtn" style="height:28px;font-size:0.75rem;">+ Add House</button>
+            </div>
+            <div id="wlHousesList"></div>
+          </div>
+
+          <div class="wl-field" style="margin-top:16px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <label>Societies / Clubs (optional — auto-generates mentor passwords)</label>
+              <button type="button" class="wl-btn" id="wlAddClubBtn" style="height:28px;font-size:0.75rem;">+ Add Club</button>
+            </div>
+            <div id="wlClubsList"></div>
+          </div>
+
+          <div class="wl-footer-nav">
+            <button type="button" class="wl-btn" data-prev="2">&larr; Back</button>
+            <button type="button" class="wl-btn wl-btn-primary" data-next="4">Next: Student Data File &rarr;</button>
+          </div>
+        </section>
+
+        <!-- STEP 4: HUGE STUDENT DATA FILE -->
+        <section class="wl-section" data-panel="4">
+          <h2 class="wl-h2">4. Bulk Student Data Import (CSV or JSON)</h2>
+          <p class="wl-desc">Upload thousands of students safely in 75-row chunks with automatic column mapping, live validation, and downloadable credential slips.</p>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+            <button type="button" class="wl-btn" id="wlDownloadTemplateBtn">Download Sample CSV Template</button>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.82rem;color:var(--wl-muted);cursor:pointer;">
+              <input type="checkbox" id="wlAutoCreateClubs" checked /> Auto-create missing clubs from CSV
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.82rem;color:var(--wl-muted);cursor:pointer;">
+              <input type="checkbox" id="wlResetExisting" /> Reset passwords for existing students
+            </label>
+          </div>
+
+          <div class="wl-dropzone" id="wlDataDrop">
+            <div style="font-size:0.9rem;font-weight:700;margin-bottom:4px;">Drop your school student CSV or JSON file here</div>
+            <div class="wl-hint">Auto-maps columns: <code>enrollment_no</code>, <code>name</code>, <code>grade</code>, <code>section</code>, <code>house</code>, <code>club</code>, <code>role</code></div>
+            <input type="file" id="wlDataFile" accept=".csv,.json,text/csv,application/json" hidden />
+          </div>
+
+          <div id="wlDataSummary" style="display:none;margin-top:14px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+              <div style="font-size:0.86rem;font-weight:700;" id="wlDataCountLabel">0 rows parsed</div>
+              <button type="button" class="wl-btn" id="wlClearDataBtn" style="height:28px;font-size:0.75rem;">Clear file</button>
+            </div>
+            <div class="wl-table-wrap">
+              <table class="wl-table" id="wlDataPreviewTable"></table>
+            </div>
+            <div class="wl-progress" id="wlImportProgressWrap" style="display:none;"><span id="wlImportProgressBar"></span></div>
+            <div class="wl-hint" id="wlImportProgressText" style="margin-top:6px;"></div>
+          </div>
+
+          <div class="wl-field" style="margin-top:16px;">
+            <label for="wlDefaultClub">Fallback Club ID (if a CSV row has no <code>club</code> column)</label>
+            <input id="wlDefaultClub" class="wl-input" placeholder="e.g. robotics" />
+          </div>
+
+          <div id="wlCredsDownloadWrap" style="display:none;margin-top:14px;padding:12px;border:1px solid #99f6e4;background:#f0fdfa;border-radius:8px;">
+            <div style="font-size:0.85rem;font-weight:700;color:#0f766e;margin-bottom:6px;" id="wlCredsSummary">Import complete!</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="wl-btn wl-btn-primary" id="wlDownloadStudentCredsBtn">Download Student Credentials CSV</button>
+              <button type="button" class="wl-btn" id="wlDownloadMentorCredsBtn" style="display:none;">Download Mentor Passwords CSV</button>
+            </div>
+          </div>
+
+          <div class="wl-footer-nav">
+            <button type="button" class="wl-btn" data-prev="3">&larr; Back</button>
+            <button type="button" class="wl-btn wl-btn-primary" data-next="5">Next: Backup &amp; Launch &rarr;</button>
+          </div>
+        </section>
+
+        <!-- STEP 5: BACKUP, APPLY & LAUNCH -->
+        <section class="wl-section" data-panel="5">
+          <h2 class="wl-h2">5. Backup, Apply &amp; Launch</h2>
+          <p class="wl-desc">Always save a snapshot of your existing data before applying a new school identity or importing thousands of students.</p>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:20px;">
+            <div style="border:1px solid var(--wl-border);border-radius:10px;padding:14px;background:#f8fafc;">
+              <div style="font-size:0.86rem;font-weight:700;margin-bottom:4px;">Safety Backup</div>
+              <div class="wl-hint" style="margin-bottom:10px;">Download a full JSON snapshot of current config, houses, clubs, members &amp; activities.</div>
+              <button type="button" class="wl-btn" id="wlBackupExportBtn" style="width:100%;">Download Current Data Backup</button>
+            </div>
+            <div style="border:1px solid var(--wl-border);border-radius:10px;padding:14px;background:#f8fafc;">
+              <div style="font-size:0.86rem;font-weight:700;margin-bottom:4px;">Restore from Snapshot</div>
+              <div class="wl-hint" style="margin-bottom:10px;">Upload a previously downloaded JSON backup to roll back cleanly.</div>
+              <label class="wl-btn" style="width:100%;cursor:pointer;">
+                Upload Backup JSON
+                <input type="file" id="wlRestoreFile" accept=".json,application/json" hidden />
+              </label>
+            </div>
+            <div style="border:1px solid var(--wl-border);border-radius:10px;padding:14px;background:#f8fafc;">
+              <div style="font-size:0.86rem;font-weight:700;margin-bottom:4px;">CCWS Baseline Snapshot</div>
+              <div class="wl-hint" style="margin-bottom:10px;">Built-in saved copy of the original Cambridge Court World School data.</div>
+              <button type="button" class="wl-btn wl-btn-danger" id="wlRestoreBaselineBtn" style="width:100%;">Restore Original CCWS Data</button>
+            </div>
+          </div>
+
+          <div style="border:1px solid var(--wl-border);border-radius:10px;padding:16px;background:#ffffff;">
+            <div style="font-size:0.9rem;font-weight:700;margin-bottom:6px;">Ready to deploy this school?</div>
+            <div class="wl-hint" style="margin-bottom:14px;" id="wlLaunchSummary">Saves school branding, palette, venues, houses, clubs, and imports any queued student file in chunks.</div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button type="button" class="wl-btn wl-btn-primary" id="wlApplyAllBtn" style="height:42px;padding:0 22px;font-size:0.9rem;">Apply White-Label &amp; Import Data</button>
+              <button type="button" class="wl-btn" id="wlPreviewOnlyBtn" style="height:42px;">Open Live Preview (no save)</button>
+            </div>
+            <div class="wl-status" id="wlStatus"></div>
+          </div>
+
+          <div class="wl-links-grid" id="wlLaunchLinks">
+            <a href="/start.html" target="_blank" rel="noopener" class="wl-btn">Gateway (start) &nearr;</a>
+            <a href="/explore.html" target="_blank" rel="noopener" class="wl-btn">Explore Clubs &nearr;</a>
+            <a href="/student.html" target="_blank" rel="noopener" class="wl-btn">Student Portal &nearr;</a>
+            <a href="/portal" target="_blank" rel="noopener" class="wl-btn">Mentor Portal &nearr;</a>
+            <a href="/admin" target="_blank" rel="noopener" class="wl-btn">Admin Portal &nearr;</a>
+          </div>
+
+          <div class="wl-footer-nav">
+            <button type="button" class="wl-btn" data-prev="4">&larr; Back</button>
+            <span></span>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Right Live Preview -->
+    <aside class="wl-preview-col" aria-label="Live brand preview">
+      <div style="font-size:0.76rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--wl-subtle);">Live Brand Preview</div>
+      <div class="wl-pv-frame" id="wlPreviewFrame">
+        <div class="wl-pv-head">
+          <div class="wl-pv-brand">
+            <img id="pvLogo" src="/images/favicon.jpg" alt="Logo" />
+            <span class="wl-pv-brand-txt"><span id="pvShort">CCWS</span> <em>Clubs</em></span>
+          </div>
+          <span style="font-size:0.65rem;font-weight:700;color:#64748b;" id="pvFw">SEWA</span>
+        </div>
+        <div class="wl-pv-body">
+          <div class="wl-pv-pass">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+              <div>
+                <div class="wl-pv-pass-school" id="pvSchoolName">Cambridge Court World School</div>
+                <div class="wl-pv-pass-sub">Society Pass &middot; <span id="pvTerm">2026-27-T1</span></div>
+              </div>
+              <img id="pvCrest" src="/images/ccws_badge.png" alt="Crest" style="width:28px;height:28px;object-fit:contain;" />
+            </div>
+            <div class="wl-pv-pass-big"><span id="pvShortBig">CCWS</span> <em>Clubs.</em></div>
+            <div style="font-size:0.68rem;color:#64748b;">Enrollment ID: <strong style="color:var(--pv-primary);" id="pvPassId">2026-CCWS-___</strong></div>
+          </div>
+          <div class="wl-pv-cta-row">
+            <div class="wl-pv-btn-pri">Mentor Login</div>
+            <div class="wl-pv-btn-acc">Join Society</div>
+          </div>
+          <div style="font-size:0.72rem;color:#64748b;" id="pvTagline">Co-Curricular Excellence &middot; NEP 2020 &amp; PARAKH Portal</div>
+          <div class="wl-pv-swatches">
+            <span class="wl-pv-sw" id="pvSwSurface" style="background:#ffffff;border:1px solid #cbd5e1;"></span>
+            <span class="wl-pv-sw" id="pvSwPrimary" style="background:#0f1c29;"></span>
+            <span class="wl-pv-sw" id="pvSwAccent" style="background:#8b1d2c;"></span>
+            <span class="wl-pv-sw" id="pvSwGold" style="background:#b88c28;"></span>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script type="module" src="/js/onboard/onboard.js"></script>
+</body>
+</html>

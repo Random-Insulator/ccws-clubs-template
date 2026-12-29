@@ -1082,15 +1082,28 @@
         image: (apiClub && apiClub.img) || 'images/favicon.jpg',
         fallbackImage: 'images/favicon.jpg'
       },
-      happeningsTitle: `What Happens Inside ${name}`,
-      happenings: [
-        { diagram: 'bulb', label: '01 · Exploration', title: 'Weekly Topics', note: 'Guided creative briefs' },
-        { diagram: 'circuit', label: '02 · Hands-On Craft', title: 'Active Sprints', note: 'Build & test together' },
-        { diagram: 'salon', label: '03 · Peer Critique', title: 'Shared Review', note: 'Iterate with mentors' },
-        { diagram: 'stage', label: '04 · Live Showcase', title: 'Campus Share', note: 'Present finished work' }
-      ],
-      reasonsNote: 'Built around student curiosity and initiative',
-      reasons: [
+      happeningsTitle: (apiClub && apiClub.pageContent && apiClub.pageContent.happeningsHeading) || `What Happens Inside ${name}`,
+      happenings: (apiClub && apiClub.pageContent && Array.isArray(apiClub.pageContent.steps) && apiClub.pageContent.steps.length)
+        ? apiClub.pageContent.steps.map((s, idx) => ({
+            diagram: s.diagram || ['bulb', 'circuit', 'salon', 'stage'][idx % 4],
+            label: s.label || `0${idx + 1}`,
+            title: s.title || `Step ${idx + 1}`,
+            note: s.note || ''
+          }))
+        : [
+            { diagram: 'bulb', label: '01 · Exploration', title: 'Weekly Topics', note: 'Guided creative briefs' },
+            { diagram: 'circuit', label: '02 · Hands-On Craft', title: 'Active Sprints', note: 'Build & test together' },
+            { diagram: 'salon', label: '03 · Peer Critique', title: 'Shared Review', note: 'Iterate with mentors' },
+            { diagram: 'stage', label: '04 · Live Showcase', title: 'Campus Share', note: 'Present finished work' }
+          ],
+      reasonsNote: (apiClub && apiClub.pageContent && apiClub.pageContent.reasonsNote) || 'Built around student curiosity and initiative',
+      reasons: (apiClub && apiClub.pageContent && Array.isArray(apiClub.pageContent.bestFor) && apiClub.pageContent.bestFor.length)
+        ? apiClub.pageContent.bestFor.map((r, idx) => ({
+            icon: r.icon || ['spark', 'wrench', 'compass', 'trophy'][idx % 4],
+            title: r.title || `Reason ${idx + 1}`,
+            desc: r.desc || ''
+          }))
+        : [
         {
           icon: 'spark',
           title: 'Curious Learners',

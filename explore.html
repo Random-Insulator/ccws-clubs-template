@@ -31,7 +31,7 @@
     </button>
 
     <a href="explore.html" class="ex-topbar-brand">
-      CCWS <span class="cool-clubs">Clubs</span>
+      <span data-brand-short-name>CCWS</span> <span class="cool-clubs">Clubs</span>
     </a>
 
     <button type="button" class="nav-chat-btn" id="exTopAiBtn" title="Find my club with AI" aria-label="Find my club with AI">
@@ -50,8 +50,8 @@
     <div class="ex-index-body">
       <div class="ex-index-head">
         <div class="ex-index-mark">
-          <strong>CAMBRIDGE COURT WORLD SCHOOL</strong>
-          <span>Societies Index</span>
+          <strong data-brand-school-name>CAMBRIDGE COURT WORLD SCHOOL</strong>
+          <span data-brand-copy="menuIndexTitle">Societies Index</span>
         </div>
         <button type="button" class="ex-index-close" id="exIndexCloseBtn">Close &times;</button>
       </div>
@@ -93,16 +93,16 @@
       <canvas id="exStageCanvas" aria-hidden="true"></canvas>
 
       <div class="ex-hero-hud">
-        <!-- Act 1: ONLY "Cambridge Court World School presents" + Object X -->
+        <!-- Act 1: ONLY "<School Name> presents" + Object X -->
         <div class="ex-act ex-act-1" id="exAct1">
-          <div class="ex-presents-school">Cambridge Court World School</div>
-          <div class="ex-presents-verb">presents</div>
+          <div class="ex-presents-school" data-brand-school-name>Cambridge Court World School</div>
+          <div class="ex-presents-verb" data-brand-copy="presentsVerb">presents</div>
         </div>
 
-        <!-- Act 2: Object X morphs into sweeping parabolic ribbons + CCWS Clubs -->
+        <!-- Act 2: Object X morphs into sweeping parabolic ribbons + <SHORT> Clubs -->
         <div class="ex-act ex-act-2" id="exAct2">
           <div class="ex-ccws-display">
-            CCWS
+            <span data-brand-short-name>CCWS</span>
             <span class="ex-clubs-script">Clubs</span>
           </div>
         </div>
@@ -110,16 +110,16 @@
         <!-- Act 3: Morphs into Object Y + Where Passion Meets Purpose -->
         <div class="ex-act ex-act-3" id="exAct3">
           <h1 class="ex-purpose-title">
-            Where Passion <span>Meets Purpose</span>
+            <span data-brand-copy="purposeLine1">Where Passion</span> <span data-brand-copy="purposeLine2">Meets Purpose</span>
           </h1>
         </div>
 
         <!-- Act 4: Clean Kinetic Highlight Sequence (replaces cramped paragraph) -->
         <div class="ex-act ex-act-4" id="exAct4">
           <div class="ex-kinetic-headline" id="exKineticHeadline">
-            Seven Societies.<br><span>Built by Students.</span>
+            <span data-brand-copy="manifestoLine1">Seven Societies.</span><br><span data-brand-copy="manifestoLine2">Built by Students.</span>
           </div>
-          <div class="ex-kinetic-words" id="exKineticWords" aria-label="Club focus areas">
+          <div class="ex-kinetic-words" id="exKineticWords" data-brand-focus-words aria-label="Club focus areas">
             <span>Robotics</span>
             <span>Stagecraft</span>
             <span>Rhetoric</span>
@@ -133,15 +133,15 @@
 
       <div class="ex-act-rail" aria-label="Story steps">
         <button type="button" class="ex-act-dot is-active" data-act="0" aria-label="Presents"></button>
-        <button type="button" class="ex-act-dot" data-act="1" aria-label="CCWS Clubs"></button>
-        <button type="button" class="ex-act-dot" data-act="2" aria-label="Where Passion Meets Purpose"></button>
-        <button type="button" class="ex-act-dot" data-act="3" aria-label="Seven Societies"></button>
+        <button type="button" class="ex-act-dot" data-act="1" aria-label="Clubs"></button>
+        <button type="button" class="ex-act-dot" data-act="2" aria-label="Purpose"></button>
+        <button type="button" class="ex-act-dot" data-act="3" aria-label="Societies"></button>
         <button type="button" class="ex-act-dot" data-act="4" aria-label="Club Deck"></button>
       </div>
 
       <div class="ex-scroll-cue" id="exScrollCue" aria-hidden="true">
         <span class="cue-line"></span>
-        <span>Scroll to unfold</span>
+        <span data-brand-copy="scrollCueText">Scroll to unfold</span>
         <span class="cue-line"></span>
       </div>
     </div>
@@ -158,7 +158,7 @@
       </svg>
 
       <div class="ex-deck-header" id="exDeckHeader">
-        <h2 class="ex-deck-heading">Clubs that <span>stack the deck</span> in your favor</h2>
+        <h2 class="ex-deck-heading"><span data-brand-copy="deckHeading1">Clubs that</span> <span data-brand-copy="deckHeadingAccent">stack the deck</span> <span data-brand-copy="deckHeading2">in your favor</span></h2>
       </div>
 
       <div class="ex-deck-stage">
@@ -167,10 +167,10 @@
 
       <!-- Post-Spin AI Invitation (emerges smoothly once the deck completes its spins) -->
       <div class="ex-ai-outro" id="exAiOutro">
-        <h3 class="ex-ai-outro-title">Still not sure which deck fits you?</h3>
-        <p class="ex-ai-outro-sub">Answer 3 quick questions and let our AI match you to the right club in 20 seconds.</p>
+        <h3 class="ex-ai-outro-title" data-brand-copy="aiOutroTitle">Still not sure which deck fits you?</h3>
+        <p class="ex-ai-outro-sub" data-brand-copy="aiOutroSub">Answer 3 quick questions and let our AI match you to the right club in 20 seconds.</p>
         <div class="ex-ai-outro-actions">
-          <button type="button" class="hero-cta ex-ai-cta-btn">
+          <button type="button" class="hero-cta ex-ai-cta-btn" data-brand-copy="aiOutroCta">
             Find my club with AI &rarr;
           </button>
           <button type="button" class="ex-ai-spin-again" id="exRespinBtn">
@@ -204,9 +204,9 @@
     </div>
     <div class="chat-messages" id="chatMessages">
       <div class="msg bot">
-        <div style="font-size:11px; color:#8b1d2c; margin-bottom:4px; font-weight:700;">Club Finder</div>
-        Tell me what kind of things you enjoy doing, or pick a starter below:
-        <div class="chat-starter-chips">
+        <div style="font-size:11px; color:var(--ex-crimson, #8b1d2c); margin-bottom:4px; font-weight:700;" data-brand-ai-name>Club Finder</div>
+        <span data-brand-copy="aiGreeting">Tell me what kind of things you enjoy doing, or pick a starter below:</span>
+        <div class="chat-starter-chips" data-brand-ai-chips>
           <button type="button" class="chat-chip-btn" data-chip="I enjoy coding, electronics, or science experiments">Robotics &amp; Science</button>
           <button type="button" class="chat-chip-btn" data-chip="I want to improve speaking, writing, or acting">Speaking, Drama &amp; Writing</button>
           <button type="button" class="chat-chip-btn" data-chip="I love cooking or caring for the environment">Cookery &amp; Eco</button>
@@ -224,6 +224,10 @@
     </div>
   </div>
 
+  <script type="module">
+    import { applySchoolBranding } from '/js/shared/branding.js';
+    applySchoolBranding();
+  </script>
   <script src="explore-scrolly.js"></script>
   <script src="main.js"></script>
   <script src="page-transitions.js"></script>

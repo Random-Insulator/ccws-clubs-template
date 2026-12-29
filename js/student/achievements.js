@@ -79,7 +79,7 @@ export async function openCertificateModal() {
   const att = st.studentAttendanceCache || {};
   const myBadges = st.studentBadgesCache || [];
   const info = session.clubInfo || {};
-  const clubLabel = (info.name || session.clubId || 'Cambridge') + ' Club';
+  const clubLabel = (info.name || session.clubId || (globalThis.__ccSchoolBranding?.shortName || 'School')) + ' Club';
   const studentName = session.studentName || session.enrollmentNo;
   const pct = att.myAttendancePct !== null && att.myAttendancePct !== undefined ? `${att.myAttendancePct}%` : 'Active';
 

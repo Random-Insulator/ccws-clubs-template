@@ -500,13 +500,12 @@
       }
     }
 
-    // Wire starter chips (Recognition over Recall)
-    document.querySelectorAll('.chat-chip-btn').forEach(chip => {
-      chip.addEventListener('click', () => {
-        if (_chatLocked || !chatInput) return;
-        chatInput.value = chip.dataset.chip || chip.textContent;
-        sendMessage();
-      });
+    // Wire starter chips via delegation (works with dynamic white-label chips)
+    document.addEventListener('click', (e) => {
+      const chip = e.target.closest?.('.chat-chip-btn');
+      if (!chip || _chatLocked || !chatInput) return;
+      chatInput.value = chip.dataset.chip || chip.textContent;
+      sendMessage();
     });
 
     function _updateChatProgress(step, isDone) {
