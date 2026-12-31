@@ -215,20 +215,34 @@ if (!process.env.VERCEL) {
 const db = require("./db");
 
 let _dbClubsCache = [];
+const _dbClubsCacheBySchool = new Map();
 let _tenantDomainCache = [];
 async function syncClubsCache(schoolId = "ccws") {
-  if (!db.isReady()) return _dbClubsCache;
+  const cleanSchool = String(schoolId || "ccws").trim().toLowerCase() || "ccws";
+  if (!db.isReady()) return _dbClubsCacheBySchool.get(cleanSchool) || _dbClubsCache;
   try {
     const [clubsRows, schoolsRows] = await Promise.all([
-      db.clubs.findAll({ schoolId, includeInactive: true }),
+      db.clubs.findAll({ schoolId: cleanSchool, includeInactive: true }),
       db.schoolConfig.listSchools().catch(() => [])
     ]);
-    _dbClubsCache = clubsRows;
+    _dbClubsCacheBySchool.set(cleanSchool, clubsRows);
+    if (cleanSchool === "ccws") _dbClubsCache = clubsRows;
     _tenantDomainCache = Array.isArray(schoolsRows) ? schoolsRows : [];
   } catch (err) {
     console.warn("syncClubsCache warning:", err.message);
   }
-  return _dbClubsCache;
+  return _dbClubsCacheBySchool.get(cleanSchool) || [];
+}
+
+function getDossierSigningKey() {
+  return process.env.DOSSIER_SIGNING_SECRET || JWT_SECRET;
+}
+
+function stableStringify(val) {
+  if (val === null || typeof val !== "object") return JSON.stringify(val);
+  if (Array.isArray(val)) return "[" + val.map(v => v === undefined ? "null" : stableStringify(v)).join(",") + "]";
+  const keys = Object.keys(val).filter(k => val[k] !== undefined).sort();
+  return "{" + keys.map(k => JSON.stringify(k) + ":" + stableStringify(val[k])).join(",") + "}";
 }
 
 function resolveTenantSchoolId(req) {
@@ -342,7 +356,7 @@ async function isJwtRevoked(payload) {
   if (payload.iat) {
     const schoolId = payload.schoolId || "ccws";
     let subjectKey = "";
-    if (payload.role === "admin") subjectKey = "admin";
+    if (payload.role === "admin" || payload.role === "superadmin") subjectKey = "admin";
     else if ((!payload.role || payload.role === "mentor") && payload.clubId) subjectKey = `mentor:${String(payload.clubId).toLowerCase()}`;
     else if (payload.role === "student" && payload.clubId && payload.enrollmentNo) {
       subjectKey = `student:${String(payload.clubId).toLowerCase()}:${String(payload.enrollmentNo).toUpperCase()}`;
@@ -384,7 +398,10 @@ async function requireAdmin(req, res, next) {
   }
   try {
     const payload = jwt.verify(header.slice(7), JWT_SECRET);
-    if (payload.role !== "admin") return res.status(403).json({ error: "Admin access required" });
+    if (payload.role !== "admin" && payload.role !== "superadmin") return res.status(403).json({ error: "Admin access required" });
+    if (!payload.schoolId || !String(payload.schoolId).trim()) {
+      return res.status(401).json({ error: "Admin token missing school scope. Please sign in again." });
+    }
     if (await isJwtRevoked(payload)) {
       return res.status(401).json({ error: "Session has been signed out or revoked" });
     }
@@ -564,11 +581,13 @@ async function storeUploadedAttachment(clubId, file, meta = {}) {
   const schoolId = meta.schoolId || "ccws";
 
   if (hasCloudinaryConfig()) {
+    const isPrivateEntity = !["activity", "brand"].includes(String(meta.entityType || "chat"));
     const uploaded = await new Promise((resolve, reject) => {
       const stream = cloudinary.uploader.upload_stream(
         {
-          folder: `cambridge_clubs/attachments/${clubId}`,
+          folder: `school_clubs/${schoolId}/${clubId}/attachments`,
           resource_type: "auto",
+          type: isPrivateEntity ? "authenticated" : "upload",
           use_filename: true,
           unique_filename: true
         },
@@ -583,13 +602,22 @@ async function storeUploadedAttachment(clubId, file, meta = {}) {
       throw new Error("Cloudinary upload succeeded without returning secure_url");
     }
 
+    const deliveryUrl = isPrivateEntity
+      ? cloudinary.url(uploaded.public_id, {
+          resource_type: uploaded.resource_type || "image",
+          type: "authenticated",
+          sign_url: true,
+          secure: true
+        })
+      : uploaded.secure_url;
+
     await connectDB();
     const record = await db.clubFiles.createMetadata({
       schoolId,
       clubId,
       storageProvider: "cloudinary",
       storageKey: uploaded.public_id || "",
-      url: uploaded.secure_url,
+      url: deliveryUrl,
       fileName: originalName,
       mimeType,
       sizeBytes: uploaded.bytes || size,
@@ -625,10 +653,33 @@ async function storeUploadedAttachment(clubId, file, meta = {}) {
     dataBuffer: file.buffer,
     createdAt: new Date().toISOString()
   });
+  await db.clubFiles.createMetadata({
+    id: String(doc._id),
+    schoolId,
+    clubId,
+    storageProvider: "db_fallback",
+    storageKey: String(doc._id),
+    url: `/api/club-space/files/${doc._id}`,
+    fileName: originalName,
+    mimeType,
+    sizeBytes: size,
+    entityType: meta.entityType || "chat",
+    entityId: meta.entityId || "",
+    uploadedByRole: meta.uploadedByRole || "mentor",
+    uploadedById: meta.uploadedById || "",
+    createdAt: new Date().toISOString()
+  });
+  const baseUrl = `/api/club-space/files/${doc._id}`;
+  const isActivity = (meta.entityType || "") === "activity";
+  const pvExp = Math.floor(Date.now() / 1000) + 24 * 3600;
+  const pvSig = isActivity
+    ? crypto.createHmac("sha256", getDossierSigningKey()).update(`${schoolId}:${doc._id}:${pvExp}`).digest("hex").slice(0, 24)
+    : "";
+  const url = isActivity ? `${baseUrl}?pv=${pvExp}.${pvSig}` : baseUrl;
   return {
     storage: "db_fallback",
     fileId: String(doc._id),
-    url: `/api/club-space/files/${doc._id}`,
+    url,
     name: doc.name,
     size: doc.size,
     mimeType: doc.mimeType
@@ -742,6 +793,17 @@ async function clearFailedLogins(ip, targetKey, userAgent = "", schoolId = "ccws
   ]);
 }
 
+function isPlatformSuperAdmin(admin) {
+  return Boolean(admin && admin.role === "superadmin");
+}
+
+function safeTimingEqual(a, b) {
+  const bufA = Buffer.from(String(a || ""), "utf8");
+  const bufB = Buffer.from(String(b || ""), "utf8");
+  if (!bufA.length || bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 // POST /api/admin/login
 app.post("/api/admin/login", async (req, res) => {
   try {
@@ -769,14 +831,16 @@ app.post("/api/admin/login", async (req, res) => {
 
     let isValid = false;
     if (password && typeof password === "string" && expectedHash) {
-      isValid = bcrypt.compareSync(password, expectedHash);
+      isValid = await bcrypt.compare(password, expectedHash);
     } else {
-      bcrypt.compareSync("dummy", dummyHash);
+      await bcrypt.compare("dummy", dummyHash);
     }
 
     if (isValid) {
       await clearFailedLogins(ip, targetKey, ua, schoolId);
-      const token = issueJwt({ role: "admin", username: ADMIN_CREDS.username, schoolId }, "8h");
+      const isSuper = (schoolId === "ccws" && !IS_PROD) ||
+        (Boolean(process.env.PLATFORM_ADMIN_KEY) && safeTimingEqual(req.body?.platformKey, process.env.PLATFORM_ADMIN_KEY));
+      const token = issueJwt({ role: isSuper ? "superadmin" : "admin", username: ADMIN_CREDS.username, schoolId }, "8h");
       return res.json({ token, schoolId });
     }
 
@@ -883,47 +947,29 @@ app.get("/api/admin/pending", requireAdmin, async (req, res) => {
 // POST /api/admin/approve/:id
 app.post("/api/admin/approve/:id", requireAdmin, async (req, res) => {
   const { id } = req.params;
+  const schoolId = req.admin.schoolId;
   const now = new Date().toISOString();
-  STORE = getPersistedActivities();
 
-  let memItem = STORE.find(a => a.id === id);
+  let dbAct = null;
+  await connectDB();
+  if (db.isReady()) {
+    dbAct = await db.activities.approveById(id, now, schoolId);
+    if (!dbAct) return res.status(404).json({ error: "Activity not found in your school." });
+    invalidateCache(dbAct.clubId);
+  }
+
+  STORE = getPersistedActivities();
+  const memItem = STORE.find(a => a.id === id && (!a.schoolId || a.schoolId === schoolId));
   if (memItem) {
     memItem.approved = true;
     memItem.approvedAt = now;
-  } else {
-    // If not found in current cold-start instance, use payload passed from Admin frontend!
-    const bodyAct = req.body?.activity;
-    if (bodyAct && (bodyAct.id === id || bodyAct.title)) {
-      memItem = {
-        ...bodyAct,
-        id: bodyAct.id || id,
-        approved: true,
-        approvedAt: now
-      };
-      STORE.unshift(memItem);
-    }
-  }
-
-  if (memItem) {
     savePersistedActivities(STORE);
     invalidateCache(memItem.clubId);
   }
 
-  let dbAct = null;
-  try {
-    await connectDB();
-    if (db.isReady()) {
-      dbAct = await db.activities.approveById(id, now, req.admin.schoolId || "ccws");
-      if (dbAct) invalidateCache(dbAct.clubId);
-    }
-  } catch (err) {
-    console.warn("DB approve warning:", err.message);
-  }
-
-  if (!memItem && !dbAct) return res.status(404).json({ error: "Activity not found" });
+  if (!dbAct && !memItem) return res.status(404).json({ error: "Activity not found" });
 
   const approvedAct = dbAct || memItem;
-  const schoolId = req.admin.schoolId || "ccws";
   if (req.body?.house || approvedAct.house) {
     const hCfg = await db.houses.getConfig(schoolId);
     const isComp = String(approvedAct.tag || "").toLowerCase().includes("comp") || String(approvedAct.tag || "").toLowerCase().includes("milestone");
@@ -963,25 +1009,23 @@ app.post("/api/admin/approve/:id", requireAdmin, async (req, res) => {
 // DELETE /api/admin/reject/:id
 app.delete("/api/admin/reject/:id", requireAdmin, async (req, res) => {
   const { id } = req.params;
-  STORE = getPersistedActivities();
+  const schoolId = req.admin.schoolId;
 
-  const idx = STORE.findIndex(a => a.id === id);
+  let removedDb = null;
+  await connectDB();
+  if (db.isReady()) {
+    removedDb = await db.activities.deleteById(id, schoolId);
+    if (!removedDb) return res.status(404).json({ error: "Activity not found in your school." });
+    invalidateCache(removedDb.clubId);
+  }
+
+  STORE = getPersistedActivities();
+  const idx = STORE.findIndex(a => a.id === id && (!a.schoolId || a.schoolId === schoolId));
   let removedMem = null;
   if (idx !== -1) {
     removedMem = STORE.splice(idx, 1)[0];
     savePersistedActivities(STORE);
     invalidateCache(removedMem.clubId);
-  }
-
-  let removedDb = null;
-  try {
-    await connectDB();
-    if (db.isReady()) {
-      removedDb = await db.activities.deleteById(id, req.admin.schoolId || "ccws");
-      if (removedDb) invalidateCache(removedDb.clubId);
-    }
-  } catch (err) {
-    console.warn("DB reject warning:", err.message);
   }
 
   const target = removedDb || removedMem;
@@ -1008,7 +1052,7 @@ app.post("/api/admin/cancel-delete/:id", requireAdmin, async (req, res) => {
   const { id } = req.params;
   STORE = getPersistedActivities();
 
-  let memItem = STORE.find(a => a.id === id);
+  let memItem = STORE.find(a => a.id === id && (!a.schoolId || a.schoolId === (req.admin.schoolId || "ccws")));
   if (memItem) {
     memItem.deleteRequested = false;
     delete memItem.deleteRequestedAt;
@@ -1077,9 +1121,9 @@ app.post("/api/auth/login", async (req, res) => {
 
     let isValid = false;
     if (mentor && mentor.passwordHash && password && typeof password === "string") {
-      isValid = bcrypt.compareSync(password, mentor.passwordHash);
+      isValid = await bcrypt.compare(password, mentor.passwordHash);
     } else {
-      bcrypt.compareSync("dummy", dummyHash);
+      await bcrypt.compare("dummy", dummyHash);
     }
 
     if (isValid) {
@@ -1122,7 +1166,7 @@ async function handleTokenLogout(req, res) {
   try {
     const payload = jwt.verify(header.slice(7), JWT_SECRET);
     await connectDB();
-    const role = payload.role === "admin" ? "admin" : payload.role === "student" ? "student" : "mentor";
+    const role = payload.role === "superadmin" ? "superadmin" : payload.role === "admin" ? "admin" : payload.role === "student" ? "student" : "mentor";
     const subject = payload.username || payload.enrollmentNo || payload.clubId || "unknown";
     if (payload.jti) {
       await db.security.revokeToken({
@@ -1463,7 +1507,7 @@ app.post("/api/upload/:clubId", requireAuth, (req, res, next) => {
     if (files.some(f => !hasValidImageMagic(f.buffer))) {
       return res.status(400).json({ error: "Uploaded file content does not match an allowed raster image format." });
     }
-    const { title, date, tag, desc } = req.body;
+    const { title, date, tag, desc, description } = req.body;
     const competencyTags = db.normalizeCompetencyTags(req.body?.competency_tags ?? req.body?.competencyTags);
     const sewaHours = db.parseSewaHours(req.body?.sewa_hours ?? req.body?.sewaHours);
     const cleanTitle = String(title || "").trim().slice(0, 140);
@@ -1471,9 +1515,14 @@ app.post("/api/upload/:clubId", requireAuth, (req, res, next) => {
     const cleanDate = String(date || "").trim();
     const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(cleanDate) ? cleanDate : new Date().toISOString().split("T")[0];
     const cleanTag = String(tag || "Activity").trim().slice(0, 40) || "Activity";
-    const cleanDesc = String(desc || "").trim().slice(0, 1000);
+    const cleanDesc = String(desc || description || "").trim().slice(0, 1000);
 
-    const uploadedImgs = await Promise.all(files.map(f => storeUploadedAttachment(clubId.toLowerCase(), f)));
+    const uploadedImgs = await Promise.all(files.map(f => storeUploadedAttachment(clubId.toLowerCase(), f, {
+      schoolId: req.mentor.schoolId || "ccws",
+      entityType: "activity",
+      uploadedByRole: "mentor",
+      uploadedById: req.mentor.mentorName || clubId.toLowerCase()
+    })));
     const imgUrls = uploadedImgs.map(u => u.url);
 
     const activityObj = {
@@ -1685,7 +1734,7 @@ app.post("/api/admin/clubs", requireAdmin, async (req, res) => {
     }
     const schoolCfgForClub = await db.schoolConfig.get(schoolId).catch(() => null);
     const generatedPassword = trimmedPwd ? null : generateStrongMentorPassword(schoolCfgForClub?.shortName || schoolId);
-    const passwordHash = bcrypt.hashSync(trimmedPwd || generatedPassword, 10);
+    const passwordHash = await bcrypt.hash(trimmedPwd || generatedPassword, 10);
 
     const clubColor = color || schoolCfgForClub?.accentColor || "#1B2A3A";
     const defaultImg = schoolCfgForClub?.logoUrl || schoolCfgForClub?.crestUrl || "images/favicon.jpg";
@@ -1764,7 +1813,7 @@ app.put("/api/admin/clubs/:clubId", requireAdmin, async (req, res) => {
       if (p.length < 10) {
         return res.status(400).json({ error: "Mentor password must be at least 10 characters." });
       }
-      patch.passwordHash = bcrypt.hashSync(p, 10);
+      patch.passwordHash = await bcrypt.hash(p, 10);
     }
 
     const updatedClub = await db.clubs.update(cleanId, patch, schoolId);
@@ -1828,14 +1877,18 @@ function normalizeEnrollmentNo(raw) {
   return raw.trim().toUpperCase().replace(/[^A-Z0-9\-\/]/g, "");
 }
 
-function resolveClubMeta(clubId) {
+function resolveClubMeta(clubId, schoolId = "ccws") {
   const clean = (clubId || "").toLowerCase().trim();
-  const clubs = getClubsList();
-  const mentors = getMentorsList();
-  const c = clubs.find(x => (x.clubId || "").toLowerCase() === clean) || {};
-  const m = mentors.find(x => (x.clubId || "").toLowerCase() === clean) || {};
+  const cleanSchool = String(schoolId || "ccws").toLowerCase().trim() || "ccws";
+  const scopedList = _dbClubsCacheBySchool.get(cleanSchool);
+  const c = (Array.isArray(scopedList) && scopedList.find(x => (x.clubId || "").toLowerCase() === clean))
+    || (cleanSchool === "ccws" ? getClubsList().find(x => (x.clubId || "").toLowerCase() === clean) : null)
+    || {};
+  const m = cleanSchool === "ccws"
+    ? (getMentorsList().find(x => (x.clubId || "").toLowerCase() === clean) || {})
+    : {};
   return {
-    clubId: m.clubId || c.clubId || clean,
+    clubId: c.clubId || m.clubId || clean,
     name: c.name || m.name || clean,
     mentorName: c.mentorName || m.mentorName || "",
     timings: c.timings || c.day || "",
@@ -1902,19 +1955,19 @@ app.post("/api/student/login", async (req, res) => {
     if (requestedClubId) {
       member = allSchoolMemberships.find(m => m.clubId.toLowerCase() === requestedClubId) || null;
       if (!member || member.status === "revoked" || !member.passwordHash) {
-        bcrypt.compareSync("dummy", dummyHash);
+        await bcrypt.compare("dummy", dummyHash);
         return failStudentLogin();
       }
-      if (!bcrypt.compareSync(String(password), member.passwordHash)) {
+      if (!await bcrypt.compare(String(password), member.passwordHash)) {
         return failStudentLogin();
       }
     } else {
       if (!activeMemberships.length) {
-        bcrypt.compareSync("dummy", dummyHash);
+        await bcrypt.compare("dummy", dummyHash);
         return failStudentLogin();
       }
       for (const cand of activeMemberships) {
-        if (cand.passwordHash && bcrypt.compareSync(String(password), cand.passwordHash)) {
+        if (cand.passwordHash && await bcrypt.compare(String(password), cand.passwordHash)) {
           member = cand;
           break;
         }
@@ -1933,11 +1986,11 @@ app.post("/api/student/login", async (req, res) => {
     const vpM = allMembers.find(m => m.role === "vice_president");
     const president = presM ? (presM.name ? `${presM.name} (${presM.enrollmentNo})` : presM.enrollmentNo) : null;
     const vicePresident = vpM ? (vpM.name ? `${vpM.name} (${vpM.enrollmentNo})` : vpM.enrollmentNo) : null;
-    const clubInfo = resolveClubMeta(clubId);
+    const clubInfo = resolveClubMeta(clubId, schoolId);
 
     const membershipsPayload = activeMemberships.map(m => ({
       clubId: m.clubId,
-      clubName: resolveClubMeta(m.clubId).name || m.clubId,
+      clubName: resolveClubMeta(m.clubId, schoolId).name || m.clubId,
       role: m.role,
       house: m.house || ""
     }));
@@ -1990,7 +2043,7 @@ app.post("/api/student/switch-club", requireStudentAuth, async (req, res) => {
     const vpM = allMembers.find(m => m.role === "vice_president");
     const president = presM ? (presM.name ? `${presM.name} (${presM.enrollmentNo})` : presM.enrollmentNo) : null;
     const vicePresident = vpM ? (vpM.name ? `${vpM.name} (${vpM.enrollmentNo})` : vpM.enrollmentNo) : null;
-    const clubInfo = resolveClubMeta(targetClubId);
+    const clubInfo = resolveClubMeta(targetClubId, schoolId);
 
     const token = issueJwt(
       { role: "student", clubId: targetClubId, enrollmentNo, schoolId },
@@ -2010,7 +2063,7 @@ app.post("/api/student/switch-club", requireStudentAuth, async (req, res) => {
       clubInfo,
       memberships: activeMemberships.map(m => ({
         clubId: m.clubId,
-        clubName: resolveClubMeta(m.clubId).name || m.clubId,
+        clubName: resolveClubMeta(m.clubId, schoolId).name || m.clubId,
         role: m.role,
         house: m.house || ""
       })),
@@ -2055,12 +2108,12 @@ app.get("/api/student/me", requireStudentAuth, async (req, res) => {
       house: member.house || "",
       memberRole: member.role,
       clubId,
-      clubInfo: resolveClubMeta(clubId),
+      clubInfo: resolveClubMeta(clubId, schoolId),
       memberships: schoolMemberships
         .filter(m => m.status !== "revoked")
         .map(m => ({
           clubId: m.clubId,
-          clubName: resolveClubMeta(m.clubId).name || m.clubId,
+          clubName: resolveClubMeta(m.clubId, schoolId).name || m.clubId,
           role: m.role,
           house: m.house || ""
         })),
@@ -2125,11 +2178,11 @@ app.post("/api/admin/change-password", requireAdmin, async (req, res) => {
 
     const dbAdmin = await db.schoolConfig.getAdminAuth(schoolId);
     const expectedHash = dbAdmin?.adminPasswordHash || ((!IS_PROD && process.env.ALLOW_DEMO_SEED === "1" && schoolId === "ccws") ? ADMIN_CREDS.passwordHash : "");
-    if (!expectedHash || !bcrypt.compareSync(currentPassword, expectedHash)) {
+    if (!expectedHash || !await bcrypt.compare(currentPassword, expectedHash)) {
       return res.status(401).json({ error: "Current admin password is incorrect." });
     }
 
-    const nextHash = bcrypt.hashSync(newPassword, 10);
+    const nextHash = await bcrypt.hash(newPassword, 10);
     await db.schoolConfig.update(schoolId, {
       adminPasswordHash: nextHash,
       actorId: req.admin.username || "admin",
@@ -2156,11 +2209,11 @@ app.post("/api/mentor/change-password", requireAuth, async (req, res) => {
     }
 
     const mentor = await db.clubs.getMentorAuth(clubId, schoolId);
-    if (!mentor || !mentor.passwordHash || !bcrypt.compareSync(currentPassword, mentor.passwordHash)) {
+    if (!mentor || !mentor.passwordHash || !await bcrypt.compare(currentPassword, mentor.passwordHash)) {
       return res.status(401).json({ error: "Current password is incorrect." });
     }
 
-    const nextHash = bcrypt.hashSync(newPassword, 10);
+    const nextHash = await bcrypt.hash(newPassword, 10);
     await db.clubs.update(clubId, { passwordHash: nextHash }, schoolId);
     await db.security.invalidateTokensForSubject({ schoolId, subjectKey: `mentor:${clubId}`, reason: "mentor_password_changed" });
     await syncClubsCache(schoolId);
@@ -2200,7 +2253,7 @@ app.post("/api/mentor/members", requireAuth, async (req, res) => {
       return res.status(400).json({ error: "Enter a valid enrollment number (min 3 characters)." });
     }
 
-    const passwordHash = bcrypt.hashSync(finalPassword, 10);
+    const passwordHash = await bcrypt.hash(finalPassword, 10);
     const { existed, member } = await db.members.upsertMember({
       schoolId: req.mentor.schoolId || "ccws",
       clubId,
@@ -2210,6 +2263,8 @@ app.post("/api/mentor/members", requireAuth, async (req, res) => {
       section,
       passwordHash,
       role,
+      parentPhone: req.body?.parentPhone || "",
+      guardianEmail: req.body?.guardianEmail || "",
       house,
       addedBy: "mentor",
       addedAt: new Date().toISOString()
@@ -2248,7 +2303,7 @@ app.post("/api/mentor/members/:enrollmentNo/reset-password", requireAuth, async 
     const enrollmentNo = normalizeEnrollmentNo(decodeURIComponent(req.params.enrollmentNo));
     const newPassword = generateReadableStudentPassword(clubId);
 
-    const member = await db.members.resetPassword(clubId, enrollmentNo, bcrypt.hashSync(newPassword, 10), schoolId);
+    const member = await db.members.resetPassword(clubId, enrollmentNo, await bcrypt.hash(newPassword, 10), schoolId);
     if (!member) return res.status(404).json({ error: "Member not found." });
     await db.security.invalidateTokensForSubject({ schoolId, subjectKey: `student:${clubId}:${enrollmentNo}`, reason: "student_password_reset" });
 
@@ -2778,8 +2833,54 @@ app.post("/api/club-space/upload", requireClubParticipant, (req, res) => {
   });
 });
 
-// GET /api/club-space/files/:id — authenticated, club-scoped file download with nosniff + safe disposition
-app.get("/api/club-space/files/:id", requireClubParticipant, async (req, res) => {
+// GET /api/club-space/files/:id — public only for approved activity/brand images (or HMAC-signed pending preview); all other files strictly auth + club-scoped
+app.get("/api/club-space/files/:id", async (req, res, next) => {
+  try {
+    await connectDB();
+    const metaDoc = await db.clubFiles.findById(req.params.id);
+    if (metaDoc && (metaDoc.entityType === "activity" || metaDoc.entityType === "brand") && metaDoc.schoolId) {
+      if (metaDoc.entityType === "activity" && metaDoc.clubId) {
+        const pvRaw = String(req.query.pv || "").trim();
+        let hasValidPreviewSig = false;
+        if (pvRaw.includes(".")) {
+          const [expStr, sigStr] = pvRaw.split(".");
+          const expNum = Number(expStr);
+          if (Number.isFinite(expNum) && expNum >= Math.floor(Date.now() / 1000) && sigStr && sigStr.length === 24) {
+            const expectedPv = crypto.createHmac("sha256", getDossierSigningKey()).update(`${metaDoc.schoolId}:${req.params.id}:${expNum}`).digest("hex").slice(0, 24);
+            hasValidPreviewSig = safeTimingEqual(sigStr, expectedPv);
+          }
+        }
+        if (!hasValidPreviewSig) {
+          const clubActs = await db.activities.findByClub(metaDoc.clubId, false, metaDoc.schoolId);
+          const refPath = `/api/club-space/files/${req.params.id}`;
+          const matchesApproved = clubActs.some(a =>
+            a.approved && (
+              String(a.img || "").includes(refPath) ||
+              (Array.isArray(a.images) && a.images.some(u => String(u || "").includes(refPath))) ||
+              (Array.isArray(a.imgs) && a.imgs.some(u => String(u || "").includes(refPath)))
+            )
+          );
+          if (!matchesApproved) return next();
+        }
+      }
+      if (metaDoc.url && /^https?:\/\//i.test(metaDoc.url)) {
+        return res.redirect(302, metaDoc.url);
+      }
+      const doc = await db.chatFiles.findById(req.params.id);
+      if (doc && ALLOWED_IMAGE_MIMES.has(doc.mimeType) && (!doc.schoolId || doc.schoolId === metaDoc.schoolId)) {
+        const safeName = String(doc.name || "image").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120);
+        res.setHeader("Cache-Control", "public, max-age=300");
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        res.setHeader("Content-Type", doc.mimeType);
+        res.setHeader("Content-Disposition", `inline; filename="${safeName}"`);
+        return res.send(doc.data);
+      }
+    }
+    return next();
+  } catch {
+    return next();
+  }
+}, requireClubParticipant, async (req, res) => {
   try {
     await connectDB();
     const { clubId, schoolId } = req.participant;
@@ -3172,6 +3273,47 @@ app.get("/api/club-space/attendance", requireClubParticipant, async (req, res) =
   }
 });
 
+// POST /api/mentor/attendance/quick-log — atomic single-transaction session + full roll call
+app.post("/api/mentor/attendance/quick-log", requireAuth, async (req, res) => {
+  try {
+    await connectDB();
+    const schoolId = req.mentor.schoolId || "ccws";
+    const clubId = req.mentor.clubId.toLowerCase();
+    const title = String(req.body?.title || "Weekly Club Session").trim();
+    const description = String(req.body?.description || "").trim().slice(0, 500);
+    const location = String(req.body?.location || "").trim().slice(0, 120);
+    const sessionDate = String(req.body?.sessionDate || new Date().toISOString().slice(0, 10)).trim();
+    const startTime = String(req.body?.startTime || "").trim().slice(0, 30);
+    const records = Array.isArray(req.body?.records) ? req.body.records : [];
+
+    if (!title || title.length > 140) {
+      return res.status(400).json({ error: "Session title is required (max 140 chars)." });
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(sessionDate)) {
+      return res.status(400).json({ error: "Session date must use YYYY-MM-DD format." });
+    }
+
+    const result = await db.attendance.createAndSubmitQuickLog({
+      schoolId,
+      clubId,
+      title,
+      description,
+      location,
+      sessionDate,
+      startTime,
+      records,
+      actorId: req.mentor.mentorName || clubId,
+      actorName: req.mentor.mentorName || "Mentor",
+      ipAddress: normalizeClientIp(req.ip || req.headers["x-forwarded-for"])
+    });
+
+    res.status(result.deduplicated ? 200 : 201).json(result);
+  } catch (err) {
+    console.error("Quick log error:", err);
+    res.status(500).json({ error: "Could not save quick session log." });
+  }
+});
+
 app.post("/api/mentor/attendance", requireAuth, async (req, res) => {
   try {
     await connectDB();
@@ -3396,9 +3538,9 @@ app.post("/api/clubs/:clubId/join-requests", joinRateLimit, async (req, res) => 
   try {
     await connectDB();
     const clubId = String(req.params.clubId || "").toLowerCase().trim();
-    const validClub = getClubsList().some(c => (c.clubId || "").toLowerCase() === clubId)
-      || getMentorsList().some(m => (m.clubId || "").toLowerCase() === clubId);
-    if (!clubId || !validClub) {
+    const schoolId = resolveTenantSchoolId(req);
+    const clubDoc = clubId ? await db.clubs.findById(clubId, schoolId).catch(() => null) : null;
+    if (!clubId || !clubDoc || clubDoc.isActive === false) {
       return res.status(404).json({ error: "Club not found." });
     }
 
@@ -3415,7 +3557,6 @@ app.post("/api/clubs/:clubId/join-requests", joinRateLimit, async (req, res) => 
       return res.status(400).json({ error: "Please enter your full name." });
     }
 
-    const schoolId = resolveTenantSchoolId(req);
     const existingMember = await db.members.findOne(clubId, enrollmentNo, schoolId);
     const pendingReq = await db.joinRequests.findPendingByEnrollment(clubId, enrollmentNo, schoolId);
     if ((existingMember && existingMember.status === "active") || pendingReq) {
@@ -3453,7 +3594,7 @@ app.post("/api/clubs/:clubId/join-requests", joinRateLimit, async (req, res) => 
         createdAt: created.createdAt
       },
       claimCode,
-      message: `Application submitted to ${resolveClubMeta(clubId).name}. Save your claim code (${claimCode}) to pick up your login credentials once approved.`
+      message: `Application submitted to ${resolveClubMeta(clubId, schoolId).name}. Save your claim code (${claimCode}) to pick up your login credentials once approved.`
     });
   } catch (err) {
     console.error(err);
@@ -3589,7 +3730,7 @@ app.post("/api/mentor/join-requests/:id/decision", requireAuth, async (req, res)
     }
 
     const generatedPassword = generateReadableStudentPassword(clubId);
-    const passwordHash = bcrypt.hashSync(generatedPassword, 10);
+    const passwordHash = await bcrypt.hash(generatedPassword, 10);
 
     const txResult = await db.joinRequests.approveAndEnroll({
       requestId: req.params.id,
@@ -3609,7 +3750,7 @@ app.post("/api/mentor/join-requests/:id/decision", requireAuth, async (req, res)
     }
     const { request: updated, member } = txResult;
 
-    const clubMeta = resolveClubMeta(clubId);
+    const clubMeta = resolveClubMeta(clubId, schoolId);
     const tenantCfg = await db.schoolConfig.get(schoolId).catch(() => null);
     const brandLabel = tenantCfg?.shortName ? `${tenantCfg.shortName} Clubs` : "School Clubs";
     const emailSent = await sendJoinWelcomeEmail({
@@ -4423,7 +4564,7 @@ app.post("/api/mentor/hpc/generate", aiRateLimit, requireAuth, async (req, res) 
     ]);
     if (!telemetry) return res.status(404).json({ error: "Student not found in active club roster." });
 
-    const meta = resolveClubMeta(clubId);
+    const meta = resolveClubMeta(clubId, schoolId);
     const clubName = meta?.name || req.mentor.clubName || clubId;
     const telemetryPayload = {
       studentName: "[STUDENT]",
@@ -4604,30 +4745,41 @@ app.get("/api/admin/hpc-export", requireAdmin, async (req, res) => {
       return res.json({ term, rows });
     }
 
-    const headers = [
-      "enrollment_no",
-      "name",
-      "grade",
-      "section",
-      "house",
-      "club_name",
-      "role",
-      "attendance_rate",
-      "sewa_hours",
-      "competencies_summary",
-      "peer_endorsements_count",
-      "mentor_approved_remark"
+    const formatMap = {
+      entab: [
+        ["Adm No", "enrollment_no"], ["Student Name", "name"], ["Class", "grade"], ["Div", "section"],
+        ["House", "house"], ["CCA Club", "club_name"], ["Attendance %", "attendance_rate"],
+        ["SEWA Hours", "sewa_hours"], ["Mentor Remark", "mentor_approved_remark"]
+      ],
+      edunext: [
+        ["Admission No", "enrollment_no"], ["Student Name", "name"], ["Class Name", "grade"], ["Section Name", "section"],
+        ["House Name", "house"], ["Club", "club_name"], ["Role", "role"],
+        ["Attendance Rate", "attendance_rate"], ["SEWA Hours", "sewa_hours"], ["HPC Remark", "mentor_approved_remark"]
+      ],
+      saras: [
+        ["Reg No", "enrollment_no"], ["Candidate Name", "name"], ["Class", "grade"], ["Section", "section"],
+        ["Co-Curricular", "club_name"], ["Attendance %", "attendance_rate"],
+        ["SEWA Hours", "sewa_hours"], ["PARAKH Competencies", "competencies_summary"],
+        ["Peer Endorsements", "peer_endorsements_count"], ["Mentor Certified Remark", "mentor_approved_remark"]
+      ]
+    };
+    const preset = formatMap[format] || [
+      ["enrollment_no", "enrollment_no"], ["name", "name"], ["grade", "grade"], ["section", "section"],
+      ["house", "house"], ["club_name", "club_name"], ["role", "role"], ["attendance_rate", "attendance_rate"],
+      ["sewa_hours", "sewa_hours"], ["competencies_summary", "competencies_summary"],
+      ["peer_endorsements_count", "peer_endorsements_count"], ["mentor_approved_remark", "mentor_approved_remark"]
     ];
 
-    const lines = [headers.join(",")];
+    const lines = [preset.map(([label]) => escapeCsvCell(label)).join(",")];
     rows.forEach(r => {
-      lines.push(headers.map(h => escapeCsvCell(r[h])).join(","));
+      lines.push(preset.map(([, key]) => escapeCsvCell(r[key])).join(","));
     });
 
     const safeTermFile = term.replace(/[^a-zA-Z0-9_-]/g, "") || "export";
     const safeSchoolFile = schoolId.replace(/[^a-zA-Z0-9_-]/g, "") || "school";
+    const fmtSuffix = formatMap[format] ? `-${format}` : "";
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
-    res.setHeader("Content-Disposition", `attachment; filename="${safeSchoolFile}-hpc-export-${safeTermFile}.csv"`);
+    res.setHeader("Content-Disposition", `attachment; filename="${safeSchoolFile}-hpc-export${fmtSuffix}-${safeTermFile}.csv"`);
     res.send(lines.join("\r\n"));
   } catch (err) {
     console.error(err);
@@ -4779,14 +4931,12 @@ app.post("/api/admin/house-points", requireAdmin, async (req, res) => {
 app.get("/api/admin/command-centre", requireAdmin, async (req, res) => {
   try {
     await connectDB();
-    const schoolId = req.admin.schoolId || "ccws";
+    const schoolId = req.admin.schoolId;
     const term = String(req.query.term || "2026-27-T1").trim();
-    const clubs = getClubsList();
-    const mentors = getMentorsList();
-    const allIds = Array.from(new Set([
-      ...clubs.map(c => (c.clubId || "").toLowerCase()),
-      ...mentors.map(m => (m.clubId || "").toLowerCase())
-    ].filter(Boolean)));
+    const tenantClubs = await db.clubs.findAll({ schoolId, includeInactive: false });
+    const allIds = Array.from(new Set(
+      (tenantClubs || []).map(c => String(c.clubId || "").toLowerCase()).filter(Boolean)
+    ));
 
     const data = await db.getCommandCentre({ schoolId, term, clubIds: allIds, resolveClubMeta });
     res.json(data);
@@ -4796,10 +4946,60 @@ app.get("/api/admin/command-centre", requireAdmin, async (req, res) => {
   }
 });
 
+function computeDossierIntegrity(dossier, schoolId, academicYear, fromDate, toDate, termLabel = "") {
+  const canonical = {
+    schoolId,
+    academicYear,
+    termLabel: termLabel || "",
+    fromDate: fromDate || "",
+    toDate: toDate || "",
+    kpis: dossier.kpis || {},
+    houseStandings: dossier.houseStandings || [],
+    competencyDistribution: dossier.competencyDistribution || [],
+    clubs: (dossier.clubs || []).map(c => ({
+      clubId: c.clubId,
+      name: c.name,
+      mentorName: c.mentorName || "",
+      activeMembers: c.activeMembers ?? 0,
+      attendancePct: c.attendancePct ?? null,
+      totalSewaHours: c.totalSewaHours ?? 0,
+      sessions: (c.sessions || []).map(s => ({
+        sessionDate: s.sessionDate,
+        startTime: s.startTime || "",
+        title: s.title,
+        presentCount: s.presentCount ?? 0,
+        lateCount: s.lateCount ?? 0,
+        absentCount: s.absentCount ?? 0,
+        excusedCount: s.excusedCount ?? 0,
+        totalRecords: s.totalRecords ?? 0,
+        submitted: Boolean(s.submitted)
+      })),
+      approvedActivities: (c.approvedActivities || []).map(a => ({
+        id: a.id || a._id || "",
+        title: a.title || "",
+        date: a.date || "",
+        sewaHours: Number(a.sewaHours || 0),
+        img: a.img || ""
+      })),
+      sewaLogs: (c.sewaLogs || []).map(l => ({
+        kind: l.kind || "",
+        title: l.title || "",
+        totalHours: Number(l.totalHours || 0),
+        participants: Number(l.participants || 0)
+      })),
+      mentorSignOff: c.mentorSignOff || {}
+    }))
+  };
+  const serialized = stableStringify(canonical);
+  const hash = crypto.createHash("sha256").update(serialized).digest("hex");
+  const signatureHmac = crypto.createHmac("sha256", getDossierSigningKey()).update(hash).digest("hex");
+  return { canonical, hash, signatureHmac };
+}
+
 app.get("/api/admin/inspection-dossier", requireAdmin, async (req, res) => {
   try {
     await connectDB();
-    const schoolId = req.admin.schoolId || "ccws";
+    const schoolId = req.admin.schoolId;
     const academicYear = String(req.query.academicYear || "2026-27").trim().slice(0, 24);
     const fromDate = String(req.query.fromDate || "").trim().slice(0, 10);
     const toDate = String(req.query.toDate || "").trim().slice(0, 10);
@@ -4815,6 +5015,15 @@ app.get("/api/admin/inspection-dossier", requireAdmin, async (req, res) => {
       resolveClubMeta
     });
 
+    const { hash, signatureHmac } = computeDossierIntegrity(dossier, schoolId, academicYear, fromDate, toDate);
+    dossier.integrity = {
+      hash,
+      signatureHmac,
+      algorithm: "SHA-256 + HMAC-SHA256",
+      termLocked: false,
+      generatedAt: new Date().toISOString()
+    };
+
     await db.logAuditEvent({
       schoolId,
       actorRole: "admin",
@@ -4822,7 +5031,7 @@ app.get("/api/admin/inspection-dossier", requireAdmin, async (req, res) => {
       action: "inspection.dossier_generated",
       targetType: "inspection_dossier",
       targetId: academicYear,
-      metadata: { fromDate, toDate, clubsCount: dossier.clubs.length },
+      metadata: { fromDate, toDate, clubsCount: dossier.clubs.length, integrityHash: hash },
       ipAddress: normalizeClientIp(req.ip || req.headers["x-forwarded-for"])
     });
 
@@ -4830,6 +5039,150 @@ app.get("/api/admin/inspection-dossier", requireAdmin, async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Internal server error." });
+  }
+});
+
+app.post("/api/admin/inspection-dossier/lock", requireAdmin, async (req, res) => {
+  try {
+    await connectDB();
+    const schoolId = req.admin.schoolId;
+    const academicYear = String(req.body?.academicYear || "2026-27").trim().slice(0, 24);
+    const termLabel = String(req.body?.termLabel || `${academicYear} Locked Binder`).trim().slice(0, 48);
+    const fromDate = String(req.body?.fromDate || "").trim().slice(0, 10);
+    const toDate = String(req.body?.toDate || "").trim().slice(0, 10);
+    const clubIds = Array.isArray(req.body?.clubs)
+      ? req.body.clubs.map(s => String(s || "").trim().toLowerCase()).filter(Boolean)
+      : [];
+
+    const dossier = await db.getInspectionDossier({
+      schoolId,
+      academicYear,
+      fromDate,
+      toDate,
+      clubIds,
+      resolveClubMeta
+    });
+    const { canonical, hash, signatureHmac } = computeDossierIntegrity(dossier, schoolId, academicYear, fromDate, toDate, termLabel);
+    if (!(dossier.clubs || []).length) {
+      return res.status(400).json({ error: "Cannot lock an empty inspection binder with zero clubs." });
+    }
+    const snapshot = await db.inspectionSnapshots.create({
+      schoolId,
+      academicYear,
+      termLabel,
+      fromDate,
+      toDate,
+      payload: canonical,
+      integrityHash: hash,
+      signatureHmac,
+      lockedBy: req.admin.username || "admin"
+    });
+
+    await db.logAuditEvent({
+      schoolId,
+      actorRole: "admin",
+      actorId: req.admin.username || "admin",
+      action: "inspection.dossier_locked",
+      targetType: "inspection_snapshot",
+      targetId: snapshot?.id || hash,
+      metadata: { academicYear, termLabel, integrityHash: hash },
+      ipAddress: normalizeClientIp(req.ip || req.headers["x-forwarded-for"])
+    });
+
+    res.status(201).json({
+      snapshot,
+      integrity: {
+        hash,
+        signatureHmac,
+        algorithm: "SHA-256 + HMAC-SHA256",
+        termLocked: true,
+        lockedAt: snapshot?.lockedAt || new Date().toISOString(),
+        verifyUrl: `/api/public/verify-dossier/${hash}`
+      }
+    });
+  } catch (err) {
+    console.error("Lock dossier error:", err);
+    res.status(500).json({ error: "Could not lock inspection snapshot." });
+  }
+});
+
+app.get("/api/admin/inspection-dossier/snapshots", requireAdmin, async (req, res) => {
+  try {
+    await connectDB();
+    const snapshots = await db.inspectionSnapshots.list(req.admin.schoolId);
+    res.json({ snapshots });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
+  }
+});
+
+app.get("/api/admin/inspection-dossier/snapshots/:id", requireAdmin, async (req, res) => {
+  try {
+    await connectDB();
+    const snap = await db.inspectionSnapshots.findById(req.params.id, req.admin.schoolId);
+    if (!snap) return res.status(404).json({ error: "Snapshot not found." });
+    res.json({ snapshot: snap });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
+  }
+});
+
+app.get("/api/public/verify-dossier/:hash", async (req, res) => {
+  try {
+    await connectDB();
+    const ip = String(req.ip || "unknown").split(",")[0].trim() || "unknown";
+    const lim = await db.rateLimits.consumeWindowLimit(`verify-dossier:${ip}`, 30, 60 * 1000, "public");
+    if (!lim.allowed) {
+      res.setHeader("Retry-After", lim.secondsLeft);
+      return res.status(429).json({ valid: false, error: "Too many verification requests. Retry shortly." });
+    }
+    const found = await db.inspectionSnapshots.findByHash(req.params.hash);
+    if (!found) {
+      return res.status(404).json({ valid: false, error: "No locked inspection binder matches this hash." });
+    }
+    const recomputedHash = crypto.createHash("sha256").update(stableStringify(found.payload || {})).digest("hex");
+    const hashValid = safeTimingEqual(recomputedHash, found.integrityHash);
+    const expectedHmac = crypto.createHmac("sha256", getDossierSigningKey()).update(found.integrityHash).digest("hex");
+    const hmacValid = safeTimingEqual(expectedHmac, found.signatureHmac);
+    const valid = hashValid && hmacValid;
+
+    if (req.query.format !== "json" && String(req.headers.accept || "").includes("text/html")) {
+      const esc = s => String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      return res.status(valid ? 200 : 409).type("html").send(`<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Binder Verification — ${esc(found.schoolName)}</title>
+<style>body{font-family:system-ui,sans-serif;background:#f8fafc;color:#0f172a;padding:32px 16px;margin:0}
+.card{max-width:600px;margin:0 auto;background:#fff;border:1px solid #cbd5e1;border-radius:16px;padding:28px;box-shadow:0 8px 24px rgba(15,23,42,.08)}
+.pill{display:inline-block;padding:5px 12px;border-radius:999px;font-weight:800;font-size:.82rem;background:${valid ? "#dcfce7;color:#166534" : "#fee2e2;color:#991b1b"}}
+code{display:block;word-break:break-all;background:#f1f5f9;padding:10px;border-radius:8px;font-size:.78rem;margin-top:6px}</style></head>
+<body><div class="card"><span class="pill">${valid ? "VERIFIED &amp; TAMPER-EVIDENT" : "INTEGRITY MISMATCH"}</span>
+<h1 style="margin:14px 0 4px;font-size:1.5rem">${esc(found.schoolName)}</h1>
+<p style="margin:0 0 16px;color:#475569">${esc(found.termLabel || found.academicYear)} · Academic Year ${esc(found.academicYear)}</p>
+<p style="font-size:.9rem"><strong>Locked At:</strong> ${esc(new Date(found.lockedAt).toLocaleString("en-IN"))}<br>
+<strong>Date Range:</strong> ${esc(found.fromDate || "Term Start")} to ${esc(found.toDate || "Lock Date")}<br>
+<strong>Payload Re-Hash Check:</strong> ${hashValid ? "Passed" : "Failed"}<br>
+<strong>HMAC Signature Check:</strong> ${hmacValid ? "Passed" : "Failed"}</p>
+<strong style="font-size:.8rem">SHA-256 Digest</strong><code>${esc(found.integrityHash)}</code>
+<p style="margin-top:16px;font-size:.78rem;color:#64748b"><a href="?format=json">View raw JSON proof</a></p></div></body></html>`);
+    }
+
+    res.status(valid ? 200 : 409).json({
+      valid,
+      hashRecomputedValid: hashValid,
+      hmacValid,
+      schoolName: found.schoolName,
+      academicYear: found.academicYear,
+      termLabel: found.termLabel,
+      fromDate: found.fromDate,
+      toDate: found.toDate,
+      lockedAt: found.lockedAt,
+      integrityHash: found.integrityHash
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ valid: false, error: "Verification temporarily unavailable." });
   }
 });
 
@@ -5194,7 +5547,7 @@ app.post("/api/admin/backups/reset-to-baseline", requireAdmin, async (req, res) 
 app.get("/api/admin/schools", requireAdmin, async (req, res) => {
   try {
     const callerSchool = req.admin.schoolId || "ccws";
-    if (callerSchool !== "ccws" && req.admin.role !== "superadmin") {
+    if (!isPlatformSuperAdmin(req.admin)) {
       return res.status(403).json({ error: "Only platform super-admin can list school tenants." });
     }
     await connectDB();
@@ -5209,7 +5562,7 @@ app.get("/api/admin/schools", requireAdmin, async (req, res) => {
 app.post("/api/admin/schools", requireAdmin, async (req, res) => {
   try {
     const callerSchool = req.admin.schoolId || "ccws";
-    if (callerSchool !== "ccws" && req.admin.role !== "superadmin") {
+    if (!isPlatformSuperAdmin(req.admin)) {
       return res.status(403).json({ error: "Only platform super-admin can provision new school tenants." });
     }
     await connectDB();
@@ -5226,7 +5579,7 @@ app.post("/api/admin/schools", requireAdmin, async (req, res) => {
     }
     const pwdPrefix = shortName || schoolId || "SCH";
     const generatedAdminPassword = cleanPwd ? null : generateStrongMentorPassword(pwdPrefix);
-    const adminHash = bcrypt.hashSync(cleanPwd || generatedAdminPassword, 10);
+    const adminHash = await bcrypt.hash(cleanPwd || generatedAdminPassword, 10);
 
     const created = await db.schoolConfig.createTenant({
       schoolId,
@@ -5280,7 +5633,7 @@ app.post("/api/admin/schools", requireAdmin, async (req, res) => {
         day: String(c.day || "").trim(),
         color: clubColor,
         link: `club.html?club=${encodeURIComponent(cid)}&school=${encodeURIComponent(created.schoolId)}`,
-        passwordHash: bcrypt.hashSync(mentorPassword, 10)
+        passwordHash: await bcrypt.hash(mentorPassword, 10)
       }, created.schoolId);
       createdClubs.push({ clubId: cid, name: cName, mentorPassword });
     }
@@ -5371,7 +5724,7 @@ app.post("/api/admin/members/bulk-import", requireAdmin, async (req, res) => {
     await connectDB();
     const callerSchool = req.admin.schoolId || "ccws";
     const requestedTarget = String(req.body?.targetSchoolId || "").toLowerCase().trim().replace(/[^a-z0-9_-]/g, "");
-    const schoolId = (requestedTarget && (callerSchool === "ccws" || req.admin.role === "superadmin"))
+    const schoolId = (requestedTarget && isPlatformSuperAdmin(req.admin))
       ? requestedTarget
       : callerSchool;
     const rows = Array.isArray(req.body?.rows) ? req.body.rows.slice(0, 600) : [];
@@ -5415,7 +5768,7 @@ app.post("/api/admin/members/bulk-import", requireAdmin, async (req, res) => {
 
 // Mount modular Parent Read-Only & DPDP Consent routes
 const { createParentRouter } = require("./routes/parent.routes");
-app.use(createParentRouter({ db, jwt, getJwtSecret: () => JWT_SECRET, connectDB, requireAuth }));
+app.use(createParentRouter({ db, jwt, bcrypt, isProd: IS_PROD, getJwtSecret: () => JWT_SECRET, connectDB, requireAuth }));
 
 // GET /api/health — minimal public liveness check (detailed status requires admin auth)
 app.get("/api/health", async (_req, res) => {

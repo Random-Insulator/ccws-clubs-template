@@ -520,15 +520,17 @@ function normalizeStudentRecord(raw) {
     return '';
   };
   const enrollmentNo = pick(
-    'enrollment_no', 'enrollmentno', 'admission_no', 'admissionno',
-    'roll_no', 'rollno', 'student_id', 'studentid', 'id', 'adm_no', 'reg_no'
+    'enrollment_no', 'enrollmentno', 'admission_no', 'admissionno', 'sr_no',
+    'roll_no', 'rollno', 'student_id', 'studentid', 'id', 'adm_no', 'reg_no', 'admno', 'unique_id'
   );
-  const name = pick('name', 'full_name', 'fullname', 'student_name', 'studentname');
-  const grade = pick('grade', 'class', 'std', 'year');
-  const section = pick('section', 'div', 'division', 'sec');
-  const house = pick('house', 'school_house', 'team');
-  const club = pick('club', 'club_id', 'clubid', 'society', 'activity', 'club_name');
+  const name = pick('name', 'full_name', 'fullname', 'student_name', 'studentname', 'candidate_name', 'pupil_name');
+  const grade = pick('grade', 'class', 'std', 'year', 'class_name');
+  const section = pick('section', 'div', 'division', 'sec', 'section_name');
+  const house = pick('house', 'school_house', 'team', 'house_name');
+  const club = pick('club', 'club_id', 'clubid', 'society', 'activity', 'club_name', 'co_curricular', 'cca_club');
   const role = pick('role', 'position', 'designation').toLowerCase() || 'member';
+  const parentPhone = pick('parent_phone', 'parent_mobile', 'father_mobile', 'mother_mobile', 'guardian_phone', 'mobile_no', 'contact_no', 'phone');
+  const guardianEmail = pick('guardian_email', 'parent_email', 'father_email', 'mother_email', 'email');
 
   if (!enrollmentNo && !name) return null;
   return {
@@ -538,7 +540,9 @@ function normalizeStudentRecord(raw) {
     section,
     house,
     clubId: club,
-    role: ['president', 'vice_president', 'member'].includes(role) ? role : 'member'
+    role: ['president', 'vice_president', 'member'].includes(role) ? role : 'member',
+    parentPhone,
+    guardianEmail
   };
 }
 

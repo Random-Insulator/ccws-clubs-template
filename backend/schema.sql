@@ -581,10 +581,43 @@ BEGIN
 END $$;
 
 -- ── 6. DPDP Minor Privacy & Indian Curriculum Framework Columns ───────────────
-ALTER TABLE school_config ADD COLUMN IF NOT EXISTS peer_chat_enabled BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE school_config ADD COLUMN IF NOT EXISTS peer_chat_enabled BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE school_config ADD COLUMN IF NOT EXISTS framework_label VARCHAR(16) NOT NULL DEFAULT 'SEWA';
 ALTER TABLE club_members ADD COLUMN IF NOT EXISTS guardian_consent BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE club_members ADD COLUMN IF NOT EXISTS portfolio_public BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE club_members ADD COLUMN IF NOT EXISTS parent_phone TEXT NOT NULL DEFAULT '';
+ALTER TABLE club_members ADD COLUMN IF NOT EXISTS guardian_email TEXT NOT NULL DEFAULT '';
+
+-- ── 6c. Term-Locked Inspection Binder Snapshots & DPDP Guardian OTPs ──────────
+CREATE TABLE IF NOT EXISTS inspection_snapshots (
+  id UUID PRIMARY KEY,
+  school_id VARCHAR(64) NOT NULL,
+  academic_year VARCHAR(24) NOT NULL,
+  term_label VARCHAR(48) NOT NULL DEFAULT '',
+  from_date VARCHAR(24) NOT NULL DEFAULT '',
+  to_date VARCHAR(24) NOT NULL DEFAULT '',
+  payload_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+  integrity_hash VARCHAR(64) NOT NULL,
+  signature_hmac VARCHAR(64) NOT NULL,
+  locked_by VARCHAR(120) NOT NULL DEFAULT 'admin',
+  locked_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_inspection_snapshots_school ON inspection_snapshots (school_id, locked_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_inspection_snapshots_hash ON inspection_snapshots (integrity_hash);
+
+CREATE TABLE IF NOT EXISTS guardian_otp_challenges (
+  id UUID PRIMARY KEY,
+  school_id VARCHAR(64) NOT NULL,
+  club_id VARCHAR(64) NOT NULL,
+  enrollment_no VARCHAR(64) NOT NULL,
+  contact_hint VARCHAR(120) NOT NULL DEFAULT '',
+  otp_hash TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  expires_at TIMESTAMPTZ NOT NULL,
+  verified_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_guardian_otp_lookup ON guardian_otp_challenges (school_id, club_id, enrollment_no, created_at DESC);
 
 -- ── 6b. Full White-Label Palette & Onboarding Metadata ────────────────────────
 ALTER TABLE school_config ADD COLUMN IF NOT EXISTS surface_color TEXT NOT NULL DEFAULT '#ffffff';
@@ -596,6 +629,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_school_config_custom_domain
   WHERE custom_domain <> '';
 
 -- ── 7. Tenant Row-Level Security (RLS) Defense-in-Depth ───────────────────────
+-- NOTE: Policies enforce tenant matching whenever app.current_school_id is set
+-- (set via set_config inside every withTransaction(..., { schoolId }) call).
+-- Stateless HTTP reads additionally filter WHERE school_id = $1 explicitly.
 DO $$
 DECLARE
   t TEXT;
@@ -605,15 +641,21 @@ BEGIN
     'club_messages', 'club_polls', 'attendance_sessions', 'attendance_records',
     'attendance_corrections', 'facility_bookings', 'club_join_requests',
     'club_resources', 'club_events', 'club_badges', 'student_reflections',
-    'house_points_ledger', 'message_reports'
+    'house_points_ledger', 'message_reports', 'club_files', 'club_chat_files',
+    'house_config', 'audit_logs', 'inspection_snapshots', 'guardian_otp_challenges'
   ] LOOP
     IF EXISTS (SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tablename = t) THEN
-      EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
-      EXECUTE format('DROP POLICY IF EXISTS tenant_isolation_%I ON %I', t, t);
-      EXECUTE format(
-        'CREATE POLICY tenant_isolation_%I ON %I USING (NULLIF(current_setting(''app.current_school_id'', true), '''') IS NULL OR school_id = current_setting(''app.current_school_id'', true))',
-        t, t
-      );
+      IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = t AND column_name = 'school_id'
+      ) THEN
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+        EXECUTE format('DROP POLICY IF EXISTS tenant_isolation_%I ON %I', t, t);
+        EXECUTE format(
+          'CREATE POLICY tenant_isolation_%I ON %I USING (NULLIF(current_setting(''app.current_school_id'', true), '''') IS NULL OR school_id = current_setting(''app.current_school_id'', true))',
+          t, t
+        );
+      END IF;
     END IF;
   END LOOP;
 END $$;

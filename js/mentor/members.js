@@ -317,6 +317,243 @@ export async function revokeMember(encEnrollmentNo, member) {
   }
 }
 
+function buildMonthOptions() {
+  const opts = [];
+  const now = new Date();
+  for (let i = 0; i < 4; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const val = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const label = d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+    opts.push({ val, label });
+  }
+  opts.push({ val: 'all', label: 'Full Term' });
+  return opts;
+}
+
+async function openParentProgressCard(encId, member, selectedMonth = '') {
+  const existing = document.getElementById('parentProgressCardModal');
+  if (existing) existing.remove();
+  try {
+    const monthParam = selectedMonth || new Date().toISOString().slice(0, 7);
+    const data = await apiRequest(`/api/mentor/members/${encId}/progress-card?month=${encodeURIComponent(monthParam)}`, {
+      authScope: 'mentor',
+      autoRedirectOn401: true
+    });
+    const overlay = document.createElement('div');
+    overlay.id = 'parentProgressCardModal';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:1200;background:rgba(15,23,42,0.52);display:flex;align-items:center;justify-content:center;padding:16px;';
+    const safeUrl = /^https:\/\/wa\.me\//i.test(String(data.whatsappUrl || '')) ? data.whatsappUrl : '#';
+    const monthOptions = buildMonthOptions()
+      .map(o => `<option value="${o.val}" ${o.val === monthParam ? 'selected' : ''}>${escHtml(o.label)}</option>`).join('');
+    overlay.innerHTML = `
+      <div style="width:100%;max-width:460px;background:var(--surface,#fff);border:1px solid var(--line,#e2e8f0);border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(15,23,42,0.22);color:var(--ink,#0f172a);">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;font-size:1.05rem;font-weight:800;">Monthly Parent Progress Card</h3>
+            <p style="margin:3px 0 0;font-size:0.8rem;color:var(--muted,#64748b);">${escHtml(member.name || member.enrollmentNo)} · ${escHtml(data.monthLabel || '')}</p>
+          </div>
+          <button type="button" id="closePpcModalBtn" aria-label="Close" style="border:1px solid var(--line,#e2e8f0);background:var(--bg,#f8fafc);width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:16px;">&times;</button>
+        </div>
+        <select id="ppcMonthSelect" style="width:100%;margin-bottom:10px;padding:7px 10px;border-radius:8px;border:1px solid var(--line,#e2e8f0);background:var(--bg,#f8fafc);font-size:0.82rem;">${monthOptions}</select>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">
+          <div style="background:var(--bg,#f8fafc);border:1px solid var(--line,#e2e8f0);border-radius:10px;padding:10px;">
+            <div style="font-size:0.68rem;text-transform:uppercase;color:var(--muted,#64748b);font-weight:700;">Attendance</div>
+            <div style="font-size:1.05rem;font-weight:800;">${data.attendancePct !== null && data.attendancePct !== undefined ? `${escHtml(data.attendancePct)}%` : '—'}</div>
+          </div>
+          <div style="background:var(--bg,#f8fafc);border:1px solid var(--line,#e2e8f0);border-radius:10px;padding:10px;">
+            <div style="font-size:0.68rem;text-transform:uppercase;color:var(--muted,#64748b);font-weight:700;">Badges</div>
+            <div style="font-size:1.05rem;font-weight:800;">${escHtml(data.badgesCount ?? 0)}</div>
+          </div>
+          <div style="background:var(--bg,#f8fafc);border:1px solid var(--line,#e2e8f0);border-radius:10px;padding:10px;">
+            <div style="font-size:0.68rem;text-transform:uppercase;color:var(--muted,#64748b);font-weight:700;">${escHtml(data.framework || 'SEWA')} Hrs</div>
+            <div style="font-size:1.05rem;font-weight:800;">${escHtml(data.sewaHours ?? 0)}</div>
+          </div>
+        </div>
+        <textarea id="ppcWaTextarea" readonly rows="7" style="width:100%;font-family:inherit;font-size:0.84rem;line-height:1.45;padding:10px 12px;border-radius:10px;border:1px solid var(--line,#e2e8f0);background:var(--bg,#f8fafc);color:var(--ink,#0f172a);resize:vertical;">${escHtml(data.whatsappText || '')}</textarea>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap;">
+          <button type="button" class="saas-btn-secondary" id="ppcCopyBtn">Copy Text</button>
+          <a class="saas-btn-primary" href="${escHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;">Open WhatsApp ↗</a>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    const close = () => { document.removeEventListener('keydown', onEsc); overlay.remove(); };
+    const onEsc = (e) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onEsc);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+    overlay.querySelector('#closePpcModalBtn')?.addEventListener('click', close);
+    overlay.querySelector('#ppcMonthSelect')?.addEventListener('change', (e) => {
+      close();
+      openParentProgressCard(encId, member, e.target.value);
+    });
+    overlay.querySelector('#ppcCopyBtn')?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(data.whatsappText || '');
+        showToast({ title: 'Progress card copied', subtitle: 'Ready to paste into WhatsApp.' });
+      } catch {
+        overlay.querySelector('#ppcWaTextarea')?.select();
+        showToast({ title: 'Text selected', subtitle: 'Press Ctrl+C to copy.' });
+      }
+    });
+  } catch (err) {
+    showToast({ title: 'Could not build progress card', subtitle: err.message, isError: true });
+  }
+}
+
+async function openParentConsentLinkModal(encId, member, generatedData = null) {
+  const existing = document.getElementById('parentConsentLinkModal');
+  if (existing) existing.remove();
+  try {
+    const data = generatedData;
+    const fullUrl = data?.url ? new URL(data.url, window.location.origin).href : '';
+    let waDigits = String(member.parentPhone || '').replace(/[^0-9]/g, '');
+    if (waDigits.length === 10) waDigits = `91${waDigits}`;
+    const waShareUrl = fullUrl
+      ? `https://wa.me/${waDigits}?text=${encodeURIComponent(`Please review ${member.name || member.enrollmentNo}'s club progress and complete OTP-verified DPDP guardian consent here: ${fullUrl}`)}`
+      : '';
+    const overlay = document.createElement('div');
+    overlay.id = 'parentConsentLinkModal';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:1200;background:rgba(15,23,42,0.52);display:flex;align-items:center;justify-content:center;padding:16px;';
+    overlay.innerHTML = `
+      <div style="width:100%;max-width:480px;background:var(--surface,#fff);border:1px solid var(--line,#e2e8f0);border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(15,23,42,0.22);color:var(--ink,#0f172a);">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;font-size:1.05rem;font-weight:800;">DPDP Guardian Consent Link</h3>
+            <p style="margin:3px 0 0;font-size:0.8rem;color:var(--muted,#64748b);">${escHtml(member.name || member.enrollmentNo)} · 72h OTP-verified single-subject link</p>
+          </div>
+          <button type="button" id="closePclModalBtn" aria-label="Close" style="border:1px solid var(--line,#e2e8f0);background:var(--bg,#f8fafc);width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:16px;">&times;</button>
+        </div>
+        <p style="font-size:0.82rem;color:var(--muted,#64748b);margin:0 0 10px;">Status: <strong>${(data?.guardianConsent ?? member.guardianConsent) ? 'Consent Verified' : 'Pending Guardian OTP'}</strong>${(member.parentPhone || member.guardianEmail) ? ` · On file: <strong>${escHtml(member.parentPhone || member.guardianEmail)}</strong>` : ' · <span style="color:#92400e;">No parent phone/email registered yet</span>'}</p>
+        ${fullUrl
+          ? `<input id="pclUrlInput" type="text" readonly value="${escHtml(fullUrl)}" style="width:100%;padding:9px 11px;border-radius:8px;border:1px solid var(--line,#e2e8f0);background:var(--bg,#f8fafc);font-size:0.78rem;color:var(--ink,#0f172a);" />`
+          : `<p style="font-size:0.8rem;color:var(--muted,#64748b);margin:0 0 8px;">Opening this dialog does <strong>not</strong> invalidate any previously sent link. Click <strong>Generate New Link</strong> to rotate and create a fresh 72h link.</p>`}
+        <div style="display:flex;justify-content:space-between;gap:8px;margin-top:14px;flex-wrap:wrap;">
+          <button type="button" class="saas-btn-secondary" id="pclRevokeBtn" style="color:#991b1b;border-color:#fecaca;">Revoke Links</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${fullUrl ? `<button type="button" class="saas-btn-secondary" id="pclCopyBtn">Copy Link</button><a class="saas-btn-secondary" href="${escHtml(waShareUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;">WhatsApp ↗</a><a class="saas-btn-primary" href="${escHtml(fullUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;">Open ↗</a>` : `<button type="button" class="saas-btn-primary" id="pclGenerateBtn">Generate New Link</button>`}
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    const close = () => { document.removeEventListener('keydown', onEsc); overlay.remove(); };
+    const onEsc = (e) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onEsc);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+    overlay.querySelector('#closePclModalBtn')?.addEventListener('click', close);
+    overlay.querySelector('#pclGenerateBtn')?.addEventListener('click', async () => {
+      try {
+        const res = await apiRequest(`/api/mentor/members/${encId}/parent-link`, {
+          authScope: 'mentor',
+          method: 'POST',
+          autoRedirectOn401: true
+        });
+        close();
+        openParentConsentLinkModal(encId, member, res);
+      } catch (err) {
+        showToast({ title: 'Could not generate consent link', subtitle: err.message, isError: true });
+      }
+    });
+    overlay.querySelector('#pclCopyBtn')?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(fullUrl);
+        showToast({ title: 'Consent link copied', subtitle: 'Share directly with the parent/guardian.' });
+      } catch {
+        overlay.querySelector('#pclUrlInput')?.select();
+      }
+    });
+    overlay.querySelector('#pclRevokeBtn')?.addEventListener('click', async () => {
+      const ok = await openConfirmModal({
+        title: 'Revoke all active parent links?',
+        description: `Previously sent DPDP links for ${member.name || member.enrollmentNo} will stop working immediately.`,
+        confirmLabel: 'Revoke Links',
+        danger: true
+      });
+      if (!ok) return;
+      try {
+        await apiRequest(`/api/mentor/members/${encId}/parent-link/revoke`, { authScope: 'mentor', method: 'POST', autoRedirectOn401: true });
+        showToast({ title: 'Parent links revoked', subtitle: `Previous links for ${member.name || member.enrollmentNo} no longer work.` });
+        close();
+      } catch (err) {
+        showToast({ title: 'Could not revoke links', subtitle: err.message, isError: true });
+      }
+    });
+  } catch (err) {
+    showToast({ title: 'Could not open consent link dialog', subtitle: err.message, isError: true });
+  }
+}
+
+async function openBatchParentDigestModal(selectedMonth = '') {
+  const existing = document.getElementById('batchParentDigestModal');
+  if (existing) existing.remove();
+  try {
+    const monthParam = selectedMonth || new Date().toISOString().slice(0, 7);
+    const data = await apiRequest(`/api/mentor/progress-cards/batch?month=${encodeURIComponent(monthParam)}`, { authScope: 'mentor', autoRedirectOn401: true });
+    const overlay = document.createElement('div');
+    overlay.id = 'batchParentDigestModal';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:1200;background:rgba(15,23,42,0.52);display:flex;align-items:center;justify-content:center;padding:16px;';
+    const safeDigestUrl = /^https:\/\/wa\.me\//i.test(String(data.digestWhatsappUrl || '')) ? data.digestWhatsappUrl : '#';
+    const monthOptions = buildMonthOptions()
+      .map(o => `<option value="${o.val}" ${o.val === monthParam ? 'selected' : ''}>${escHtml(o.label)}</option>`).join('');
+    overlay.innerHTML = `
+      <div style="width:100%;max-width:560px;max-height:85vh;display:flex;flex-direction:column;background:var(--surface,#fff);border:1px solid var(--line,#e2e8f0);border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(15,23,42,0.22);color:var(--ink,#0f172a);">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;font-size:1.05rem;font-weight:800;">Monthly Parent Broadcast Digest</h3>
+            <p style="margin:3px 0 0;font-size:0.8rem;color:var(--muted,#64748b);">${escHtml(data.clubName || '')} · ${escHtml(data.monthLabel || '')} · ${escHtml((data.cards || []).length)} student${(data.cards || []).length === 1 ? '' : 's'}</p>
+          </div>
+          <button type="button" id="closeBpdModalBtn" aria-label="Close" style="border:1px solid var(--line,#e2e8f0);background:var(--bg,#f8fafc);width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:16px;">&times;</button>
+        </div>
+        <select id="bpdMonthSelect" style="width:100%;margin-bottom:10px;padding:7px 10px;border-radius:8px;border:1px solid var(--line,#e2e8f0);background:var(--bg,#f8fafc);font-size:0.82rem;">${monthOptions}</select>
+        <textarea readonly rows="6" style="width:100%;font-family:inherit;font-size:0.82rem;line-height:1.45;padding:10px 12px;border-radius:10px;border:1px solid var(--line,#e2e8f0);background:var(--bg,#f8fafc);color:var(--ink,#0f172a);margin-bottom:10px;">${escHtml(data.digestText || '')}</textarea>
+        <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+          <button type="button" class="saas-btn-secondary" id="bpdCopyDigestBtn">Copy Club Digest</button>
+          <a class="saas-btn-primary" href="${escHtml(safeDigestUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;">Broadcast on WhatsApp ↗</a>
+        </div>
+        <div style="overflow:auto;border-top:1px solid var(--line,#e2e8f0);padding-top:10px;display:flex;flex-direction:column;gap:6px;">
+          ${(data.cards || []).map(c => {
+            const url = /^https:\/\/wa\.me\//i.test(String(c.whatsappUrl || '')) ? c.whatsappUrl : '#';
+            const bCount = Number(c.badgesCount ?? 0);
+            return `
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--line,#e2e8f0);border-radius:9px;background:var(--bg,#f8fafc);">
+                <div style="min-width:0;">
+                  <strong style="font-size:0.83rem;">${escHtml(c.student?.name || c.student?.enrollmentNo)}</strong>
+                  <span style="font-size:0.74rem;color:var(--muted,#64748b);margin-left:6px;">${c.attendancePct !== null ? `${c.attendancePct}%` : '—'} · ${bCount} badge${bCount === 1 ? '' : 's'}</span>
+                </div>
+                <a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer" class="saas-btn-secondary" style="padding:4px 10px;font-size:0.74rem;text-decoration:none;">Send ↗</a>
+              </div>
+            `;
+          }).join('') || '<div class="empty-state" style="padding:12px;">No active students yet.</div>'}
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    const close = () => { document.removeEventListener('keydown', onEsc); overlay.remove(); };
+    const onEsc = (e) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onEsc);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+    overlay.querySelector('#closeBpdModalBtn')?.addEventListener('click', close);
+    overlay.querySelector('#bpdMonthSelect')?.addEventListener('change', (e) => {
+      close();
+      openBatchParentDigestModal(e.target.value);
+    });
+    overlay.querySelector('#bpdCopyDigestBtn')?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(data.digestText || '');
+        showToast({ title: 'Club digest copied', subtitle: 'Ready to paste into your parent WhatsApp group.' });
+      } catch {}
+    });
+  } catch (err) {
+    showToast({ title: 'Could not load monthly digest', subtitle: err.message, isError: true });
+  }
+}
+
 export function toggleRowMenu(btn, encId) {
   const menu = document.getElementById('rowActionMenu');
   if (openMenuEncId === encId && menu.classList.contains('open')) {
@@ -341,6 +578,14 @@ export function toggleRowMenu(btn, encId) {
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/></svg>
         Award Badge
       </button>
+      <button type="button" class="row-menu-item" id="menuParentCardBtn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        Parent Progress Card
+      </button>
+      <button type="button" class="row-menu-item" id="menuParentConsentBtn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        DPDP Consent Link
+      </button>
     ` : ''}
     ${member.status === 'revoked' ? '<button type="button" class="row-menu-item" id="menuRestoreBtn">Restore Member</button>' : ''}
     <div class="row-menu-divider"></div>
@@ -357,6 +602,14 @@ export function toggleRowMenu(btn, encId) {
   menu.querySelector('#menuAwardBadgeBtn')?.addEventListener('click', () => {
     closeRowMenu();
     openBadgeDrawer(member.enrollmentNo);
+  });
+  menu.querySelector('#menuParentCardBtn')?.addEventListener('click', () => {
+    closeRowMenu();
+    openParentProgressCard(encId, member);
+  });
+  menu.querySelector('#menuParentConsentBtn')?.addEventListener('click', () => {
+    closeRowMenu();
+    openParentConsentLinkModal(encId, member);
   });
   menu.querySelector('#menuRestoreBtn')?.addEventListener('click', () => {
     closeRowMenu();
@@ -537,6 +790,7 @@ export function initMembersModule() {
   );
 
   document.getElementById('openAddDrawerBtn')?.addEventListener('click', openAddDrawer);
+  document.getElementById('openBatchParentDigestBtn')?.addEventListener('click', openBatchParentDigestModal);
   document.getElementById('closeAddDrawerBtn')?.addEventListener('click', closeAddDrawer);
   document.getElementById('cancelAddDrawerBtn')?.addEventListener('click', closeAddDrawer);
   document.getElementById('addMemberDrawerBackdrop')?.addEventListener('click', closeAddDrawer);
@@ -556,6 +810,8 @@ export function initMembersModule() {
     const sectionEl = document.getElementById('addSectionInput');
     const houseEl = document.getElementById('addHouseSelect');
     const roleEl = document.getElementById('addRoleSelect');
+    const parentPhoneEl = document.getElementById('addParentPhoneInput');
+    const guardianEmailEl = document.getElementById('addGuardianEmailInput');
     const submitBtn = document.getElementById('submitAddMemberBtn');
 
     errBox.textContent = '';
@@ -573,7 +829,9 @@ export function initMembersModule() {
           grade: gradeEl.value,
           section: sectionEl.value,
           house: houseEl?.value || '',
-          role: roleEl.value
+          role: roleEl.value,
+          parentPhone: parentPhoneEl?.value.trim() || '',
+          guardianEmail: guardianEmailEl?.value.trim() || ''
         },
         autoRedirectOn401: true
       });
@@ -585,6 +843,8 @@ export function initMembersModule() {
       nameEl.value = '';
       gradeEl.value = '';
       sectionEl.value = '';
+      if (parentPhoneEl) parentPhoneEl.value = '';
+      if (guardianEmailEl) guardianEmailEl.value = '';
       if (houseEl) {
         houseEl.value = '';
         syncCustomSelect(houseEl);

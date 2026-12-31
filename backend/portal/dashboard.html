@@ -1918,6 +1918,56 @@
       text-align: left;
     }
 
+    .ql-roster-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      min-height: 46px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--surface, #fff);
+      color: var(--ink);
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    .ql-roster-row.is-present { border-color: #86efac; background: #f0fdf4; }
+    .ql-roster-row.is-absent { border-color: #fca5a5; background: #fef2f2; }
+    .ql-status-pill {
+      font-size: 0.74rem;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+    .ql-roster-row.is-present .ql-status-pill { background: #dcfce7; color: #166534; }
+    .ql-roster-row.is-absent .ql-status-pill { background: #fee2e2; color: #991b1b; }
+    #quickLogDrawer .saas-drawer-body input[type="date"],
+    #quickLogDrawer .saas-drawer-body input[type="search"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--line-strong, var(--line));
+      border-radius: 10px;
+      background: var(--surface, #fff);
+      color: var(--ink);
+      font-size: 0.9rem;
+      font-family: inherit;
+    }
+    .ql-photo-box {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border: 1px dashed var(--line-strong, var(--line));
+      border-radius: 10px;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
     .saas-drawer-footer {
       padding: 14px 22px;
       border-top: 1px solid var(--line);
@@ -2039,7 +2089,7 @@
       display: none;
       position: fixed;
       inset: 0;
-      z-index: 800;
+      z-index: 1400;
       background: rgba(15, 28, 41, 0.45);
       align-items: center;
       justify-content: center;
@@ -2116,16 +2166,18 @@
     /* ── Toast Notifications ────────────────────────────────────────── */
     #saasToastContainer {
       position: fixed;
-      right: 20px;
-      bottom: 20px;
+      left: 50%;
+      top: 14px;
+      transform: translateX(-50%);
       z-index: 950;
       display: flex;
       flex-direction: column;
+      align-items: center;
       gap: 8px;
       pointer-events: none;
     }
     .saas-toast {
-      pointer-events: auto;
+      pointer-events: none;
       min-width: 260px;
       max-width: 360px;
       background: var(--surface);
@@ -2144,7 +2196,7 @@
     .saas-toast-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
     .saas-toast-code-row { margin-top: 6px; display: flex; align-items: center; gap: 8px; }
     .saas-toast-code { font-family: var(--font-mono); font-size: 13px; font-weight: 700; color: var(--ink); }
-    .saas-toast-close { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px; }
+    .saas-toast-close { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px; pointer-events: auto; }
 
     /* ── Harmonize Calendar Board & Typography ──────────────────────── */
     .cc-cal-card {
@@ -2346,7 +2398,10 @@
           </button>
           <span class="topbar-title" id="topbarSectionTitle">Overview</span>
         </div>
-        <span class="topbar-date" id="topbarDate"></span>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button type="button" class="saas-btn-primary" id="topbarQuickLogBtn" style="padding:6px 12px;font-size:0.78rem;">30s Log</button>
+          <span class="topbar-date" id="topbarDate"></span>
+        </div>
       </header>
 
       <div class="workspace-body">
@@ -2358,9 +2413,10 @@
               <p class="cc-club-sub" id="mHeroSub">Summary of student submissions, pending approvals, and upcoming club activity.</p>
             </div>
             <div class="ov-quick-actions">
+              <button type="button" class="saas-btn-primary" id="quickLog30Btn">30s Quick Log</button>
               <button type="button" class="saas-btn-secondary" id="quickAttBtn">+ Take Attendance</button>
               <button type="button" class="saas-btn-secondary" id="quickTaskBtn">+ Assign Task</button>
-              <button type="button" class="saas-btn-primary" id="quickActBtn">+ New Activity</button>
+              <button type="button" class="saas-btn-secondary" id="quickActBtn">+ New Activity</button>
             </div>
           </div>
 
@@ -2426,6 +2482,7 @@
                 </div>
                 <select id="actTagFilter" class="act-filter-select" aria-label="Filter activities by category">
                   <option value="all">All categories</option>
+                  <option value="Session">Session</option>
                   <option value="Activity">Activity</option>
                   <option value="Project">Project</option>
                   <option value="Event">Event</option>
@@ -2452,6 +2509,7 @@
               <p class="mem-page-meta"><span id="memberCountBadge">0 active</span><span id="memLeaderMeta"></span></p>
             </div>
             <div class="mem-head-actions">
+              <button type="button" class="saas-btn-secondary" id="openBatchParentDigestBtn">Monthly Parent Digest</button>
               <button type="button" class="saas-btn-secondary" id="openAwardBadgeBtn" style="display:none;">+ Award Badge</button>
               <button type="button" class="saas-btn-primary" id="openAddDrawerBtn">+ Add Member</button>
             </div>
@@ -2843,6 +2901,12 @@
           <option value="president">President</option>
         </select>
 
+        <label for="addParentPhoneInput">Parent WhatsApp / Phone (optional)</label>
+        <input type="tel" id="addParentPhoneInput" placeholder="e.g., +91 98765 43210" autocomplete="off" />
+
+        <label for="addGuardianEmailInput">Guardian Email (optional)</label>
+        <input type="email" id="addGuardianEmailInput" placeholder="e.g., parent@example.com" autocomplete="off" />
+
         <div class="status-msg" id="addDrawerError"></div>
       </div>
       <div class="saas-drawer-footer">
@@ -2884,6 +2948,52 @@
       <div class="saas-drawer-footer">
         <button type="button" class="saas-btn-secondary" id="cancelEventDrawerBtn">Cancel</button>
         <button type="submit" class="saas-btn-primary" id="submitEventBtn">Publish Event</button>
+      </div>
+    </form>
+  </aside>
+
+  <!-- ── 30-Second Quick Session Log Drawer ───────────────────────── -->
+  <div class="saas-drawer-backdrop" id="quickLogDrawerBackdrop"></div>
+  <aside class="saas-drawer" id="quickLogDrawer" role="dialog" aria-modal="true" aria-labelledby="quickLogTitle">
+    <div class="saas-drawer-header">
+      <h3 class="saas-drawer-title" id="quickLogTitle">30-Second Session Log</h3>
+      <button type="button" class="saas-drawer-close" id="closeQuickLogBtn" aria-label="Close drawer">&times;</button>
+    </div>
+    <form id="quickLogForm" autocomplete="off" style="display:flex; flex-direction:column; flex:1; min-height:0;">
+      <div class="saas-drawer-body">
+        <p style="font-size:12.5px; color:var(--muted); margin:0 0 12px;">Everyone starts as <strong>Present</strong> — tap only the absent students, optionally snap 1 proof photo, and save in one atomic step.</p>
+        <label for="qlTitleInput">Session Title</label>
+        <input type="text" id="qlTitleInput" value="Weekly Club Session" required />
+        <label for="qlDateInput">Date</label>
+        <input type="date" id="qlDateInput" required />
+        <label for="qlNoteInput">1-line summary (optional)</label>
+        <input type="text" id="qlNoteInput" placeholder="e.g. Tested ultrasonic obstacle sensor" />
+        <div class="ql-photo-box">
+          <div style="min-width:0;flex:1;">
+            <strong style="font-size:12.5px;display:block;">Session Proof Photo (optional)</strong>
+            <span id="qlPhotoLabel" style="font-size:11.5px;color:var(--muted);">Queues automatically for Admin &amp; Inspection Binder</span>
+          </div>
+          <label class="saas-btn-secondary" style="padding:5px 10px;font-size:12px;cursor:pointer;">
+            Add / Snap Photo
+            <input type="file" id="qlPhotoInput" accept="image/*" capture="environment" hidden />
+          </label>
+          <button type="button" class="saas-btn-secondary" id="qlPhotoClearBtn" style="display:none;padding:5px 9px;font-size:12px;">Remove</button>
+          <div id="qlPhotoPreviewWrap" style="display:none;width:100%;"></div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin:14px 0 8px; gap:8px; flex-wrap:wrap;">
+          <strong style="font-size:13px;">Attendance (<span id="qlPresentCount">0</span> present)</strong>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="saas-btn-secondary" id="qlResetDraftBtn" style="padding:4px 10px; font-size:12px;">Reset</button>
+            <button type="button" class="saas-btn-secondary" id="qlMarkAllPresentBtn" style="padding:4px 10px; font-size:12px;">All Present</button>
+          </div>
+        </div>
+        <input type="search" id="qlSearchInput" placeholder="Filter students by name or ID…" style="margin-bottom:8px;" />
+        <div id="qlRosterList" style="display:flex; flex-direction:column; gap:6px;"></div>
+        <div id="qlError" class="status-msg" role="alert"></div>
+      </div>
+      <div class="saas-drawer-footer">
+        <button type="button" class="saas-btn-secondary" id="cancelQuickLogBtn">Cancel</button>
+        <button type="submit" class="saas-btn-primary" id="qlSubmitBtn">Save Session &amp; Attendance</button>
       </div>
     </form>
   </aside>

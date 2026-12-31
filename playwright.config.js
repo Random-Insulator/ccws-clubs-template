@@ -31,6 +31,8 @@ module.exports = defineConfig({
     env: {
       PORT: '3199',
       JWT_SECRET: 'smoke_test_jwt_secret_cambridge',
+      ALLOW_TENANT_QUERY_OVERRIDE: '1',
+      ALLOW_DEV_OTP: '1',
       DISABLE_CLOUDINARY_ATTACHMENTS: '1',
       DATABASE_URL: '',
       POSTGRES_URL: '',

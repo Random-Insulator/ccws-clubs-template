@@ -176,7 +176,7 @@ export async function loadAdminSchoolConfig() {
     setPairColor('Gold', cfg.goldColor, '#B88C28');
     setV('scActiveTerm', cfg.activeTerm || '2026-27-T1');
     setV('scFrameworkLabel', cfg.frameworkLabel || 'SEWA');
-    setV('scPeerChatEnabled', cfg.peerChatEnabled === false ? 'false' : 'true');
+    setV('scPeerChatEnabled', cfg.peerChatEnabled ? 'true' : 'false');
     setV('scAiName', b.aiName || '');
     setV('scGradeRange', b.gradeRange || '');
     setV('scVenuesInput', Array.isArray(cfg.venues) ? cfg.venues.join(', ') : '');
@@ -375,13 +375,14 @@ export async function resolveReportedMsg(reportId, status) {
   }
 }
 
-export async function exportHpcCsv() {
+export async function exportHpcCsv(format = '') {
   const token = getToken('admin');
   if (!token) { showLoginScreen(); return; }
+  const cleanFmt = ['entab', 'edunext', 'saras'].includes(String(format || '').toLowerCase()) ? String(format).toLowerCase() : 'csv';
   const btn = document.getElementById('exportHpcCsvBtn');
   if (btn) btn.disabled = true;
   try {
-    const res = await fetch('/api/admin/hpc-export?format=csv', {
+    const res = await fetch(`/api/admin/hpc-export?format=${encodeURIComponent(cleanFmt)}`, {
       headers: { Authorization: `Bearer ${token}` }
     });
     if (res.status === 401) { showLoginScreen(); return; }
@@ -392,12 +393,13 @@ export async function exportHpcCsv() {
     const a = document.createElement('a');
     a.href = url;
     const schoolSlug = (globalThis.__ccSchoolBranding?.schoolId || 'school').replace(/[^a-z0-9_-]/gi, '');
-    a.download = `${schoolSlug}-hpc-export-${new Date().toISOString().slice(0, 10)}.csv`;
+    const suffix = cleanFmt === 'csv' ? '' : `-${cleanFmt}`;
+    a.download = `${schoolSlug}-hpc-export${suffix}-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showToast({ title: 'HPC ERP CSV downloaded' });
+    showToast({ title: `${cleanFmt === 'csv' ? 'HPC' : cleanFmt.toUpperCase()} CSV downloaded` });
   } catch (err) {
     showToast({ title: 'Export failed', subtitle: err.message, isError: true });
   } finally {
@@ -650,9 +652,19 @@ async function ensureDossierClubCheckboxes() {
 }
 
 export async function loadInspectionDossier() {
-  const host = document.getElementById('ccInspectionPrint');
+  const host = document.getElementById('inspectionDossierHost') || document.getElementById('ccInspectionPrint');
+  const sealBar = document.getElementById('dossierSealBar');
+  const sealHash = document.getElementById('dossierSealHash');
+  const sealTime = document.getElementById('dossierSealTime');
+  const lockBadge = document.getElementById('dossierLockBadge');
+  const verifyWrap = document.getElementById('dossierVerifyLinkWrap');
+  const verifyLink = document.getElementById('dossierVerifyLink');
+  const signRow = document.getElementById('dossierSignRow');
   if (!host) return;
+  if (sealBar) sealBar.style.display = 'none';
+  if (signRow) signRow.classList.remove('is-loaded');
   await ensureDossierClubCheckboxes();
+  loadDossierSnapshots();
 
   const acadYear = document.getElementById('dossierAcadYear')?.value.trim() || '2026-27';
   const fromDate = document.getElementById('dossierFromDate')?.value || '';
@@ -748,11 +760,11 @@ export async function loadInspectionDossier() {
                     </tr>
                   </thead>
                   <tbody>
-                    ${c.sessions.slice(0, 15).map(s => `
+                    ${c.sessions.map(s => `
                       <tr>
                         <td style="padding:6px 8px;border-bottom:1px solid #F1F5F9;">${escHtml(s.sessionDate)}${s.startTime ? ` ${escHtml(s.startTime)}` : ''}</td>
                         <td style="padding:6px 8px;border-bottom:1px solid #F1F5F9;font-weight:600;color:#1B2A3A;">${escHtml(s.title)}</td>
-                        <td style="padding:6px 8px;border-bottom:1px solid #F1F5F9;">${s.presentCount} / ${s.totalRecords} (${s.absentCount} absent, ${s.excusedCount} excused)</td>
+                        <td style="padding:6px 8px;border-bottom:1px solid #F1F5F9;">${s.presentCount} / ${s.totalRecords} (${s.absentCount} absent${s.lateCount ? `, ${s.lateCount} late` : ''}, ${s.excusedCount} excused)</td>
                         <td style="padding:6px 8px;border-bottom:1px solid #F1F5F9;">${s.submitted ? 'Mentor Certified' : 'Draft'}</td>
                       </tr>
                     `).join('')}
@@ -765,7 +777,7 @@ export async function loadInspectionDossier() {
               <div style="font-size:0.8rem;font-weight:800;color:#8B1D2C;text-transform:uppercase;margin-bottom:6px;">Approved Activity Photographic Evidence (${(c.approvedActivities || []).length})</div>
               ${(c.approvedActivities || []).length ? `
                 <div class="cc-dossier-photo-grid">
-                  ${c.approvedActivities.slice(0, 6).map(a => `
+                  ${c.approvedActivities.map(a => `
                     <div class="cc-dossier-photo-card">
                       ${a.img ? `<img src="${escHtml(a.img)}" alt="${escHtml(a.title)}" loading="lazy" />` : ''}
                       <div style="padding:8px;">
@@ -798,12 +810,188 @@ export async function loadInspectionDossier() {
         `).join('')}
       </div>
     `;
+    if (d.integrity?.hash && sealBar) {
+      if (sealHash) sealHash.textContent = d.integrity.hash;
+      if (sealTime) {
+        sealTime.textContent = d.integrity.generatedAt
+          ? new Date(d.integrity.generatedAt).toLocaleString('en-IN')
+          : new Date().toLocaleString('en-IN');
+      }
+      if (lockBadge) {
+        lockBadge.textContent = d.integrity.termLocked ? 'Term-Locked Snapshot' : 'Live Preview (Unlocked)';
+        lockBadge.classList.toggle('is-locked', Boolean(d.integrity.termLocked));
+      }
+      if (verifyWrap) verifyWrap.style.display = 'none';
+      sealBar.style.display = 'flex';
+    }
+    if (signRow) signRow.classList.add('is-loaded');
   } catch (err) {
+    if (sealBar) sealBar.style.display = 'none';
+    if (signRow) signRow.classList.remove('is-loaded');
     host.innerHTML = `<div class="empty-state"><p>${escHtml(err.message)}</p></div>`;
   }
 }
 
+export async function loadDossierSnapshots() {
+  const box = document.getElementById('dossierSnapshotsList');
+  if (!box) return;
+  try {
+    const res = await apiRequest('/api/admin/inspection-dossier/snapshots', { authScope: 'admin' });
+    const list = res?.snapshots || [];
+    if (!list.length) {
+      box.textContent = 'No locked snapshots yet. Click "Lock Term Snapshot" above to archive a tamper-evident binder.';
+      return;
+    }
+    box.innerHTML = list.map(s => `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line);">
+        <div>
+          <strong style="color:var(--ink);">${escHtml(s.termLabel || s.academicYear)}</strong>
+          <span style="margin-left:6px;font-size:0.74rem;color:var(--muted);">${escHtml(new Date(s.lockedAt).toLocaleString('en-IN'))}</span>
+          <div style="font-size:0.72rem;font-family:monospace;color:var(--muted);word-break:break-all;">SHA-256: ${escHtml(s.integrityHash)}</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn" style="font-size:0.74rem;padding:5px 10px;" data-view-snap="${escHtml(s.id)}">View / Print</button>
+          <a href="/api/public/verify-dossier/${encodeURIComponent(s.integrityHash)}" target="_blank" rel="noopener noreferrer" class="btn" style="font-size:0.74rem;padding:5px 10px;">Verify Hash ↗</a>
+        </div>
+      </div>
+    `).join('');
+    box.querySelectorAll('[data-view-snap]').forEach(btn => {
+      btn.addEventListener('click', () => viewLockedSnapshot(btn.dataset.viewSnap));
+    });
+  } catch (err) {
+    box.textContent = err.message || 'Could not load snapshots.';
+  }
+}
+
+export async function viewLockedSnapshot(snapshotId) {
+  const host = document.getElementById('inspectionDossierHost');
+  const sealBar = document.getElementById('dossierSealBar');
+  const sealHash = document.getElementById('dossierSealHash');
+  const sealTime = document.getElementById('dossierSealTime');
+  const lockBadge = document.getElementById('dossierLockBadge');
+  const verifyWrap = document.getElementById('dossierVerifyLinkWrap');
+  const verifyLink = document.getElementById('dossierVerifyLink');
+  const signRow = document.getElementById('dossierSignRow');
+  if (!host || !snapshotId) return;
+  try {
+    const res = await apiRequest(`/api/admin/inspection-dossier/snapshots/${encodeURIComponent(snapshotId)}`, { authScope: 'admin' });
+    const snap = res?.snapshot;
+    const p = snap?.payload || {};
+    const clubs = p.clubs || [];
+    host.innerHTML = `
+      <div class="cc-dossier-sheet">
+        <div class="cc-dossier-cover">
+          <div>
+            <div style="font-size:0.74rem;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:#8B1D2C;">${escHtml(snap.schoolName || 'School')} · Archived Snapshot</div>
+            <h2 style="font-size:1.55rem;color:#1B2A3A;margin:6px 0 4px;">${escHtml(snap.termLabel || snap.academicYear)}</h2>
+            <div style="font-size:0.84rem;color:#475569;">Academic Year: <strong>${escHtml(snap.academicYear)}</strong> · Locked ${escHtml(new Date(snap.lockedAt).toLocaleString('en-IN'))}</div>
+          </div>
+        </div>
+        ${clubs.map((c, idx) => `
+          <section class="cc-dossier-club-block">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;border-bottom:1px solid #E2E8F0;padding-bottom:10px;margin-bottom:12px;">
+              <div>
+                <h3 style="margin:0;font-size:1.08rem;color:#1B2A3A;">${idx + 1}. ${escHtml(c.name)} Club</h3>
+                <div style="font-size:0.78rem;color:#475569;margin-top:2px;">Mentor: <strong>${escHtml(c.mentorName || '—')}</strong> · Members: <strong>${c.activeMembers ?? 0}</strong> · Attendance: <strong>${c.attendancePct !== null && c.attendancePct !== undefined ? `${c.attendancePct}%` : '—'}</strong> · SEWA Logged: <strong>${c.totalSewaHours || 0} hrs</strong></div>
+              </div>
+            </div>
+            <div style="margin-bottom:12px;">
+              <div style="font-size:0.78rem;font-weight:800;color:#8B1D2C;text-transform:uppercase;margin-bottom:6px;">Attendance Registers (${(c.sessions || []).length})</div>
+              ${(c.sessions || []).length ? `
+                <table style="width:100%;border-collapse:collapse;font-size:0.78rem;">
+                  <thead><tr style="background:#F8FAFC;text-align:left;color:#475569;"><th style="padding:6px 8px;border-bottom:1px solid #E2E8F0;">Date</th><th style="padding:6px 8px;border-bottom:1px solid #E2E8F0;">Session</th><th style="padding:6px 8px;border-bottom:1px solid #E2E8F0;">Present / Total</th><th style="padding:6px 8px;border-bottom:1px solid #E2E8F0;">Status</th></tr></thead>
+                  <tbody>${c.sessions.map(s => `<tr><td style="padding:6px 8px;border-bottom:1px solid #F1F5F9;">${escHtml(s.sessionDate)}${s.startTime ? ` ${escHtml(s.startTime)}` : ''}</td><td style="padding:6px 8px;border-bottom:1px solid #F1F5F9;font-weight:600;color:#1B2A3A;">${escHtml(s.title)}</td><td style="padding:6px 8px;border-bottom:1px solid #F1F5F9;">${s.presentCount ?? 0} / ${s.totalRecords ?? 0} (${s.absentCount ?? 0} absent${s.lateCount ? `, ${s.lateCount} late` : ''}, ${s.excusedCount ?? 0} excused)</td><td style="padding:6px 8px;border-bottom:1px solid #F1F5F9;">${s.submitted ? 'Mentor Certified' : 'Draft'}</td></tr>`).join('')}</tbody>
+                </table>
+              ` : '<p style="font-size:0.78rem;color:#64748B;">No attendance sessions recorded.</p>'}
+            </div>
+            <div style="margin-bottom:12px;">
+              <div style="font-size:0.78rem;font-weight:800;color:#8B1D2C;text-transform:uppercase;margin-bottom:6px;">Approved Activity Photographic Evidence (${(c.approvedActivities || []).length})</div>
+              ${(c.approvedActivities || []).length ? `<div class="cc-dossier-photo-grid">${c.approvedActivities.map(a => `<div class="cc-dossier-photo-card">${a.img ? `<img src="${escHtml(a.img)}" alt="${escHtml(a.title)}" loading="lazy" />` : ''}<div style="padding:8px;"><div style="font-size:0.78rem;font-weight:700;color:#1B2A3A;">${escHtml(a.title)}</div><div style="font-size:0.7rem;color:#64748B;">${escHtml(a.date || '')}${a.sewaHours ? ` · ${a.sewaHours} hrs` : ''}</div></div></div>`).join('')}</div>` : '<p style="font-size:0.78rem;color:#64748B;">No approved activities in this range.</p>'}
+            </div>
+            ${(c.sewaLogs || []).length ? `<div style="margin-bottom:12px;"><div style="font-size:0.78rem;font-weight:800;color:#8B1D2C;text-transform:uppercase;margin-bottom:6px;">Service Hours Log</div><ul style="margin:0;padding-left:18px;font-size:0.78rem;color:#334155;">${c.sewaLogs.map(l => `<li><strong>${escHtml(l.title)}</strong> (${escHtml(l.kind)}) — ${l.totalHours} total hrs (${l.participants} participants)</li>`).join('')}</ul></div>` : ''}
+            <div style="margin-top:10px;padding-top:8px;border-top:1px dashed #CBD5E1;display:flex;justify-content:space-between;gap:16px;font-size:0.75rem;color:#475569;"><div>${escHtml(c.mentorSignOff?.verificationText || '')}</div><div style="text-align:right;white-space:nowrap;"><div style="font-weight:800;color:#1B2A3A;">${escHtml(c.mentorSignOff?.mentorName || c.mentorName)}</div><div>Faculty Mentor Sign-Off</div></div></div>
+          </section>
+        `).join('')}
+      </div>
+    `;
+    if (sealHash) sealHash.textContent = snap.integrityHash;
+    if (sealTime) sealTime.textContent = new Date(snap.lockedAt).toLocaleString('en-IN');
+    if (lockBadge) { lockBadge.textContent = 'Term-Locked Snapshot'; lockBadge.classList.add('is-locked'); }
+    if (verifyWrap && verifyLink) {
+      const url = `/api/public/verify-dossier/${snap.integrityHash}`;
+      verifyLink.href = url; verifyLink.textContent = url; verifyWrap.style.display = 'block';
+    }
+    if (sealBar) sealBar.style.display = 'flex';
+    if (signRow) signRow.classList.add('is-loaded');
+    host.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) {
+    showToast({ title: 'Could not open snapshot', subtitle: err.message, isError: true });
+  }
+}
+
+export async function lockInspectionDossier() {
+  const btn = document.getElementById('lockDossierBtn');
+  const lockBadge = document.getElementById('dossierLockBadge');
+  const sealHash = document.getElementById('dossierSealHash');
+  const sealTime = document.getElementById('dossierSealTime');
+  const sealBar = document.getElementById('dossierSealBar');
+  const verifyWrap = document.getElementById('dossierVerifyLinkWrap');
+  const verifyLink = document.getElementById('dossierVerifyLink');
+  const acadYear = document.getElementById('dossierAcadYear')?.value.trim() || '2026-27';
+  const termLabel = document.getElementById('dossierTermLabel')?.value.trim() || `${acadYear} Locked Binder`;
+  const fromDate = document.getElementById('dossierFromDate')?.value || '';
+  const toDate = document.getElementById('dossierToDate')?.value || '';
+  const allClubCbs = document.querySelectorAll('.dossier-club-cb');
+  const clubs = Array.from(document.querySelectorAll('.dossier-club-cb:checked')).map(el => el.value);
+  if (allClubCbs.length > 0 && clubs.length === 0) {
+    showToast({ title: 'Select at least one club', subtitle: 'Check one or more clubs before locking a term snapshot.', isError: true });
+    return;
+  }
+
+  if (btn) btn.disabled = true;
+  try {
+    const res = await apiRequest('/api/admin/inspection-dossier/lock', {
+      authScope: 'admin',
+      method: 'POST',
+      body: { academicYear: acadYear, termLabel, fromDate, toDate, clubs }
+    });
+    const hash = res?.integrity?.hash || '';
+    if (sealHash && hash) sealHash.textContent = hash;
+    if (sealTime && res?.integrity?.lockedAt) sealTime.textContent = new Date(res.integrity.lockedAt).toLocaleString('en-IN');
+    if (lockBadge) {
+      lockBadge.textContent = 'Term-Locked Snapshot';
+      lockBadge.classList.add('is-locked');
+    }
+    if (verifyWrap && verifyLink && res?.integrity?.verifyUrl) {
+      verifyLink.href = res.integrity.verifyUrl;
+      verifyLink.textContent = res.integrity.verifyUrl;
+      verifyWrap.style.display = 'block';
+    }
+    if (sealBar) sealBar.style.display = 'flex';
+    showToast({ title: 'Term snapshot locked', subtitle: `Saved immutable binder (${hash.slice(0, 12)}…).` });
+    await loadDossierSnapshots();
+  } catch (err) {
+    console.error('lockInspectionDossier failed:', err);
+    showToast({ title: 'Could not lock snapshot', subtitle: err.message, isError: true });
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+document.getElementById('lockDossierBtn')?.addEventListener('click', () => {
+  lockInspectionDossier();
+});
+
 export function printInspectionDossier() {
+  const host = document.getElementById('inspectionDossierHost');
+  if (host && host.innerText.includes('Click Refresh')) {
+    loadInspectionDossier().then(() => {
+      document.body.classList.add('cc-printing-dossier');
+      window.print();
+      setTimeout(() => document.body.classList.remove('cc-printing-dossier'), 1200);
+    });
+    return;
+  }
   document.body.classList.add('cc-printing-dossier');
   const cleanup = () => document.body.classList.remove('cc-printing-dossier');
   if ('onafterprint' in window) window.addEventListener('afterprint', cleanup, { once: true });
@@ -812,17 +1000,18 @@ export function printInspectionDossier() {
 }
 
 export async function askAdminAiPreset(text) {
-  const input = document.getElementById('adminAiQuestion');
+  const input = document.getElementById('adminAiInput') || document.getElementById('adminAiQuestion');
   if (input) input.value = text;
   await submitAdminAiQuestion(text);
 }
 
 async function submitAdminAiQuestion(questionText) {
-  const box = document.getElementById('adminAiAnswerBox');
-  const btn = document.getElementById('adminAiAskBtn');
+  const box = document.getElementById('adminAiResult') || document.getElementById('adminAiAnswerBox');
+  const btn = document.getElementById('adminAiBtn') || document.getElementById('adminAiAskBtn');
   if (!box) return;
-  const question = String(questionText || document.getElementById('adminAiQuestion')?.value || '').trim();
+  const question = String(questionText || (document.getElementById('adminAiInput') || document.getElementById('adminAiQuestion'))?.value || '').trim();
   if (!question) return;
+  box.style.display = 'block';
 
   if (btn) { btn.disabled = true; btn.textContent = 'Analyzing…'; }
   box.innerHTML = '<span style="color:#64748B;">Querying school telemetry &amp; generating grounded summary…</span>';
@@ -1486,7 +1675,7 @@ function bootAdminPortal() {
       accentColor: val('scAccentColor'),
       goldColor: val('scGoldColor'),
       frameworkLabel: val('scFrameworkLabel') || 'SEWA',
-      peerChatEnabled: val('scPeerChatEnabled') !== 'false',
+      peerChatEnabled: val('scPeerChatEnabled') === 'true',
       activeTerm: val('scActiveTerm'),
       venues,
       brand: mergedBrand
@@ -1777,6 +1966,8 @@ Object.assign(window, {
   loadAdminOverview,
   addHouseConfigRow,
   loadInspectionDossier,
+  loadDossierSnapshots,
+  lockInspectionDossier,
   printInspectionDossier,
   askAdminAiPreset,
   openAdminBulkImportModal,

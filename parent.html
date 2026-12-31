@@ -4,16 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0b131e" />
-  <title>Parent Progress &amp; DPDP Consent — CambridgeClubs</title>
+  <title>Parent Progress &amp; DPDP Consent</title>
   <link rel="icon" href="/images/favicon.jpg" type="image/jpeg" />
   <link rel="stylesheet" href="/ccws-theme.css" />
   <style>
+    :root { --font-ui: 'DM Sans', system-ui, -apple-system, sans-serif; --aw-ease: cubic-bezier(0.22, 1, 0.36, 1); }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       min-height: 100vh;
-      background: #f4f6f9;
+      background: var(--brand-ground, #f4f6f9);
       color: #111824;
-      font-family: var(--font-body, 'DM Sans', sans-serif);
+      font-family: var(--font-body, 'DM Sans', system-ui, sans-serif);
       padding: 40px 20px 72px;
     }
     .pv-wrap { max-width: 680px; margin: 0 auto; }
@@ -30,11 +31,16 @@
       font-family: var(--font-ui);
       font-size: 0.84rem;
       font-weight: 700;
-      color: #8b1d2c;
-      background: #faecef;
+      color: var(--brand-accent, #8b1d2c);
+      background: #f1f5f9;
       border-radius: 999px;
       padding: 5px 14px;
       margin-bottom: 12px;
+    }
+    @media (max-width: 520px) {
+      body { padding: 20px 12px 48px; }
+      .pv-card { padding: 18px; }
+      #pvStatsGrid { grid-template-columns: 1fr !important; }
     }
     .pv-title {
       font-family: var(--font-display, 'Champ', sans-serif);
@@ -90,6 +96,20 @@
       <div class="pv-stamp" id="pvSchoolName">Parent Read-Only Progress View</div>
       <h1 class="pv-title" id="pvStudentName">Loading Student Record…</h1>
       <p class="pv-meta" id="pvStudentMeta"></p>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 18px;" id="pvStatsGrid">
+        <div style="background:#f4f6f9;border:1px solid rgba(17,24,36,0.12);border-radius:12px;padding:12px;">
+          <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;color:#475261;">Attendance</div>
+          <div style="font-size:1.35rem;font-weight:900;color:#111824;" id="pvStatAttendance">—</div>
+        </div>
+        <div style="background:#f4f6f9;border:1px solid rgba(17,24,36,0.12);border-radius:12px;padding:12px;">
+          <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;color:#475261;">Sessions</div>
+          <div style="font-size:1.35rem;font-weight:900;color:#111824;" id="pvStatSessions">—</div>
+        </div>
+        <div style="background:#f4f6f9;border:1px solid rgba(17,24,36,0.12);border-radius:12px;padding:12px;">
+          <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;color:#475261;" id="pvStatFrameworkLabel">SEWA Hrs</div>
+          <div style="font-size:1.35rem;font-weight:900;color:#111824;" id="pvStatSewa">0</div>
+        </div>
+      </div>
       <div id="pvBadgesWrap">
         <strong style="font-size:0.88rem;">Earned Honours &amp; Badges</strong>
         <div class="pv-badges" id="pvBadges"></div>
@@ -104,7 +124,16 @@
       </p>
       <form class="pv-form" id="pvConsentForm">
         <label style="font-size:0.86rem;font-weight:700;">Parent / Guardian Full Name
-          <input type="text" id="pvGuardianName" placeholder="e.g. Rajesh Verma" required style="margin-top:6px;" />
+          <input type="text" id="pvGuardianName" placeholder="e.g. Rajesh Verma" style="margin-top:6px;" />
+        </label>
+        <label style="font-size:0.86rem;font-weight:700;">Parent Phone or Email (for OTP verification)
+          <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;">
+            <input type="text" id="pvGuardianContact" placeholder="e.g. +91 98XXXXXX10 or parent@email.com" style="flex:1;min-width:200px;" />
+            <button type="button" class="pv-btn" id="pvRequestOtpBtn" style="background:#1b2a3a;height:42px;padding:0 16px;font-size:0.84rem;">Send OTP</button>
+          </div>
+        </label>
+        <label style="font-size:0.86rem;font-weight:700;">6-Digit Verification OTP
+          <input type="text" id="pvOtpInput" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP" style="margin-top:6px;" />
         </label>
         <label class="pv-check">
           <input type="checkbox" id="pvConsentCheck" />
@@ -114,21 +143,35 @@
           <input type="checkbox" id="pvPublicCheck" />
           <span>Allow my child to share a read-only public Digital Portfolio link (optional).</span>
         </label>
-        <button type="submit" class="pv-btn" id="pvSaveConsentBtn" data-aw-magnetic>Save Guardian Consent</button>
+        <button type="submit" class="pv-btn" id="pvSaveConsentBtn" data-aw-magnetic>Verify OTP &amp; Save Consent</button>
         <div class="pv-status" id="pvConsentStatus"></div>
       </form>
     </section>
   </main>
 
-  <script src="/js/awwwards-engine.js"></script>
+  <script type="module">
+    import { applySchoolBranding } from '/js/shared/branding.js';
+    applySchoolBranding().catch(() => {});
+  </script>
   <script>
     (async function () {
       const hashParams = new URLSearchParams(String(window.location.hash || '').replace(/^#/, ''));
       const queryParams = new URLSearchParams(window.location.search);
-      const token = hashParams.get('token') || queryParams.get('token') || '';
-      if (token && (window.location.hash || queryParams.has('token'))) {
+      const urlToken = hashParams.get('token') || queryParams.get('token') || '';
+      if (urlToken) {
+        try { sessionStorage.setItem('cc_parent_view_token', urlToken); } catch {}
+      }
+      const token = urlToken || (() => { try { return sessionStorage.getItem('cc_parent_view_token') || ''; } catch { return ''; } })();
+      if (urlToken && (window.location.hash || queryParams.has('token'))) {
         try { window.history.replaceState(null, '', window.location.pathname); } catch {}
       }
+      const consentCheck = document.getElementById('pvConsentCheck');
+      const saveBtn = document.getElementById('pvSaveConsentBtn');
+      const syncBtnLabel = () => {
+        if (!saveBtn || !consentCheck) return;
+        saveBtn.textContent = consentCheck.checked ? 'Verify OTP & Save Consent' : 'Withdraw Consent';
+      };
+      consentCheck?.addEventListener('change', syncBtnLabel);
       const statusEl = document.getElementById('pvConsentStatus');
       if (!token) {
         document.getElementById('pvStudentName').textContent = 'Missing Parent Link Token';
@@ -143,10 +186,17 @@
         const d = await res.json();
         if (!res.ok) throw new Error(d.error || 'Could not load parent view');
 
+        document.title = `Parent Progress & DPDP Consent — ${d.schoolName}`;
         document.getElementById('pvSchoolName').textContent = `${d.schoolName} · ${d.frameworkLabel || 'SEWA'}`;
         document.getElementById('pvStudentName').textContent = d.student.name || d.student.enrollmentNo;
         document.getElementById('pvStudentMeta').textContent =
           `${d.clubName} · ${d.student.grade || ''} ${d.student.section || ''} · House: ${d.student.house || '—'} · ID: ${d.student.enrollmentNo}`;
+        document.getElementById('pvStatAttendance').textContent =
+          d.attendancePct !== null && d.attendancePct !== undefined ? `${d.attendancePct}%` : '—';
+        document.getElementById('pvStatSessions').textContent =
+          d.totalSessions ? `${d.presentCount}/${d.totalSessions}` : '0';
+        document.getElementById('pvStatFrameworkLabel').textContent = `${d.frameworkLabel || 'SEWA'} Hrs`;
+        document.getElementById('pvStatSewa').textContent = String(d.sewaHours ?? 0);
 
         const badgesEl = document.getElementById('pvBadges');
         badgesEl.textContent = '';
@@ -166,23 +216,46 @@
 
         document.getElementById('pvConsentCheck').checked = Boolean(d.student.guardianConsent);
         document.getElementById('pvPublicCheck').checked = Boolean(d.student.portfolioPublic);
+        syncBtnLabel();
       } catch (err) {
         document.getElementById('pvStudentName').textContent = err.message;
         document.getElementById('pvConsentCard').style.display = 'none';
       }
 
+      document.getElementById('pvRequestOtpBtn')?.addEventListener('click', async () => {
+        const contact = document.getElementById('pvGuardianContact')?.value.trim() || '';
+        statusEl.style.color = '#364152';
+        statusEl.textContent = 'Sending OTP…';
+        try {
+          const res = await fetch('/api/public/parent-consent/request-otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+            body: JSON.stringify({ contact })
+          });
+          const out = await res.json();
+          if (!res.ok) throw new Error(out.error || 'Could not send OTP');
+          statusEl.style.color = '#166534';
+          statusEl.textContent = out.devOtp
+            ? `OTP issued to ${out.contactHint} (Dev mode OTP: ${out.devOtp}).`
+            : `6-digit verification OTP sent to ${out.contactHint}.`;
+        } catch (err) {
+          statusEl.style.color = '#991b1b';
+          statusEl.textContent = err.message;
+        }
+      });
+
       document.getElementById('pvConsentForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        statusEl.textContent = 'Saving…';
+        statusEl.textContent = 'Verifying & saving…';
         try {
           const res = await fetch('/api/public/parent-consent', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
             body: JSON.stringify({
-              token,
               guardianName: document.getElementById('pvGuardianName').value.trim(),
               guardianConsent: document.getElementById('pvConsentCheck').checked,
-              portfolioPublic: document.getElementById('pvPublicCheck').checked
+              portfolioPublic: document.getElementById('pvPublicCheck').checked,
+              otpCode: document.getElementById('pvOtpInput')?.value.trim() || ''
             })
           });
           const out = await res.json();

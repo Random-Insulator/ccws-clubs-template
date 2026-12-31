@@ -490,8 +490,8 @@
             <div class="wl-field">
               <label for="wlPeerChat">Student Peer Chat</label>
               <select id="wlPeerChat" class="wl-select">
+                <option value="false" selected>Disabled (Broadcast-Only — Recommended)</option>
                 <option value="true">Enabled (mentor-moderated)</option>
-                <option value="false">Disabled (Broadcast-Only)</option>
               </select>
             </div>
           </div>
@@ -651,6 +651,12 @@
 
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
             <button type="button" class="wl-btn" id="wlDownloadTemplateBtn">Download Sample CSV Template</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+              <span style="font-size:0.78rem;color:#64748b;align-self:center;font-weight:600;">ERP Import Column Mapping:</span>
+              <span style="display:inline-flex;padding:3px 9px;border-radius:999px;font-size:0.72rem;font-weight:600;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;">Entab (Adm No · Class · Div · CCA Club · Father Mobile)</span>
+              <span style="display:inline-flex;padding:3px 9px;border-radius:999px;font-size:0.72rem;font-weight:600;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;">Edunext (Admission No · Class Name · House Name · Parent Mobile)</span>
+              <span style="display:inline-flex;padding:3px 9px;border-radius:999px;font-size:0.72rem;font-weight:600;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;">CBSE SARAS (Reg No · Candidate Name · Co-Curricular)</span>
+            </div>
             <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.82rem;color:var(--wl-muted);cursor:pointer;">
               <input type="checkbox" id="wlAutoCreateClubs" checked /> Auto-create missing clubs from CSV
             </label>

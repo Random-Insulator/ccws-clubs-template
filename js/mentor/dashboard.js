@@ -3,7 +3,7 @@ import { requireRoleGuard, performLogout } from '/js/core/auth.js';
 import { appStore, moduleCallbacks } from '/js/core/state.js';
 import { showToast } from '/js/core/notifications.js';
 import {
-  openPortalLightbox, enhanceCustomSelect, initGlobalComponentListeners
+  openPortalLightbox, enhanceCustomSelect, initGlobalComponentListeners, bindDrawer
 } from '/js/shared/components.js';
 import { applyClubTheme, refreshParaWaves, animateCount, formatGreeting } from '/js/shared/theme.js';
 import { applySchoolBranding } from '/js/shared/branding.js';
@@ -289,6 +289,7 @@ export function switchDashSection(tab) {
   closeBadgeDrawer();
   closeBulkImportDrawer();
   closeEditEntityMetaDrawer();
+  quickLogDrawerCtrl?.close();
 
   refreshParaWaves();
   applyClubTheme(clubId);
@@ -349,6 +350,273 @@ Object.assign(window, {
   togglePinMessage,
   deleteChatMessage
 });
+
+async function compressQuickLogPhoto(file) {
+  if (!file || !file.type?.startsWith('image/') || file.size <= 350 * 1024) return file;
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = reject;
+      i.src = URL.createObjectURL(file);
+    });
+    const maxDim = 1400;
+    const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.width * scale));
+    canvas.height = Math.max(1, Math.round(img.height * scale));
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    URL.revokeObjectURL(img.src);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+    return blob ? new File([blob], (file.name || 'session-proof').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }) : file;
+  } catch {
+    return file;
+  }
+}
+
+let quickLogDrawerCtrl = null;
+const quickLogState = new Map();
+let quickLogPhotoFile = null;
+let quickLogPhotoObjUrl = '';
+
+function updateQuickLogPresentCount() {
+  const countEl = document.getElementById('qlPresentCount');
+  if (!countEl) return;
+  const members = (appStore.get().rosterCache || []).filter(m => m.status !== 'revoked');
+  let present = 0;
+  members.forEach(m => {
+    if ((quickLogState.get(m.enrollmentNo) || 'present') === 'present') present += 1;
+  });
+  countEl.textContent = String(present);
+}
+
+function clearQuickLogPhoto() {
+  quickLogPhotoFile = null;
+  if (quickLogPhotoObjUrl) {
+    try { URL.revokeObjectURL(quickLogPhotoObjUrl); } catch {}
+    quickLogPhotoObjUrl = '';
+  }
+  const input = document.getElementById('qlPhotoInput');
+  const previewWrap = document.getElementById('qlPhotoPreviewWrap');
+  const clearBtn = document.getElementById('qlPhotoClearBtn');
+  const label = document.getElementById('qlPhotoLabel');
+  if (input) input.value = '';
+  if (previewWrap) { previewWrap.innerHTML = ''; previewWrap.style.display = 'none'; }
+  if (clearBtn) clearBtn.style.display = 'none';
+  if (label) label.textContent = 'Queues automatically for Admin & Inspection Binder';
+}
+
+function renderQuickLogRoster() {
+  const host = document.getElementById('qlRosterList');
+  if (!host) return;
+  const q = (document.getElementById('qlSearchInput')?.value || '').trim().toLowerCase();
+  const members = (appStore.get().rosterCache || []).filter(m => m.status !== 'revoked');
+  if (!members.length) {
+    host.innerHTML = '<div class="empty-state" style="padding:14px;">No active members on the roster yet.</div>';
+    updateQuickLogPresentCount();
+    return;
+  }
+  members.forEach(m => {
+    if (!quickLogState.has(m.enrollmentNo)) quickLogState.set(m.enrollmentNo, 'present');
+  });
+  const visible = q
+    ? members.filter(m => `${m.name || ''} ${m.enrollmentNo || ''}`.toLowerCase().includes(q))
+    : members;
+  if (!visible.length) {
+    host.innerHTML = '<div class="empty-state" style="padding:12px;">No students match your search.</div>';
+    updateQuickLogPresentCount();
+    return;
+  }
+  host.innerHTML = visible.map(m => {
+    const st = quickLogState.get(m.enrollmentNo) || 'present';
+    const isPresent = st === 'present';
+    return `
+      <button type="button" class="ql-roster-row ${isPresent ? 'is-present' : 'is-absent'}" data-ql-enroll="${escHtml(m.enrollmentNo)}" aria-pressed="${isPresent ? 'true' : 'false'}">
+        <span style="text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+          <strong>${escHtml(m.name || m.enrollmentNo)}</strong>
+          <small style="display:block;color:var(--muted);font-size:0.74rem;">${escHtml(m.enrollmentNo)}${m.grade ? ` · Grade ${escHtml(m.grade)}` : ''}</small>
+        </span>
+        <span class="ql-status-pill">${isPresent ? 'Present' : 'Absent'}</span>
+      </button>
+    `;
+  }).join('');
+  updateQuickLogPresentCount();
+}
+
+function initQuickLogDrawer() {
+  quickLogDrawerCtrl = bindDrawer(
+    'quickLogDrawer',
+    'quickLogDrawerBackdrop',
+    ['closeQuickLogBtn', 'cancelQuickLogBtn'],
+    () => {
+      const errEl = document.getElementById('qlError');
+      if (errEl) { errEl.textContent = ''; errEl.className = 'status-msg'; }
+      const dateEl = document.getElementById('qlDateInput');
+      if (dateEl && !dateEl.value) dateEl.value = todayIso();
+      // Preserve existing draft toggles across accidental dismiss; only render missing rows
+      renderQuickLogRoster();
+    }
+  );
+
+  // Incremental click delegation — never re-renders full list or jumps scroll on tap
+  document.getElementById('qlRosterList')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.ql-roster-row');
+    if (!btn) return;
+    const enr = btn.dataset.qlEnroll;
+    if (!enr) return;
+    const nextPresent = (quickLogState.get(enr) || 'present') !== 'present';
+    quickLogState.set(enr, nextPresent ? 'present' : 'absent');
+    btn.classList.toggle('is-present', nextPresent);
+    btn.classList.toggle('is-absent', !nextPresent);
+    btn.setAttribute('aria-pressed', nextPresent ? 'true' : 'false');
+    const pill = btn.querySelector('.ql-status-pill');
+    if (pill) pill.textContent = nextPresent ? 'Present' : 'Absent';
+    updateQuickLogPresentCount();
+  });
+
+  document.getElementById('qlSearchInput')?.addEventListener('input', () => renderQuickLogRoster());
+
+  document.getElementById('qlPhotoInput')?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) { clearQuickLogPhoto(); return; }
+    quickLogPhotoFile = file;
+    if (quickLogPhotoObjUrl) { try { URL.revokeObjectURL(quickLogPhotoObjUrl); } catch {} }
+    quickLogPhotoObjUrl = URL.createObjectURL(file);
+    const previewWrap = document.getElementById('qlPhotoPreviewWrap');
+    const clearBtn = document.getElementById('qlPhotoClearBtn');
+    const label = document.getElementById('qlPhotoLabel');
+    if (previewWrap) {
+      previewWrap.innerHTML = '';
+      const img = document.createElement('img');
+      img.src = quickLogPhotoObjUrl;
+      img.alt = 'Session proof preview';
+      img.style.cssText = 'width:100%;max-height:140px;object-fit:cover;border-radius:8px;margin-top:4px;display:block;';
+      previewWrap.appendChild(img);
+      previewWrap.style.display = 'block';
+    }
+    if (clearBtn) clearBtn.style.display = 'inline-flex';
+    if (label) label.textContent = file.name || 'Photo attached';
+  });
+  document.getElementById('qlPhotoClearBtn')?.addEventListener('click', clearQuickLogPhoto);
+
+  const openQuickLog = async () => {
+    if (!(appStore.get().rosterCache || []).length) {
+      await loadMembers().catch(() => {});
+    }
+    const dateEl = document.getElementById('qlDateInput');
+    if (dateEl && !dateEl.value) dateEl.value = todayIso();
+    quickLogDrawerCtrl?.open();
+  };
+  document.getElementById('quickLog30Btn')?.addEventListener('click', openQuickLog);
+  document.getElementById('topbarQuickLogBtn')?.addEventListener('click', openQuickLog);
+
+  document.getElementById('qlMarkAllPresentBtn')?.addEventListener('click', () => {
+    (appStore.get().rosterCache || []).filter(m => m.status !== 'revoked').forEach(m => {
+      quickLogState.set(m.enrollmentNo, 'present');
+    });
+    renderQuickLogRoster();
+  });
+
+  document.getElementById('qlResetDraftBtn')?.addEventListener('click', () => {
+    quickLogState.clear();
+    clearQuickLogPhoto();
+    const titleEl = document.getElementById('qlTitleInput');
+    const noteEl = document.getElementById('qlNoteInput');
+    const searchEl = document.getElementById('qlSearchInput');
+    if (titleEl) titleEl.value = 'Weekly Club Session';
+    if (noteEl) noteEl.value = '';
+    if (searchEl) searchEl.value = '';
+    renderQuickLogRoster();
+  });
+
+  document.getElementById('quickLogForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById('qlError');
+    const submitBtn = document.getElementById('qlSubmitBtn');
+    if (errEl) { errEl.textContent = ''; errEl.className = 'status-msg'; }
+
+    const titleEl = document.getElementById('qlTitleInput');
+    const dateEl = document.getElementById('qlDateInput');
+    const noteEl = document.getElementById('qlNoteInput');
+    const searchEl = document.getElementById('qlSearchInput');
+
+    const title = titleEl?.value.trim() || 'Weekly Club Session';
+    const sessionDate = dateEl?.value || todayIso();
+    const description = noteEl?.value.trim() || '';
+    const activeMembers = (appStore.get().rosterCache || []).filter(m => m.status !== 'revoked');
+    const records = activeMembers.map(m => ({
+      enrollmentNo: m.enrollmentNo,
+      status: quickLogState.get(m.enrollmentNo) === 'absent' ? 'absent' : 'present'
+    }));
+
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      const saved = await apiRequest('/api/mentor/attendance/quick-log', {
+        authScope: 'mentor',
+        method: 'POST',
+        body: { title, sessionDate, description, records },
+        autoRedirectOn401: true
+      });
+
+      let photoMsg = '';
+      let photoFailed = false;
+      if (quickLogPhotoFile && clubId) {
+        try {
+          const uploadFile = await compressQuickLogPhoto(quickLogPhotoFile);
+          const fd = new FormData();
+          fd.append('title', title);
+          fd.append('date', sessionDate);
+          fd.append('tag', 'Session');
+          fd.append('desc', description || `${title} proof photo logged via 30s Quick Log.`);
+          fd.append('images', uploadFile, uploadFile.name || 'session-proof.jpg');
+          await apiRequest(`/api/upload/${clubId}`, {
+            authScope: 'mentor',
+            method: 'POST',
+            formData: fd,
+            autoRedirectOn401: true
+          });
+          photoMsg = ' Photo queued for admin approval.';
+        } catch (photoErr) {
+          photoFailed = true;
+          photoMsg = ` (Attendance saved; photo upload failed: ${photoErr.message} — retry below.)`;
+        }
+      }
+
+      const presentCount = saved?.presentCount ?? records.filter(r => r.status === 'present').length;
+      const totalCount = saved?.totalMembers ?? records.length;
+      const syncNote = saved?.autoFilledPresentCount
+        ? ` (${saved.autoFilledPresentCount} new member auto-marked present)`
+        : '';
+
+      if (!photoFailed) {
+        quickLogState.clear();
+        clearQuickLogPhoto();
+        if (titleEl) titleEl.value = 'Weekly Club Session';
+        if (noteEl) noteEl.value = '';
+        if (searchEl) searchEl.value = '';
+        if (dateEl) dateEl.value = todayIso();
+        quickLogDrawerCtrl?.close();
+      } else if (errEl) {
+        errEl.textContent = 'Attendance saved safely. Photo upload failed — tap Save again to retry uploading the photo (attendance is deduplicated for 60s).';
+        errEl.className = 'status-msg error';
+      }
+
+      showToast({
+        title: saved?.deduplicated ? 'Session already saved' : 'Session & attendance saved',
+        subtitle: (totalCount ? `${presentCount}/${totalCount} marked present for ${title}.` : `${title} logged.`) + syncNote + photoMsg,
+        isError: photoFailed
+      });
+      await Promise.all([loadMembers(), loadMentorOverviewData(), loadCalendarWorkspace(), loadActivities()]);
+    } catch (err) {
+      if (errEl) {
+        errEl.textContent = err.message;
+        errEl.className = 'status-msg error';
+      }
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+}
 
 function bootMentorDashboard() {
   initMentorBrandingAndGreeting();
@@ -476,6 +744,7 @@ function bootMentorDashboard() {
   initResourcesModule();
   initMessagesModule();
   initHpcModule();
+  initQuickLogDrawer();
 
   loadActivities().then(() => renderMentorOverview());
   loadMembers().then(() => renderMentorOverview());

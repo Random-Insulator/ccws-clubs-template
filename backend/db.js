@@ -186,11 +186,18 @@ async function ensurePostgresSchema() {
   _pgSchemaInitialized = true;
 }
 
-async function withTransaction(fn) {
+async function withTransaction(fn, { schoolId = "" } = {}) {
   if (!_pgReady) throw new Error("Postgres connection not initialized");
+  const cleanTenant = String(schoolId || "").trim().toLowerCase();
 
   if (_mode === "pglite-postgres" && _pglite) {
-    return _pglite.transaction(async tx => fn(createPgliteTag(tx)));
+    return _pglite.transaction(async tx => {
+      const txSql = createPgliteTag(tx);
+      if (cleanTenant) {
+        await txSql`SELECT set_config('app.current_school_id', ${cleanTenant}, true)`;
+      }
+      return fn(txSql);
+    });
   }
 
   if (_mode === "pg-postgres" && _pgPool) {
@@ -198,6 +205,9 @@ async function withTransaction(fn) {
     try {
       await client.query("BEGIN");
       const txSql = createPgClientTag(client);
+      if (cleanTenant) {
+        await client.query("SELECT set_config('app.current_school_id', $1, true)", [cleanTenant]);
+      }
       const result = await fn(txSql);
       await client.query("COMMIT");
       return result;
@@ -214,6 +224,9 @@ async function withTransaction(fn) {
     try {
       await client.query("BEGIN");
       const txSql = createPgClientTag(client);
+      if (cleanTenant) {
+        await client.query("SELECT set_config('app.current_school_id', $1, true)", [cleanTenant]);
+      }
       const result = await fn(txSql);
       await client.query("COMMIT");
       return result;
@@ -286,7 +299,7 @@ async function seedIfEmpty(resolveClubMeta) {
 
     // 1b. Seed school_config for 'ccws' (venues, active_term, and initial admin passwordHash)
     const initialAdminHash = process.env.INITIAL_ADMIN_PASSWORD
-      ? bcrypt.hashSync(String(process.env.INITIAL_ADMIN_PASSWORD), 10)
+      ? await bcrypt.hash(String(process.env.INITIAL_ADMIN_PASSWORD), 10)
       : (allowDemoSeed && fs.existsSync(path.join(DATA_DIR, "admin.json"))
           ? String(JSON.parse(fs.readFileSync(path.join(DATA_DIR, "admin.json"), "utf8")).passwordHash || "")
           : "");
@@ -343,7 +356,7 @@ async function seedIfEmpty(resolveClubMeta) {
         const clubMembers = (sample.members || []).filter(m => m.clubId.toLowerCase() === cid);
         if (clubMembers.length) {
           const defaultHouses = ["Amber", "Emerald", "Ruby", "Sapphire"];
-          const docs = clubMembers.map((m, idx) => {
+          const docs = await Promise.all(clubMembers.map(async (m, idx) => {
             const pwd = m.password || generateReadableStudentPassword(cid);
             return {
               clubId: cid,
@@ -351,14 +364,14 @@ async function seedIfEmpty(resolveClubMeta) {
               name: m.name || "",
               grade: m.grade || "",
               section: m.section || "",
-              passwordHash: bcrypt.hashSync(pwd, 10),
+              passwordHash: await bcrypt.hash(pwd, 10),
               role: m.role || "member",
               house: m.house || defaultHouses[idx % defaultHouses.length],
               status: "active",
               addedBy: "seed",
               addedAt: now
             };
-          });
+          }));
           await members.insertMany(docs);
         }
       }
@@ -575,6 +588,8 @@ function mapMemberRow(r) {
     bio: r.bio || "",
     guardianConsent: Boolean(r.guardian_consent),
     portfolioPublic: Boolean(r.portfolio_public),
+    parentPhone: r.parent_phone || "",
+    guardianEmail: r.guardian_email || "",
     addedBy: r.added_by || "seed",
     addedAt: r.added_at,
     lastLoginAt: r.last_login_at
@@ -1103,7 +1118,7 @@ const schoolConfig = {
         accentColor: "#8B1D2C",
         goldColor: "#B88C28",
         customDomain: "",
-        peerChatEnabled: true,
+        peerChatEnabled: false,
         frameworkLabel: "SEWA",
         activeTerm: "2026-27-T1",
         venues: [...DEFAULT_VENUES],
@@ -1128,7 +1143,7 @@ const schoolConfig = {
       accentColor: r.accent_color || "#8B1D2C",
       goldColor: r.gold_color || "#B88C28",
       customDomain: r.custom_domain || "",
-      peerChatEnabled: r.peer_chat_enabled !== false,
+      peerChatEnabled: Boolean(r.peer_chat_enabled),
       frameworkLabel: r.framework_label || "SEWA",
       activeTerm: r.active_term || "2026-27-T1",
       venues,
@@ -1213,7 +1228,7 @@ const schoolConfig = {
       : cur.venues;
     if (!nextVenues.length) throw new Error("At least one school venue is required.");
     const nextHash = adminPasswordHash !== undefined ? String(adminPasswordHash) : (curAuth?.adminPasswordHash || "");
-    const nextPeerChat = peerChatEnabled !== undefined ? Boolean(peerChatEnabled) : (cur.peerChatEnabled !== false);
+    const nextPeerChat = peerChatEnabled !== undefined ? Boolean(peerChatEnabled) : Boolean(cur.peerChatEnabled);
     const nextFramework = ["SEWA", "SUPW", "CAS"].includes(String(frameworkLabel || "").toUpperCase())
       ? String(frameworkLabel).toUpperCase()
       : (cur.frameworkLabel || "SEWA");
@@ -1561,6 +1576,7 @@ const members = {
 
   async insertMany(docs) {
     if (!docs.length) return;
+    const txSchoolId = String(docs[0]?.schoolId || "ccws").trim().toLowerCase();
     await withTransaction(async txSql => {
       for (const m of docs) {
         const id = uuidv4();
@@ -1575,7 +1591,7 @@ const members = {
           ON CONFLICT (school_id, club_id, enrollment_no) DO NOTHING
         `;
       }
-    });
+    }, { schoolId: txSchoolId });
   },
 
   async findOne(clubId, enrollmentNo, schoolId = "ccws") {
@@ -1624,7 +1640,7 @@ const members = {
   async updateConsent({ schoolId = "ccws", clubId, enrollmentNo, guardianConsent, portfolioPublic }) {
     const sql = getSql();
     const existing = await this.findOne(clubId, enrollmentNo, schoolId);
-    if (!existing) return null;
+    if (!existing || existing.status === "revoked") return null;
     const nextConsent = guardianConsent !== undefined ? Boolean(guardianConsent) : existing.guardianConsent;
     const nextPublic = portfolioPublic !== undefined ? (nextConsent ? Boolean(portfolioPublic) : false) : (nextConsent ? existing.portfolioPublic : false);
     const rows = await sql`
@@ -1660,8 +1676,10 @@ const members = {
     }
   },
 
-  async upsertMember({ schoolId, clubId, enrollmentNo, name, grade, section, passwordHash, role, house = "", addedBy, addedAt }) {
+  async upsertMember({ schoolId, clubId, enrollmentNo, name, grade, section, passwordHash, role, house = "", parentPhone = "", guardianEmail = "", addedBy, addedAt }) {
     if (!schoolId) throw new Error("schoolId is required");
+    const cleanPhone = String(parentPhone || "").replace(/[^0-9+]/g, "").slice(0, 20);
+    const cleanEmail = String(guardianEmail || "").trim().slice(0, 140);
     return withTransaction(async txSql => {
       const existingRows = await txSql`
         SELECT id FROM club_members WHERE school_id = ${schoolId} AND club_id = ${clubId} AND enrollment_no = ${enrollmentNo} LIMIT 1
@@ -1678,10 +1696,10 @@ const members = {
       const id = uuidv4();
       const rows = await txSql`
         INSERT INTO club_members (
-          id, school_id, club_id, enrollment_no, name, grade, section, password_hash, role, house, status, added_by, added_at
+          id, school_id, club_id, enrollment_no, name, grade, section, password_hash, role, house, parent_phone, guardian_email, status, added_by, added_at
         ) VALUES (
           ${id}, ${schoolId}, ${clubId}, ${enrollmentNo}, ${name || ""}, ${grade || ""}, ${section || ""},
-          ${passwordHash}, ${role}, ${house || ""}, 'active', ${addedBy || "mentor"}, ${addedAt}
+          ${passwordHash}, ${role}, ${house || ""}, ${cleanPhone}, ${cleanEmail}, 'active', ${addedBy || "mentor"}, ${addedAt}
         )
         ON CONFLICT (school_id, club_id, enrollment_no) DO UPDATE SET
           status = 'active',
@@ -1690,11 +1708,13 @@ const members = {
           grade = CASE WHEN EXCLUDED.grade != '' THEN EXCLUDED.grade ELSE club_members.grade END,
           section = CASE WHEN EXCLUDED.section != '' THEN EXCLUDED.section ELSE club_members.section END,
           house = CASE WHEN EXCLUDED.house != '' THEN EXCLUDED.house ELSE club_members.house END,
+          parent_phone = CASE WHEN EXCLUDED.parent_phone != '' THEN EXCLUDED.parent_phone ELSE club_members.parent_phone END,
+          guardian_email = CASE WHEN EXCLUDED.guardian_email != '' THEN EXCLUDED.guardian_email ELSE club_members.guardian_email END,
           password_hash = EXCLUDED.password_hash
         RETURNING *
       `;
       return { existed, member: mapMemberRow(rows[0]) };
-    });
+    }, { schoolId });
   },
 
   async resetPassword(clubId, enrollmentNo, passwordHash, schoolId = "ccws") {
@@ -1731,7 +1751,7 @@ const members = {
         RETURNING *
       `;
       return mapMemberRow(rows[0]);
-    });
+    }, { schoolId });
   },
 
   async updateHouse(clubId, enrollmentNo, house, schoolId = "ccws") {
@@ -1825,7 +1845,7 @@ const members = {
               ${schoolId}, ${cid}, ${prettyName}, ${prettyName}, 'General',
               ${`Student-led ${prettyName} society.`}, ${clubColor}, ${`${clubColor}1a`}, ${`${clubColor}33`},
               ${clubImg}, ${`club.html?club=${encodeURIComponent(cid)}&school=${encodeURIComponent(schoolId)}`},
-              '', 'Faculty Mentor', ${bcrypt.hashSync(mentorPassword, 10)}, '', '', '', ${existingClubMap.size + 1}, TRUE
+              '', 'Faculty Mentor', ${await bcrypt.hash(mentorPassword, 10)}, '', '', '', ${existingClubMap.size + 1}, TRUE
             )
             ON CONFLICT (school_id, club_id) DO NOTHING
           `;
@@ -1854,14 +1874,21 @@ const members = {
         const existed = Boolean(existingRec);
         const shouldIssuePassword = !existed || resetExisting || !existingRec?.last_login_at;
         const plainPassword = shouldIssuePassword ? generateReadableStudentPassword(cleanPfx || cid) : "";
-        const pwdHash = shouldIssuePassword ? bcrypt.hashSync(plainPassword, 10) : existingRec.password_hash;
+        const pwdHash = shouldIssuePassword ? await bcrypt.hash(plainPassword, 10) : existingRec.password_hash;
+
+        const parentPhone = String(raw.parentPhone || raw.parent_phone || raw.fatherMobile || raw.father_mobile || raw.motherMobile || raw.mother_mobile || raw.guardianPhone || raw.mobile_no || raw.phone || "")
+          .replace(/[^0-9+]/g, "")
+          .slice(0, 20);
+        const guardianEmail = String(raw.guardianEmail || raw.guardian_email || raw.parentEmail || raw.parent_email || raw.email || "")
+          .trim()
+          .slice(0, 140);
 
         await txSql`
           INSERT INTO club_members (
-            id, school_id, club_id, enrollment_no, name, grade, section, password_hash, role, house, status, added_by, added_at
+            id, school_id, club_id, enrollment_no, name, grade, section, password_hash, role, house, parent_phone, guardian_email, status, added_by, added_at
           ) VALUES (
             ${uuidv4()}, ${schoolId}, ${cid}, ${enrollmentNo}, ${name}, ${grade}, ${section},
-            ${pwdHash}, ${role}, ${resolvedHouse}, 'active', ${addedBy}, ${now}
+            ${pwdHash}, ${role}, ${resolvedHouse}, ${parentPhone}, ${guardianEmail}, 'active', ${addedBy}, ${now}
           )
           ON CONFLICT (school_id, club_id, enrollment_no) DO UPDATE SET
             status = 'active',
@@ -1869,6 +1896,8 @@ const members = {
             grade = CASE WHEN EXCLUDED.grade != '' THEN EXCLUDED.grade ELSE club_members.grade END,
             section = CASE WHEN EXCLUDED.section != '' THEN EXCLUDED.section ELSE club_members.section END,
             house = CASE WHEN EXCLUDED.house != '' THEN EXCLUDED.house ELSE club_members.house END,
+            parent_phone = CASE WHEN EXCLUDED.parent_phone != '' THEN EXCLUDED.parent_phone ELSE club_members.parent_phone END,
+            guardian_email = CASE WHEN EXCLUDED.guardian_email != '' THEN EXCLUDED.guardian_email ELSE club_members.guardian_email END,
             role = CASE WHEN EXCLUDED.role != 'member' THEN EXCLUDED.role ELSE club_members.role END,
             password_hash = EXCLUDED.password_hash
         `;
@@ -1885,7 +1914,7 @@ const members = {
         else importedCount++;
 
         const knownClub = existingClubMap.get(cid);
-        const meta = knownClub ? { name: knownClub.name } : (resolveClubMetaFn ? resolveClubMetaFn(cid) : { name: cid });
+        const meta = knownClub ? { name: knownClub.name } : (resolveClubMetaFn ? resolveClubMetaFn(cid, schoolId) : { name: cid });
         credentials.push({
           enrollmentNo,
           name,
@@ -1901,7 +1930,7 @@ const members = {
       }
 
       return { importedCount, updatedCount, skippedCount, createdClubs, credentials, errors };
-    });
+    }, { schoolId });
   },
 
   async issuePendingCredentialSlips({ schoolId = "ccws", clubId, resolveClubMetaFn = null }) {
@@ -1912,11 +1941,11 @@ const members = {
       WHERE school_id = ${schoolId} AND club_id = ${cid} AND status = 'active' AND (last_login_at IS NULL OR last_login_at = '')
       ORDER BY grade ASC, section ASC, name ASC
     `;
-    const meta = resolveClubMetaFn ? resolveClubMetaFn(cid) : { name: cid };
+    const meta = resolveClubMetaFn ? resolveClubMetaFn(cid, schoolId) : { name: cid };
     const slips = [];
     for (const r of rows) {
       const pwd = generateReadableStudentPassword(cid);
-      const hash = bcrypt.hashSync(pwd, 10);
+      const hash = await bcrypt.hash(pwd, 10);
       await sql`UPDATE club_members SET password_hash = ${hash} WHERE id = ${r.id}`;
       slips.push({
         enrollmentNo: r.enrollment_no,
@@ -2169,7 +2198,7 @@ const messages = {
         report: repRows[0],
         message: mapMessageRow(updMsg[0])
       };
-    });
+    }, { schoolId });
   },
 
   async listReported({ schoolId = "ccws", clubId = "", status = "" } = {}) {
@@ -2266,7 +2295,7 @@ const messages = {
       });
 
       return { _id: reportId, status: nextStatus, deletedMessage: Boolean(deleteMessage) };
-    });
+    }, { schoolId });
   },
 
   async findGroupAttachments(clubId, schoolId) {
@@ -2329,7 +2358,7 @@ const polls = {
         WHERE id = ${id} AND school_id = ${schoolId} AND club_id = ${clubId}
       `;
       return { status: "ok" };
-    });
+    }, { schoolId });
   },
 
   async deleteOne(id, clubId, schoolId) {
@@ -2400,6 +2429,8 @@ const chatFiles = {
     if (!r) return null;
     return {
       _id: r.id,
+      schoolId: r.school_id || "",
+      clubId: r.club_id || "",
       name: r.name,
       mimeType: r.mime_type || "application/octet-stream",
       size: r.size || 0,
@@ -2522,7 +2553,7 @@ const attendance = {
 
       const list = await this._hydrateSessions(sRows, obj.clubId, txSql, schoolId);
       return list[0];
-    });
+    }, { schoolId });
   },
 
   async updateRecords(id, clubId, records, schoolId) {
@@ -2559,7 +2590,7 @@ const attendance = {
 
       const list = await this._hydrateSessions(sRows, clubId, txSql, schoolId);
       return list[0];
-    });
+    }, { schoolId });
   },
 
   async submitRollCall(id, clubId, {
@@ -2689,18 +2720,135 @@ const attendance = {
         diffsCount: diffs.length,
         isCorrection: effectiveCorrection
       };
-    });
+    }, { schoolId });
   },
 
-  async getStatsByClub(clubId, schoolId) {
+  async createAndSubmitQuickLog({
+    schoolId,
+    clubId,
+    title,
+    description = "",
+    location = "",
+    sessionDate,
+    startTime = "",
+    records = [],
+    actorId = "Mentor",
+    actorName = "Mentor",
+    ipAddress = ""
+  }) {
+    if (!schoolId) throw new Error("schoolId is required");
+    const cleanTitle = String(title || "Weekly Club Session").trim().slice(0, 140);
+    const cleanDate = String(sessionDate || new Date().toISOString().slice(0, 10)).trim();
+    const nowIso = new Date().toISOString();
+    const validStatuses = new Set(["present", "absent", "excused", "late"]);
+
+    return withTransaction(async (txSql) => {
+      // Idempotency guard: prevent accidental double-tap duplicates within 60 seconds
+      const dupCutoff = new Date(Date.now() - 60 * 1000).toISOString();
+      const dupRows = await txSql`
+        SELECT * FROM attendance_sessions
+        WHERE school_id = ${schoolId} AND club_id = ${clubId}
+          AND LOWER(title) = LOWER(${cleanTitle})
+          AND session_date = ${cleanDate}
+          AND submitted = TRUE
+          AND created_at >= ${dupCutoff}
+        ORDER BY created_at DESC LIMIT 1
+      `;
+      if (dupRows.length) {
+        const list = await this._hydrateSessions(dupRows, clubId, txSql, schoolId);
+        return { session: list[0], deduplicated: true, autoFilledPresentCount: 0, totalMembers: (list[0]?.records || []).length };
+      }
+
+      const activeMembers = await txSql`
+        SELECT enrollment_no, name FROM club_members
+        WHERE school_id = ${schoolId} AND club_id = ${clubId} AND status <> 'revoked'
+      `;
+
+      const incomingMap = new Map();
+      for (const r of (records || [])) {
+        const enr = String(r?.enrollmentNo || "").trim().toUpperCase();
+        const st = String(r?.status || "").trim().toLowerCase();
+        if (enr && validStatuses.has(st)) incomingMap.set(enr, st);
+      }
+
+      const id = uuidv4();
+      const sRows = await txSql`
+        INSERT INTO attendance_sessions (
+          id, school_id, club_id, title, description, location, session_date, start_time,
+          allow_self_checkin, check_in_code, code_expires_at,
+          submitted, submitted_at, submitted_by, locked,
+          created_by, created_at
+        ) VALUES (
+          ${id}, ${schoolId}, ${clubId}, ${cleanTitle}, ${String(description || "").trim().slice(0, 500)},
+          ${String(location || "").trim().slice(0, 120)}, ${cleanDate}, ${String(startTime || "").trim().slice(0, 30)},
+          FALSE, '', '',
+          TRUE, ${nowIso}, ${actorName}, TRUE,
+          ${actorName}, ${nowIso}
+        )
+        RETURNING *
+      `;
+
+      let autoFilledPresentCount = 0;
+      let presentCount = 0;
+      for (const m of activeMembers) {
+        const enr = String(m.enrollment_no).toUpperCase();
+        const st = incomingMap.has(enr) ? incomingMap.get(enr) : (autoFilledPresentCount++, "present");
+        if (st === "present" || st === "excused") presentCount += 1;
+        await txSql`
+          INSERT INTO attendance_records (
+            id, school_id, session_id, club_id, enrollment_no, status, source, marked_by, marked_at
+          ) VALUES (
+            ${uuidv4()}, ${schoolId}, ${id}, ${clubId}, ${enr}, ${st}, 'mentor_quick_log', ${actorName}, ${nowIso}
+          )
+        `;
+      }
+
+      await logAuditEvent({
+        schoolId,
+        clubId,
+        actorRole: "mentor",
+        actorId,
+        actorLabel: actorName,
+        action: "attendance.quick_log_submitted",
+        targetType: "attendance_session",
+        targetId: id,
+        metadata: {
+          title: cleanTitle,
+          sessionDate: cleanDate,
+          totalMembers: activeMembers.length,
+          presentCount,
+          autoFilledPresentCount
+        },
+        ipAddress,
+        txSql
+      });
+
+      const list = await this._hydrateSessions(sRows, clubId, txSql, schoolId);
+      return {
+        session: list[0],
+        deduplicated: false,
+        autoFilledPresentCount,
+        totalMembers: activeMembers.length,
+        presentCount
+      };
+    }, { schoolId });
+  },
+
+  async getStatsByClub(clubId, schoolId, { month = "" } = {}) {
     if (!schoolId) throw new Error("schoolId is required");
     const sql = getSql();
+    const cleanMonth = /^\d{4}-\d{2}$/.test(String(month || "")) ? String(month) : "";
     const [sessRows, recRows] = await Promise.all([
-      sql`SELECT id, submitted FROM attendance_sessions WHERE school_id = ${schoolId} AND club_id = ${clubId}`,
+      sql`SELECT id, submitted, session_date FROM attendance_sessions WHERE school_id = ${schoolId} AND club_id = ${clubId}`,
       sql`SELECT session_id, enrollment_no, status FROM attendance_records WHERE school_id = ${schoolId} AND club_id = ${clubId}`
     ]);
+    const filteredSessRows = cleanMonth
+      ? sessRows.filter(s => String(s.session_date || "").startsWith(cleanMonth))
+      : sessRows;
+    const allowedSessionIds = cleanMonth ? new Set(filteredSessRows.map(s => s.id)) : null;
     const stats = new Map();
     recRows.forEach(r => {
+      if (allowedSessionIds && !allowedSessionIds.has(r.session_id)) return;
       const enr = r.enrollment_no;
       if (!stats.has(enr)) {
         stats.set(enr, { present: 0, excused: 0, absent: 0, late: 0, unmarked: 0, recordedTotal: 0, percentage: null });
@@ -2720,8 +2868,8 @@ const attendance = {
         : null;
     }
     return {
-      totalSessions: sessRows.length,
-      submittedSessions: sessRows.filter(s => s.submitted).length,
+      totalSessions: filteredSessRows.length,
+      submittedSessions: filteredSessRows.filter(s => s.submitted).length,
       perStudent: stats
     };
   },
@@ -2827,7 +2975,7 @@ const bookings = {
       });
 
       return { booking: mapBookingRow(rows[0]) };
-    });
+    }, { schoolId });
   },
 
   async reviewByAdmin(id, { schoolId, status, adminNote = "", reviewedBy = "Admin" }) {
@@ -2882,7 +3030,7 @@ const bookings = {
       });
 
       return { booking: mapBookingRow(updRows[0]) };
-    });
+    }, { schoolId });
   },
 
   async deleteByMentor(id, clubId, schoolId) {
@@ -3058,7 +3206,7 @@ const joinRequests = {
         request: mapJoinRequestRow(updatedReqRows[0]),
         member: mapMemberRow(memberRows[0])
       };
-    });
+    }, { schoolId });
   },
 
   async markClaimed(id, clubId, claimedAt, schoolId) {
@@ -3181,7 +3329,7 @@ const events = {
         RETURNING *
       `;
       return mapEventRow(updated[0]);
-    });
+    }, { schoolId });
   },
 
   async deleteOne(id, clubId, schoolId) {
@@ -3382,7 +3530,7 @@ const reflections = {
       });
 
       return mapReflectionRow(rows[0]);
-    });
+    }, { schoolId });
   },
 
   async saveMentorHpc({
@@ -3447,7 +3595,7 @@ const reflections = {
       });
 
       return mapReflectionRow(rows[0]);
-    });
+    }, { schoolId });
   }
 };
 
@@ -3597,7 +3745,7 @@ async function buildStudentPortfolio(enrollmentNo, primaryClubId, term = "2026-2
   const clubReports = await Promise.all(memberships.map(async m => {
     const cid = m.clubId;
     const telemetry = await computeClubStudentTelemetry(cid, enrollmentNo, term, schoolId);
-    const meta = resolveClubMeta ? resolveClubMeta(cid) : { name: cid, color: "#1B2A3A" };
+    const meta = resolveClubMeta ? resolveClubMeta(cid, schoolId) : { name: cid, color: "#1B2A3A" };
     const clubActs = await activities.findByClub(cid, false, schoolId);
     return {
       clubId: cid,
@@ -3678,7 +3826,7 @@ async function buildStudentPortfolio(enrollmentNo, primaryClubId, term = "2026-2
       section: primaryMember?.section || "",
       house: primaryMember?.house || "",
       primaryClubId,
-      primaryClubName: (resolveClubMeta ? resolveClubMeta(primaryClubId)?.name : primaryClubId) || primaryClubId
+      primaryClubName: (resolveClubMeta ? resolveClubMeta(primaryClubId, schoolId)?.name : primaryClubId) || primaryClubId
     },
     memberships: clubReports.map(cr => ({
       clubId: cr.clubId,
@@ -3716,7 +3864,7 @@ async function buildSchoolExportRows(term = "2026-27-T1", schoolId = "ccws", res
   const allRows = [];
   for (const cr of clubRows) {
     const cid = cr.club_id;
-    const meta = resolveClubMeta ? resolveClubMeta(cid) : { name: cid };
+    const meta = resolveClubMeta ? resolveClubMeta(cid, schoolId) : { name: cid };
     const roster = await buildClubHpcRoster(cid, term, schoolId);
     roster.forEach(r => {
       allRows.push({
@@ -3856,7 +4004,7 @@ const security = {
       }
 
       return { count: nextCount, lockUntil, resetTime: now + windowMs };
-    });
+    }, { schoolId });
   },
 
   async recordSuccessfulLogin({ attemptKey, targetKey, actorRole = "", ipAddress = "", userAgent = "", schoolId = "ccws" }) {
@@ -3905,19 +4053,21 @@ const security = {
   },
 
   async invalidateTokensForSubject({ schoolId = "ccws", subjectKey, reason = "password_rotated" }) {
-    if (!subjectKey) return;
+    if (!subjectKey) return 0;
     const sql = getSql();
-    await sql`
+    const rows = await sql`
       INSERT INTO auth_security_events (
         id, school_id, event_type, actor_role, actor_key, succeeded, metadata
       ) VALUES (
         ${uuidv4()}, ${schoolId}, 'tokens_invalidated', 'system', ${subjectKey}, TRUE,
         ${JSON.stringify({ reason })}::jsonb
       )
+      RETURNING created_at
     `;
+    return rows[0]?.created_at ? new Date(rows[0].created_at).getTime() : Date.now();
   },
 
-  async isTokenIssuedBeforeInvalidation(schoolId = "ccws", subjectKey, iatSeconds) {
+  async isTokenIssuedBeforeInvalidation(schoolId = "ccws", subjectKey, iatSeconds, iatMs = 0) {
     if (!subjectKey || !iatSeconds) return false;
     const sql = getSql();
     const rows = await sql`
@@ -3926,8 +4076,10 @@ const security = {
       ORDER BY created_at DESC LIMIT 1
     `;
     if (!rows.length) return false;
-    const invalidatedSec = Math.floor(new Date(rows[0].created_at).getTime() / 1000);
-    return Number(iatSeconds) < invalidatedSec;
+    const invalidatedMs = new Date(rows[0].created_at).getTime();
+    if (iatMs) return Number(iatMs) <= invalidatedMs;
+    const invalidatedSec = Math.floor(invalidatedMs / 1000);
+    return Number(iatSeconds) <= invalidatedSec;
   }
 };
 
@@ -3962,12 +4114,13 @@ const rateLimits = {
     return security.unlockAllLogins({});
   },
 
-  async consumeWindowLimit(rateKey, maxRequests, windowMs) {
+  async consumeWindowLimit(rateKey, maxRequests, windowMs, schoolId = "ccws") {
     const sql = getSql();
     const now = Date.now();
+    const cleanSchool = String(schoolId || "ccws").trim().toLowerCase() || "ccws";
     const rows = await sql`
       INSERT INTO api_rate_limits (rate_key, school_id, count, window_start)
-      VALUES (${rateKey}, 'ccws', 1, ${now})
+      VALUES (${rateKey}, ${cleanSchool}, 1, ${now})
       ON CONFLICT (rate_key) DO UPDATE SET
         count = CASE
           WHEN (${now} - api_rate_limits.window_start) > ${windowMs} THEN 1
@@ -4442,7 +4595,7 @@ async function getCommandCentre({ schoolId = "ccws", term = "2026-27-T1", clubId
 
   const enrichedClubs = baseStats.clubs.map(c => {
     const cid = c.clubId.toLowerCase();
-    const meta = resolveClubMeta ? resolveClubMeta(cid) : {};
+    const meta = resolveClubMeta ? resolveClubMeta(cid, schoolId) : {};
     const mMarked = attMarkedByClub.get(cid) || 0;
     const mPresent = attPresentByClub.get(cid) || 0;
     const attPct = mMarked > 0 ? Math.round((mPresent / mMarked) * 100) : null;
@@ -4547,6 +4700,7 @@ async function getInspectionDossier({
       startTime: s.startTime || "",
       submitted: Boolean(s.submitted),
       presentCount: (s.records || []).filter(r => r.status === "present").length,
+      lateCount: (s.records || []).filter(r => r.status === "late").length,
       absentCount: (s.records || []).filter(r => r.status === "absent").length,
       excusedCount: (s.records || []).filter(r => r.status === "excused").length,
       totalRecords: (s.records || []).length
@@ -4842,7 +4996,7 @@ const backup = {
           restored.activities++;
         }
       }
-    });
+    }, { schoolId });
     await logAuditEvent({
       schoolId,
       actorRole: "admin",
@@ -4854,6 +5008,166 @@ const backup = {
       ipAddress
     });
     return { restored };
+  }
+};
+
+const inspectionSnapshots = {
+  async create({ schoolId, academicYear, termLabel = "", fromDate = "", toDate = "", payload, integrityHash, signatureHmac, lockedBy = "admin" }) {
+    if (!schoolId) throw new Error("schoolId is required");
+    const sql = getSql();
+    const id = uuidv4();
+    const rows = await sql`
+      INSERT INTO inspection_snapshots (
+        id, school_id, academic_year, term_label, from_date, to_date,
+        payload_json, integrity_hash, signature_hmac, locked_by, locked_at
+      ) VALUES (
+        ${id}, ${schoolId}, ${academicYear}, ${termLabel}, ${fromDate}, ${toDate},
+        ${JSON.stringify(payload || {})}::jsonb, ${integrityHash}, ${signatureHmac}, ${lockedBy}, NOW()
+      )
+      ON CONFLICT (integrity_hash) DO UPDATE SET locked_by = inspection_snapshots.locked_by
+      RETURNING id, school_id, academic_year, term_label, from_date, to_date, integrity_hash, signature_hmac, locked_by, locked_at
+    `;
+    return rows[0] ? {
+      id: rows[0].id,
+      schoolId: rows[0].school_id,
+      academicYear: rows[0].academic_year,
+      termLabel: rows[0].term_label || "",
+      fromDate: rows[0].from_date || "",
+      toDate: rows[0].to_date || "",
+      integrityHash: rows[0].integrity_hash,
+      signatureHmac: rows[0].signature_hmac,
+      lockedBy: rows[0].locked_by,
+      lockedAt: rows[0].locked_at ? new Date(rows[0].locked_at).toISOString() : ""
+    } : null;
+  },
+
+  async list(schoolId) {
+    if (!schoolId) throw new Error("schoolId is required");
+    const sql = getSql();
+    const rows = await sql`
+      SELECT id, school_id, academic_year, term_label, from_date, to_date, integrity_hash, signature_hmac, locked_by, locked_at
+      FROM inspection_snapshots
+      WHERE school_id = ${schoolId}
+      ORDER BY locked_at DESC
+      LIMIT 30
+    `;
+    return rows.map(r => ({
+      id: r.id,
+      schoolId: r.school_id,
+      academicYear: r.academic_year,
+      termLabel: r.term_label || "",
+      fromDate: r.from_date || "",
+      toDate: r.to_date || "",
+      integrityHash: r.integrity_hash,
+      signatureHmac: r.signature_hmac,
+      lockedBy: r.locked_by,
+      lockedAt: r.locked_at ? new Date(r.locked_at).toISOString() : ""
+    }));
+  },
+
+  async findById(id, schoolId) {
+    if (!schoolId) throw new Error("schoolId is required");
+    const sql = getSql();
+    const rows = await sql`
+      SELECT s.id, s.school_id, s.academic_year, s.term_label, s.from_date, s.to_date,
+             s.payload_json, s.integrity_hash, s.signature_hmac, s.locked_by, s.locked_at,
+             c.school_name
+      FROM inspection_snapshots s
+      LEFT JOIN school_config c ON c.school_id = s.school_id
+      WHERE s.id = ${id} AND s.school_id = ${schoolId}
+      LIMIT 1
+    `;
+    if (!rows[0]) return null;
+    const r = rows[0];
+    return {
+      id: r.id,
+      schoolId: r.school_id,
+      schoolName: r.school_name || r.school_id,
+      academicYear: r.academic_year,
+      termLabel: r.term_label || "",
+      fromDate: r.from_date || "",
+      toDate: r.to_date || "",
+      payload: r.payload_json || {},
+      integrityHash: r.integrity_hash,
+      signatureHmac: r.signature_hmac,
+      lockedBy: r.locked_by,
+      lockedAt: r.locked_at ? new Date(r.locked_at).toISOString() : ""
+    };
+  },
+
+  async findByHash(hash) {
+    const clean = String(hash || "").trim().toLowerCase();
+    if (!/^[a-f0-9]{64}$/.test(clean)) return null;
+    const sql = getSql();
+    const rows = await sql`
+      SELECT s.id, s.school_id, s.academic_year, s.term_label, s.from_date, s.to_date,
+             s.payload_json, s.integrity_hash, s.signature_hmac, s.locked_by, s.locked_at,
+             c.school_name
+      FROM inspection_snapshots s
+      LEFT JOIN school_config c ON c.school_id = s.school_id
+      WHERE LOWER(s.integrity_hash) = ${clean}
+      LIMIT 1
+    `;
+    if (!rows[0]) return null;
+    const r = rows[0];
+    return {
+      id: r.id,
+      schoolId: r.school_id,
+      schoolName: r.school_name || r.school_id,
+      academicYear: r.academic_year,
+      termLabel: r.term_label || "",
+      fromDate: r.from_date || "",
+      toDate: r.to_date || "",
+      payload: r.payload_json || {},
+      integrityHash: r.integrity_hash,
+      signatureHmac: r.signature_hmac,
+      lockedBy: r.locked_by,
+      lockedAt: r.locked_at ? new Date(r.locked_at).toISOString() : ""
+    };
+  }
+};
+
+const guardianOtps = {
+  async create({ schoolId, clubId, enrollmentNo, contactHint = "", otpHash, ttlMinutes = 10 }) {
+    if (!schoolId) throw new Error("schoolId is required");
+    const sql = getSql();
+    const id = uuidv4();
+    const expiresAt = new Date(Date.now() + ttlMinutes * 60 * 1000).toISOString();
+    await sql`
+      INSERT INTO guardian_otp_challenges (
+        id, school_id, club_id, enrollment_no, contact_hint, otp_hash, attempts, expires_at, created_at
+      ) VALUES (
+        ${id}, ${schoolId}, ${clubId}, ${enrollmentNo}, ${String(contactHint || "").slice(0, 120)}, ${otpHash}, 0, ${expiresAt}, NOW()
+      )
+    `;
+    return { id, expiresAt };
+  },
+
+  async verifyAndConsume({ schoolId, clubId, enrollmentNo, otpCode, compareFn }) {
+    if (!schoolId) throw new Error("schoolId is required");
+    return withTransaction(async (txSql) => {
+      const rows = await txSql`
+        SELECT * FROM guardian_otp_challenges
+        WHERE school_id = ${schoolId} AND club_id = ${clubId} AND enrollment_no = ${enrollmentNo}
+          AND verified_at IS NULL
+        ORDER BY created_at DESC LIMIT 1 FOR UPDATE
+      `;
+      const row = rows[0];
+      if (!row) return { ok: false, error: "No active OTP request found. Please request an OTP first." };
+      if (new Date(row.expires_at).getTime() < Date.now()) {
+        return { ok: false, error: "OTP has expired. Please request a new code." };
+      }
+      if (Number(row.attempts || 0) >= 5) {
+        return { ok: false, error: "Too many failed attempts. Please request a new OTP." };
+      }
+      const match = await compareFn(String(otpCode || "").trim(), row.otp_hash);
+      if (!match) {
+        await txSql`UPDATE guardian_otp_challenges SET attempts = attempts + 1 WHERE id = ${row.id}`;
+        return { ok: false, error: "Incorrect OTP code. Please try again." };
+      }
+      await txSql`UPDATE guardian_otp_challenges SET verified_at = NOW() WHERE id = ${row.id}`;
+      return { ok: true, id: row.id, contactHint: row.contact_hint || "" };
+    }, { schoolId });
   }
 };
 
@@ -4889,6 +5203,8 @@ module.exports = {
   badges,
   reflections,
   houses,
+  inspectionSnapshots,
+  guardianOtps,
   buildClubHpcRoster,
   computeClubStudentTelemetry,
   buildStudentPortfolio,

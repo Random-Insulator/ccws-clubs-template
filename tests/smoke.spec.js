@@ -21,7 +21,7 @@ test.describe('CambridgeClubs Critical Paths Smoke Suite', () => {
       { expiresIn: '2h' }
     );
     const adminToken = jwt.sign(
-      { role: 'admin', username: 'smoke-admin' },
+      { schoolId: 'ccws', role: 'admin', username: 'smoke-admin' },
       JWT_SECRET,
       { expiresIn: '2h' }
     );
@@ -98,6 +98,7 @@ test.describe('CambridgeClubs Critical Paths Smoke Suite', () => {
     await expect(mentorPage.locator('#mHeroGreeting')).toContainText('Manpreet');
 
     await mentorPage.click('#dashTabMembers');
+    await mentorPage.click('button[data-mem-tab="applications"]');
     const reqRow = mentorPage.locator('#joinRequestsList .cc-join-req-row', { hasText: enrollmentNo });
     await expect(reqRow).toBeVisible();
     await reqRow.locator('button[data-decision="approved"]').click();
@@ -141,13 +142,12 @@ test.describe('CambridgeClubs Critical Paths Smoke Suite', () => {
     await expect(studentPage.locator('#sChatSafetyNotice')).toBeVisible();
     await expect(studentPage.locator('#sChatSafetyNotice')).toContainText('reviewed by club mentors for student safety');
 
-    // Mentor creates attendance session (defaults to phone-ban roll call, can opt-in to 4-digit code)
+    // Mentor creates attendance session (UI opts in to 4-digit self check-in code by default; API defaults to false)
     await mentorPage.click('#dashTabCalendar');
     await mentorPage.click('#openCreateAttDrawerBtn');
     await mentorPage.fill('#attTitleInput', 'Smoke Test Roll Call');
-    await expect(mentorPage.locator('#attGenCodeCheck')).not.toBeChecked();
-    await mentorPage.locator('#attGenCodeCheck').check();
-    await mentorPage.click('#createAttForm button[type="submit"]');
+    await expect(mentorPage.locator('#attGenCodeCheck')).toBeChecked();
+    await mentorPage.locator('#createAttForm button[type="submit"]').click();
 
     const attList = mentorPage.locator('#mentorAttendanceList');
     await expect(attList).toContainText('Smoke Test Roll Call');
@@ -212,7 +212,7 @@ test.describe('CambridgeClubs Critical Paths Smoke Suite', () => {
     await expect(pendingCard).toHaveCount(0);
 
     // Check remaining admin tabs: All Uploads, Analytics & Overview, Clubs Manager
-    await adminPage.click('#tabAll');
+    await adminPage.click('#segAll');
     await expect(adminPage.locator('#pendingList')).toContainText('Smoke Rover Test');
 
     await adminPage.click('#tabAnalytics');
@@ -236,8 +236,8 @@ test.describe('CambridgeClubs Critical Paths Smoke Suite', () => {
     expect(matchedAct.approved).toBe(true);
 
     expect(pageErrors).toEqual([]);
-    expect(localConsoleErrors).toEqual([]);
     expect(failedLocalRequests).toEqual([]);
+    expect(localConsoleErrors).toEqual([]);
 
     await studentCtx.close();
     await mentorCtx.close();

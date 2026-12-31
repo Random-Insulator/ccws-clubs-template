@@ -43,17 +43,21 @@ export function parseStudentCsvText(rawText) {
     section: 3,
     house: 4,
     role: 5,
-    clubId: 6
+    clubId: 6,
+    parentPhone: -1,
+    guardianEmail: -1
   };
 
   if (looksLikeHeader) {
-    colIdx.enrollmentNo = firstCells.findIndex(h => ['enrollmentno', 'enrollment', 'admissionno', 'enroll', 'id'].includes(h));
-    colIdx.name = firstCells.findIndex(h => ['name', 'studentname', 'fullname'].includes(h));
-    colIdx.grade = firstCells.findIndex(h => ['grade', 'class', 'std'].includes(h));
-    colIdx.section = firstCells.findIndex(h => ['section', 'sec'].includes(h));
-    colIdx.house = firstCells.findIndex(h => ['house', 'schoolhouse'].includes(h));
+    colIdx.enrollmentNo = firstCells.findIndex(h => ['enrollmentno', 'enrollment', 'admissionno', 'admno', 'regno', 'enroll', 'id'].includes(h));
+    colIdx.name = firstCells.findIndex(h => ['name', 'studentname', 'fullname', 'candidatename'].includes(h));
+    colIdx.grade = firstCells.findIndex(h => ['grade', 'class', 'classname', 'std'].includes(h));
+    colIdx.section = firstCells.findIndex(h => ['section', 'sectionname', 'div', 'sec'].includes(h));
+    colIdx.house = firstCells.findIndex(h => ['house', 'schoolhouse', 'housename'].includes(h));
     colIdx.role = firstCells.findIndex(h => ['role', 'position'].includes(h));
-    colIdx.clubId = firstCells.findIndex(h => ['club', 'clubid', 'clubslug'].includes(h));
+    colIdx.clubId = firstCells.findIndex(h => ['club', 'clubid', 'clubslug', 'ccaclub', 'cocurricular'].includes(h));
+    colIdx.parentPhone = firstCells.findIndex(h => ['parentphone', 'parentmobile', 'fathermobile', 'mothermobile', 'guardianphone', 'mobileno', 'phone', 'contactno'].includes(h));
+    colIdx.guardianEmail = firstCells.findIndex(h => ['guardianemail', 'parentemail', 'fatheremail', 'motheremail', 'email'].includes(h));
   }
 
   const rows = [];
@@ -74,7 +78,9 @@ export function parseStudentCsvText(rawText) {
       section: get(colIdx.section, 3),
       house: get(colIdx.house, 4),
       role: get(colIdx.role, 5) || 'member',
-      clubId: get(colIdx.clubId, looksLikeHeader ? -1 : 6)
+      clubId: get(colIdx.clubId, looksLikeHeader ? -1 : 6),
+      parentPhone: colIdx.parentPhone >= 0 ? get(colIdx.parentPhone, -1) : '',
+      guardianEmail: colIdx.guardianEmail >= 0 ? get(colIdx.guardianEmail, -1) : ''
     });
   }
   return rows;
@@ -82,25 +88,24 @@ export function parseStudentCsvText(rawText) {
 
 export function downloadSampleCsvTemplate(includeClubCol = false) {
   const header = includeClubCol
-    ? 'enrollmentNo,name,grade,section,house,role,clubId\n'
-    : 'enrollmentNo,name,grade,section,house,role\n';
+    ? 'enrollmentNo,name,grade,section,house,role,clubId,parentPhone,guardianEmail\n'
+    : 'enrollmentNo,name,grade,section,house,role,parentPhone,guardianEmail\n';
   const sampleRows = includeClubCol
     ? [
-        'CCWS2026-101,Aarav Sharma,8,A,Ruby,member,robotics',
-        'CCWS2026-102,Ananya Iyer,9,B,Emerald,president,robotics',
-        'CCWS2026-103,Rohan Mehta,7,C,Sapphire,member,teded'
+        'STU2026-101,Aarav Sharma,8,A,Ruby,member,robotics,+919876543210,parent1@example.com',
+        'STU2026-102,Ananya Iyer,9,B,Emerald,president,robotics,+919876543211,parent2@example.com',
+        'STU2026-103,Rohan Mehta,7,C,Sapphire,member,debate,+919876543212,parent3@example.com'
       ]
     : [
-        'CCWS2026-101,Aarav Sharma,8,A,Ruby,member',
-        'CCWS2026-102,Ananya Iyer,9,B,Emerald,president',
-        'CCWS2026-103,Rohan Mehta,7,C,Sapphire,member'
+        'STU2026-101,Aarav Sharma,8,A,Ruby,member,+919876543210,parent1@example.com',
+        'STU2026-102,Ananya Iyer,9,B,Emerald,president,+919876543211,parent2@example.com'
       ];
   const csv = header + sampleRows.join('\n') + '\n';
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = includeClubCol ? 'ccws-school-roster-template.csv' : 'ccws-club-roster-template.csv';
+  a.download = includeClubCol ? 'school-roster-template.csv' : 'club-roster-template.csv';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -135,8 +140,20 @@ export function renderPrintableCredentialSlipsHtml(credentials = [], schoolName 
 }
 
 export function printCredentialSlips() {
+  const slipsEl = document.getElementById('ccAdminSlipsPrint') || document.getElementById('ccMentorSlipsPrint');
+  const origParent = slipsEl ? slipsEl.parentNode : null;
+  const origNext = slipsEl ? slipsEl.nextSibling : null;
+  if (slipsEl && origParent && origParent !== document.body) {
+    document.body.appendChild(slipsEl);
+  }
   document.body.classList.add('cc-printing-slips');
-  const cleanup = () => document.body.classList.remove('cc-printing-slips');
+  const cleanup = () => {
+    document.body.classList.remove('cc-printing-slips');
+    if (slipsEl && origParent && origParent !== document.body) {
+      if (origNext && origNext.parentNode === origParent) origParent.insertBefore(slipsEl, origNext);
+      else origParent.appendChild(slipsEl);
+    }
+  };
   if ('onafterprint' in window) window.addEventListener('afterprint', cleanup, { once: true });
   window.print();
   setTimeout(cleanup, 1500);

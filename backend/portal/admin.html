@@ -380,6 +380,56 @@
     html[data-high-contrast="true"] { filter: contrast(1.18); }
     .admin-sec { display: none; }
     .admin-sec.is-active { display: block; }
+    .cc-dossier-sheet { background: #fff; color: #0f172a; }
+    .cc-dossier-cover {
+      display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap;
+      gap: 16px; padding-bottom: 14px; margin-bottom: 16px; border-bottom: 2px solid var(--accent, #8b1d2c);
+    }
+    .cc-dossier-club-block {
+      border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 16px;
+      background: #fff; break-inside: avoid; page-break-inside: avoid;
+    }
+    .cc-dossier-photo-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px;
+    }
+    .cc-dossier-photo-card {
+      border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; background: #f8fafc;
+      break-inside: avoid; page-break-inside: avoid;
+    }
+    .cc-dossier-photo-card img { width: 100%; height: 112px; object-fit: cover; display: block; }
+    .dossier-seal-bar {
+      margin-top: 18px; padding: 14px 16px; border: 1px solid var(--line-strong);
+      border-radius: 10px; background: var(--bg);
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+      font-size: 0.8rem; color: var(--muted); break-inside: avoid; page-break-inside: avoid;
+    }
+    .dossier-sign-row {
+      margin-top: 22px; display: none; grid-template-columns: repeat(3, 1fr); gap: 20px;
+      padding-top: 28px; font-size: 0.78rem; color: var(--muted); text-align: center;
+      break-inside: avoid; page-break-inside: avoid;
+    }
+    .dossier-sign-row.is-loaded { display: grid; }
+    .dossier-sign-row > div { border-top: 1px solid var(--ink); padding-top: 6px; font-weight: 700; color: var(--ink); }
+    .dossier-lock-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px;
+      border-radius: 999px; font-size: 0.74rem; font-weight: 800;
+      background: #fef3c7; color: #92400e; border: 1px solid #fde68a;
+    }
+    .dossier-lock-pill.is-locked { background: #dcfce7; color: #166534; border-color: #86efac; }
+    @media print {
+      .ad-rail, .ad-topbar, .btn, .seg-row, .dossier-controls, #dossierSnapshotsWrap { display: none !important; }
+      .ad-main-wrap { margin-left: 0 !important; }
+      body { background: #fff !important; }
+      .card { border: none !important; padding: 0 !important; box-shadow: none !important; }
+      body:not(.cc-printing-slips) .admin-sec,
+      body:not(.cc-printing-slips) .admin-sec.is-active { display: none !important; }
+      body:not(.cc-printing-slips) #inspectionSection { display: block !important; }
+      body.cc-printing-slips #inspectionSection { display: none !important; }
+      body.cc-printing-slips #dashboard,
+      body.cc-printing-slips .modal-overlay { display: none !important; }
+      body.cc-printing-slips #ccAdminSlipsPrint { display: block !important; }
+      .cc-dossier-club-block { border-color: #cbd5e1 !important; }
+    }
   </style>
 </head>
 <body class="login-mode">
@@ -616,8 +666,8 @@
                   <div class="field">
                     <label for="scPeerChatEnabled">Student Peer Chat</label>
                     <select id="scPeerChatEnabled">
+                      <option value="false" selected>Disabled (Broadcast only — Recommended)</option>
                       <option value="true">Enabled</option>
-                      <option value="false">Disabled (Broadcast only)</option>
                     </select>
                   </div>
                 </div>
@@ -726,14 +776,41 @@
                 <h2>Inspection &amp; ERP Export</h2>
                 <p>Generate Holistic Progress Card CSVs and printable SARAS/CBSE dossiers.</p>
               </div>
-              <div style="display:flex;gap:8px;">
-                <button type="button" class="btn" onclick="exportHpcCsv()">Download HPC CSV</button>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn" onclick="loadInspectionDossier()">Refresh</button>
+                <button type="button" class="btn" onclick="exportHpcCsv('')">HPC CSV</button>
+                <button type="button" class="btn" onclick="exportHpcCsv('entab')">Entab CSV</button>
+                <button type="button" class="btn" onclick="exportHpcCsv('edunext')">Edunext CSV</button>
+                <button type="button" class="btn" onclick="exportHpcCsv('saras')">SARAS CSV</button>
+                <button type="button" class="btn" id="lockDossierBtn">Lock Term Snapshot</button>
                 <button type="button" class="btn btn-primary" onclick="printInspectionDossier()">Print Dossier</button>
               </div>
             </div>
             <div class="card">
-              <div id="dossierClubsChecks" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px;"></div>
+              <div class="dossier-controls" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px;">
+                <div class="field"><label for="dossierAcadYear">Academic Year</label><input type="text" id="dossierAcadYear" value="2026-27" /></div>
+                <div class="field"><label for="dossierFromDate">From Date</label><input type="date" id="dossierFromDate" /></div>
+                <div class="field"><label for="dossierToDate">To Date</label><input type="date" id="dossierToDate" /></div>
+                <div class="field"><label for="dossierTermLabel">Snapshot Label</label><input type="text" id="dossierTermLabel" placeholder="e.g. Term 1 Final" /></div>
+              </div>
+              <div class="dossier-controls" id="dossierClubChecks" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;"></div>
               <div id="inspectionDossierHost"><div class="loading">Click Refresh or load to generate dossier…</div></div>
+              <div class="dossier-seal-bar" id="dossierSealBar" style="display:none;">
+                <div style="min-width:0;"><strong>SHA-256 Seal:</strong> <code id="dossierSealHash" style="word-break:break-all;">—</code></div>
+                <div><strong>Generated:</strong> <span id="dossierSealTime">—</span></div>
+                <div><span class="dossier-lock-pill" id="dossierLockBadge">Live Preview (Unlocked)</span></div>
+                <div id="dossierVerifyLinkWrap" style="display:none;width:100%;font-size:0.75rem;">Verify endpoint: <a id="dossierVerifyLink" href="#" target="_blank" rel="noopener noreferrer">—</a></div>
+              </div>
+              <div class="dossier-sign-row" id="dossierSignRow">
+                <div>Principal Signature</div>
+                <div>Club Coordinator</div>
+                <div>Verification Date</div>
+              </div>
+            </div>
+            <div class="card" id="dossierSnapshotsWrap" style="margin-top:16px;">
+              <div class="card-title">Locked Term Snapshots</div>
+              <div class="card-sub">Immutable, HMAC-signed evidence binders saved to PostgreSQL for CBSE/SARAS inspection verification.</div>
+              <div id="dossierSnapshotsList" style="font-size:0.82rem;color:var(--muted);">No locked snapshots yet.</div>
             </div>
           </section>
 
@@ -742,7 +819,7 @@
             <div class="page-header">
               <div>
                 <h2>Backup, Bulk Import &amp; System</h2>
-                <p>Import student rosters, manage backups, switch back to CCWS, change password, or spin up new schools.</p>
+                <p>Import student rosters, manage backups, restore baseline snapshots, change password, or spin up new schools.</p>
               </div>
             </div>
             <div class="grid-2">
@@ -771,10 +848,10 @@
                 <div class="card-sub">Upload a saved JSON snapshot to roll back cleanly.</div>
                 <label class="btn" style="width:100%;cursor:pointer;">Upload Backup JSON<input type="file" id="adRestoreFile" accept=".json,application/json" hidden /></label>
               </div>
-              <div class="card">
-                <div class="card-title">Original CCWS Baseline</div>
-                <div class="card-sub">One-click switch back to the saved original CCWS data &amp; theme.</div>
-                <button type="button" class="btn btn-danger" style="width:100%;" id="adResetCcwsBtn">Switch to CCWS</button>
+              <div class="card" id="resetBaselineCard">
+                <div class="card-title">Platform Baseline Snapshot</div>
+                <div class="card-sub">Restore the saved platform reference baseline (super-admin only).</div>
+                <button type="button" class="btn btn-danger" style="width:100%;" id="adResetCcwsBtn">Restore Baseline Snapshot</button>
               </div>
             </div>
             <div class="card">
