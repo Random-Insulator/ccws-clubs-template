@@ -163,6 +163,29 @@ function splitSqlStatements(sqlText) {
 
 async function ensurePostgresSchema() {
   if (_pgSchemaInitialized) return;
+
+  // Fast-path on Neon/serverless cold starts: skip 40+ sequential DDL statements if core schema already exists
+  if (_mode === "neon-postgres" && _sql) {
+    try {
+      const checkRows = await _sql`
+        SELECT
+          to_regclass('public.school_config') AS cfg,
+          to_regclass('public.inspection_snapshots') AS snap,
+          to_regclass('public.guardian_otp_challenges') AS otp,
+          to_regclass('public.attendance_records') AS att
+      `;
+      const row = checkRows?.[0] || {};
+      if (row.cfg && row.snap && row.otp && row.att) {
+        const { runMigrations } = require("./migrate");
+        await runMigrations(getSql());
+        _pgSchemaInitialized = true;
+        return;
+      }
+    } catch {
+      // Fall through to full idempotent schema initialization
+    }
+  }
+
   const schemaSql = fs.readFileSync(SCHEMA_SQL_PATH, "utf8");
 
   if (_mode === "pg-postgres" && _pgPool) {

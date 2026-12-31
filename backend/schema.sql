@@ -314,8 +314,12 @@ CREATE TABLE IF NOT EXISTS attendance_records (
   marked_at TEXT NOT NULL,
   UNIQUE (session_id, enrollment_no)
 );
-ALTER TABLE attendance_records DROP CONSTRAINT IF EXISTS attendance_records_status_check;
-ALTER TABLE attendance_records ADD CONSTRAINT attendance_records_status_check CHECK (status IN ('unmarked', 'present', 'absent', 'excused', 'late'));
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'attendance_records_status_check') THEN
+    ALTER TABLE attendance_records ADD CONSTRAINT attendance_records_status_check CHECK (status IN ('unmarked', 'present', 'absent', 'excused', 'late'));
+  END IF;
+END $$;
 CREATE INDEX IF NOT EXISTS idx_att_rec_member ON attendance_records (school_id, club_id, enrollment_no);
 CREATE INDEX IF NOT EXISTS idx_att_rec_session ON attendance_records (session_id, status);
 
@@ -430,8 +434,12 @@ ALTER TABLE facility_bookings ADD COLUMN IF NOT EXISTS resource_name TEXT NOT NU
 ALTER TABLE facility_bookings ADD COLUMN IF NOT EXISTS admin_note TEXT NOT NULL DEFAULT '';
 ALTER TABLE facility_bookings ADD COLUMN IF NOT EXISTS reviewed_by TEXT NOT NULL DEFAULT '';
 ALTER TABLE facility_bookings ADD COLUMN IF NOT EXISTS reviewed_at TEXT NOT NULL DEFAULT '';
-ALTER TABLE facility_bookings DROP CONSTRAINT IF EXISTS facility_bookings_status_check;
-ALTER TABLE facility_bookings ADD CONSTRAINT facility_bookings_status_check CHECK (status IN ('pending', 'approved', 'rejected', 'confirmed', 'cancelled'));
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'facility_bookings_status_check') THEN
+    ALTER TABLE facility_bookings ADD CONSTRAINT facility_bookings_status_check CHECK (status IN ('pending', 'approved', 'rejected', 'confirmed', 'cancelled'));
+  END IF;
+END $$;
 CREATE INDEX IF NOT EXISTS idx_bookings_overlap ON facility_bookings (school_id, facility_name, booking_date, status, start_time, end_time);
 CREATE INDEX IF NOT EXISTS idx_bookings_club ON facility_bookings (school_id, club_id, booking_date DESC);
 
