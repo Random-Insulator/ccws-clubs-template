@@ -415,10 +415,16 @@ function createParentRouter({ db, jwt, bcrypt, isProd = false, getJwtSecret, con
 
       const allowDevOtp = !isProd && process.env.ALLOW_DEV_OTP === "1";
       const webhookUrl = String(process.env.SMS_OTP_WEBHOOK_URL || "").trim();
-      if (!webhookUrl && !allowDevOtp) {
-        return res.status(503).json({
-          error: "OTP delivery gateway is not configured on this server. Please contact the school coordinator."
-        });
+      const hasHttpsWebhook = Boolean(webhookUrl && /^https:\/\//i.test(webhookUrl));
+      const resendApiKey = String(process.env.RESEND_API_KEY || "").trim();
+      const canSendEmailOtp = Boolean(emailMatches && resendApiKey);
+      const canSendWebhookOtp = hasHttpsWebhook;
+
+      if (!canSendEmailOtp && !canSendWebhookOtp && !allowDevOtp) {
+        const msg = (!emailMatches && resendApiKey)
+          ? "SMS OTP is not enabled yet. Please enter your registered guardian email address to receive the OTP by email."
+          : "OTP delivery gateway is not configured on this server. Please contact the school coordinator.";
+        return res.status(503).json({ error: msg });
       }
 
       const otpCode = String(crypto.randomInt(100000, 1000000));
@@ -437,7 +443,37 @@ function createParentRouter({ db, jwt, bcrypt, isProd = false, getJwtSecret, con
       });
 
       let delivered = false;
-      if (webhookUrl && /^https:\/\//i.test(webhookUrl)) {
+      let deliveryChannel = emailMatches ? "email" : "sms";
+
+      // 1. Prefer built-in Resend Email OTP when guardian enters their registered email (no TRAI DLT needed)
+      if (canSendEmailOtp) {
+        try {
+          const schoolCfg = await db.schoolConfig.get(schoolId).catch(() => null);
+          const brandName = String(schoolCfg?.schoolName || "School Clubs").trim().slice(0, 60);
+          const fromAddr = process.env.MAIL_FROM || `${brandName} <onboarding@resend.dev>`;
+          const resp = await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${resendApiKey}`
+            },
+            body: JSON.stringify({
+              from: fromAddr,
+              to: [regEmail],
+              subject: `${otpCode} is your ${brandName} Guardian Consent OTP`,
+              text: `Your 6-digit verification code for ${brandName} DPDP guardian consent is: ${otpCode}\n\nThis code expires in 10 minutes. If you did not request this, you can safely ignore this email.`
+            }),
+            signal: AbortSignal.timeout(8000)
+          });
+          delivered = resp.ok;
+          deliveryChannel = "email";
+        } catch (mailErr) {
+          console.error("OTP email delivery failed:", mailErr.message);
+        }
+      }
+
+      // 2. Fall back to SMS/generic HTTPS webhook if configured
+      if (!delivered && canSendWebhookOtp) {
         try {
           const headers = { "Content-Type": "application/json" };
           const authHdr = String(process.env.SMS_OTP_AUTH_HEADER || "").trim();
@@ -463,7 +499,7 @@ function createParentRouter({ db, jwt, bcrypt, isProd = false, getJwtSecret, con
 
       if (!delivered && !allowDevOtp) {
         return res.status(503).json({
-          error: "OTP delivery gateway is not configured on this server. Please contact the school coordinator."
+          error: "Could not deliver the OTP right now. Please try again shortly or contact the school coordinator."
         });
       }
 
@@ -471,6 +507,7 @@ function createParentRouter({ db, jwt, bcrypt, isProd = false, getJwtSecret, con
         ok: true,
         challengeId: challenge.id,
         contactHint: maskedHint,
+        channel: deliveryChannel,
         expiresAt: challenge.expiresAt,
         ...(allowDevOtp ? { devOtp: otpCode } : {})
       });

@@ -333,17 +333,25 @@ function buildMonthOptions() {
 async function openParentProgressCard(encId, member, selectedMonth = '') {
   const existing = document.getElementById('parentProgressCardModal');
   if (existing) existing.remove();
+  const monthParam = (typeof selectedMonth === 'string' && /^(all|\d{4}-\d{2})$/.test(selectedMonth))
+    ? selectedMonth
+    : new Date().toISOString().slice(0, 7);
+  const overlay = document.createElement('div');
+  overlay.id = 'parentProgressCardModal';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:1200;background:rgba(15,23,42,0.52);display:flex;align-items:center;justify-content:center;padding:16px;';
+  overlay.innerHTML = '<div style="width:100%;max-width:460px;background:var(--surface,#fff);border:1px solid var(--line,#e2e8f0);border-radius:16px;padding:24px;box-shadow:0 24px 60px rgba(15,23,42,0.22);color:var(--ink,#0f172a);text-align:center;font-size:0.9rem;">Preparing WhatsApp progress card…</div>';
+  document.body.appendChild(overlay);
+  const close = () => { document.removeEventListener('keydown', onEsc); overlay.remove(); };
+  const onEsc = (e) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onEsc);
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
   try {
-    const monthParam = selectedMonth || new Date().toISOString().slice(0, 7);
     const data = await apiRequest(`/api/mentor/members/${encId}/progress-card?month=${encodeURIComponent(monthParam)}`, {
       authScope: 'mentor',
       autoRedirectOn401: true
     });
-    const overlay = document.createElement('div');
-    overlay.id = 'parentProgressCardModal';
-    overlay.setAttribute('role', 'dialog');
-    overlay.setAttribute('aria-modal', 'true');
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:1200;background:rgba(15,23,42,0.52);display:flex;align-items:center;justify-content:center;padding:16px;';
     const safeUrl = /^https:\/\/wa\.me\//i.test(String(data.whatsappUrl || '')) ? data.whatsappUrl : '#';
     const monthOptions = buildMonthOptions()
       .map(o => `<option value="${o.val}" ${o.val === monthParam ? 'selected' : ''}>${escHtml(o.label)}</option>`).join('');
@@ -378,11 +386,6 @@ async function openParentProgressCard(encId, member, selectedMonth = '') {
         </div>
       </div>
     `;
-    document.body.appendChild(overlay);
-    const close = () => { document.removeEventListener('keydown', onEsc); overlay.remove(); };
-    const onEsc = (e) => { if (e.key === 'Escape') close(); };
-    document.addEventListener('keydown', onEsc);
-    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
     overlay.querySelector('#closePpcModalBtn')?.addEventListener('click', close);
     overlay.querySelector('#ppcMonthSelect')?.addEventListener('change', (e) => {
       close();
@@ -398,6 +401,7 @@ async function openParentProgressCard(encId, member, selectedMonth = '') {
       }
     });
   } catch (err) {
+    close();
     showToast({ title: 'Could not build progress card', subtitle: err.message, isError: true });
   }
 }
@@ -490,14 +494,22 @@ async function openParentConsentLinkModal(encId, member, generatedData = null) {
 async function openBatchParentDigestModal(selectedMonth = '') {
   const existing = document.getElementById('batchParentDigestModal');
   if (existing) existing.remove();
+  const monthParam = (typeof selectedMonth === 'string' && /^(all|\d{4}-\d{2})$/.test(selectedMonth))
+    ? selectedMonth
+    : new Date().toISOString().slice(0, 7);
+  const overlay = document.createElement('div');
+  overlay.id = 'batchParentDigestModal';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:1200;background:rgba(15,23,42,0.52);display:flex;align-items:center;justify-content:center;padding:16px;';
+  overlay.innerHTML = '<div style="width:100%;max-width:560px;background:var(--surface,#fff);border:1px solid var(--line,#e2e8f0);border-radius:16px;padding:24px;box-shadow:0 24px 60px rgba(15,23,42,0.22);color:var(--ink,#0f172a);text-align:center;font-size:0.9rem;">Loading Monthly Parent Digest…</div>';
+  document.body.appendChild(overlay);
+  const close = () => { document.removeEventListener('keydown', onEsc); overlay.remove(); };
+  const onEsc = (e) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onEsc);
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
   try {
-    const monthParam = selectedMonth || new Date().toISOString().slice(0, 7);
     const data = await apiRequest(`/api/mentor/progress-cards/batch?month=${encodeURIComponent(monthParam)}`, { authScope: 'mentor', autoRedirectOn401: true });
-    const overlay = document.createElement('div');
-    overlay.id = 'batchParentDigestModal';
-    overlay.setAttribute('role', 'dialog');
-    overlay.setAttribute('aria-modal', 'true');
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:1200;background:rgba(15,23,42,0.52);display:flex;align-items:center;justify-content:center;padding:16px;';
     const safeDigestUrl = /^https:\/\/wa\.me\//i.test(String(data.digestWhatsappUrl || '')) ? data.digestWhatsappUrl : '#';
     const monthOptions = buildMonthOptions()
       .map(o => `<option value="${o.val}" ${o.val === monthParam ? 'selected' : ''}>${escHtml(o.label)}</option>`).join('');
@@ -533,11 +545,6 @@ async function openBatchParentDigestModal(selectedMonth = '') {
         </div>
       </div>
     `;
-    document.body.appendChild(overlay);
-    const close = () => { document.removeEventListener('keydown', onEsc); overlay.remove(); };
-    const onEsc = (e) => { if (e.key === 'Escape') close(); };
-    document.addEventListener('keydown', onEsc);
-    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
     overlay.querySelector('#closeBpdModalBtn')?.addEventListener('click', close);
     overlay.querySelector('#bpdMonthSelect')?.addEventListener('change', (e) => {
       close();
@@ -550,6 +557,7 @@ async function openBatchParentDigestModal(selectedMonth = '') {
       } catch {}
     });
   } catch (err) {
+    close();
     showToast({ title: 'Could not load monthly digest', subtitle: err.message, isError: true });
   }
 }
@@ -790,7 +798,7 @@ export function initMembersModule() {
   );
 
   document.getElementById('openAddDrawerBtn')?.addEventListener('click', openAddDrawer);
-  document.getElementById('openBatchParentDigestBtn')?.addEventListener('click', openBatchParentDigestModal);
+  document.getElementById('openBatchParentDigestBtn')?.addEventListener('click', () => openBatchParentDigestModal());
   document.getElementById('closeAddDrawerBtn')?.addEventListener('click', closeAddDrawer);
   document.getElementById('cancelAddDrawerBtn')?.addEventListener('click', closeAddDrawer);
   document.getElementById('addMemberDrawerBackdrop')?.addEventListener('click', closeAddDrawer);

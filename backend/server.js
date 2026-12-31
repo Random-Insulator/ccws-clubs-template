@@ -96,7 +96,7 @@ app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
   res.setHeader("Referrer-Policy", req.path === "/parent.html" ? "no-referrer" : "strict-origin-when-cross-origin");
-  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  res.setHeader("Permissions-Policy", "camera=(self), microphone=(), geolocation=()");
   res.setHeader(
     "Content-Security-Policy",
     "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://res.cloudinary.com https://images.unsplash.com; connect-src 'self' https://res.cloudinary.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
@@ -216,22 +216,39 @@ const db = require("./db");
 
 let _dbClubsCache = [];
 const _dbClubsCacheBySchool = new Map();
+const _clubsCacheFetchedAt = new Map();
+const _clubsCacheInflight = new Map();
+const CLUBS_CACHE_TTL_MS = 60 * 1000;
 let _tenantDomainCache = [];
-async function syncClubsCache(schoolId = "ccws") {
+async function syncClubsCache(schoolId = "ccws", { force = true } = {}) {
   const cleanSchool = String(schoolId || "ccws").trim().toLowerCase() || "ccws";
   if (!db.isReady()) return _dbClubsCacheBySchool.get(cleanSchool) || _dbClubsCache;
-  try {
-    const [clubsRows, schoolsRows] = await Promise.all([
-      db.clubs.findAll({ schoolId: cleanSchool, includeInactive: true }),
-      db.schoolConfig.listSchools().catch(() => [])
-    ]);
-    _dbClubsCacheBySchool.set(cleanSchool, clubsRows);
-    if (cleanSchool === "ccws") _dbClubsCache = clubsRows;
-    _tenantDomainCache = Array.isArray(schoolsRows) ? schoolsRows : [];
-  } catch (err) {
-    console.warn("syncClubsCache warning:", err.message);
+  const lastAt = _clubsCacheFetchedAt.get(cleanSchool) || 0;
+  if (!force && lastAt > 0 && (Date.now() - lastAt) < CLUBS_CACHE_TTL_MS) {
+    return _dbClubsCacheBySchool.get(cleanSchool) || _dbClubsCache;
   }
-  return _dbClubsCacheBySchool.get(cleanSchool) || [];
+  if (_clubsCacheInflight.has(cleanSchool)) {
+    return _clubsCacheInflight.get(cleanSchool);
+  }
+  const promise = (async () => {
+    try {
+      const [clubsRows, schoolsRows] = await Promise.all([
+        db.clubs.findAll({ schoolId: cleanSchool, includeInactive: true }),
+        db.schoolConfig.listSchools().catch(() => [])
+      ]);
+      _dbClubsCacheBySchool.set(cleanSchool, clubsRows);
+      if (cleanSchool === "ccws") _dbClubsCache = clubsRows;
+      _tenantDomainCache = Array.isArray(schoolsRows) ? schoolsRows : [];
+      _clubsCacheFetchedAt.set(cleanSchool, Date.now());
+    } catch (err) {
+      console.warn("syncClubsCache warning:", err.message);
+    } finally {
+      _clubsCacheInflight.delete(cleanSchool);
+    }
+    return _dbClubsCacheBySchool.get(cleanSchool) || [];
+  })();
+  _clubsCacheInflight.set(cleanSchool, promise);
+  return promise;
 }
 
 function getDossierSigningKey() {
@@ -275,7 +292,7 @@ function resolveTenantSchoolId(req) {
 
 async function connectDB() {
   await db.connect(resolveClubMeta);
-  await syncClubsCache("ccws");
+  await syncClubsCache("ccws", { force: false });
 }
 
 function generateReadableStudentPassword(clubId) {

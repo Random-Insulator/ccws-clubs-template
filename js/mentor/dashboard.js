@@ -499,13 +499,22 @@ function initQuickLogDrawer() {
   });
   document.getElementById('qlPhotoClearBtn')?.addEventListener('click', clearQuickLogPhoto);
 
-  const openQuickLog = async () => {
-    if (!(appStore.get().rosterCache || []).length) {
-      await loadMembers().catch(() => {});
-    }
+  const openQuickLog = () => {
     const dateEl = document.getElementById('qlDateInput');
     if (dateEl && !dateEl.value) dateEl.value = todayIso();
+    // Open drawer immediately so clicks always feel instant, even on cold starts
     quickLogDrawerCtrl?.open();
+    if (!(appStore.get().rosterCache || []).length) {
+      const host = document.getElementById('qlRosterList');
+      if (host) host.innerHTML = '<div class="empty-state" style="padding:14px;">Loading club roster…</div>';
+      loadMembers()
+        .then(() => renderQuickLogRoster())
+        .catch((err) => {
+          if (host) {
+            host.innerHTML = `<div class="empty-state" style="padding:14px;">Could not load roster: ${escHtml(err?.message || 'network error')}</div>`;
+          }
+        });
+    }
   };
   document.getElementById('quickLog30Btn')?.addEventListener('click', openQuickLog);
   document.getElementById('topbarQuickLogBtn')?.addEventListener('click', openQuickLog);

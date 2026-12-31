@@ -75,7 +75,7 @@ export function hasRoleClaim(token, expectedRole) {
   const payload = decodeJwtPayload(token);
   if (!payload || isTokenExpired(token)) return false;
   if (expectedRole === 'student') return payload.role === 'student' && Boolean(payload.enrollmentNo);
-  if (expectedRole === 'admin') return payload.role === 'admin';
+  if (expectedRole === 'admin') return payload.role === 'admin' || payload.role === 'superadmin';
   if (expectedRole === 'mentor') {
     return payload.role !== 'student' && payload.role !== 'admin' && Boolean(payload.clubId);
   }
