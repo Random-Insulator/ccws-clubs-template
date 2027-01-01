@@ -74,7 +74,7 @@ export function switchTab(tab) {
     inspection: 'tabInspection',
     system: 'tabSystem'
   };
-  document.querySelectorAll('.ad-nav .tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.adm-nav .tab-btn').forEach(b => b.classList.remove('active'));
   const activeBtnId = tabBtnMap[tab];
   if (activeBtnId) document.getElementById(activeBtnId)?.classList.add('active');
 
@@ -109,10 +109,10 @@ export function switchTab(tab) {
     inspection: 'Inspection & ERP Export',
     system: 'Backup, Import & System'
   };
-  const topTitle = document.getElementById('adTopTitle');
+  const topTitle = document.getElementById('admTopTitle');
   if (topTitle) topTitle.textContent = titleMap[tab] || 'Admin';
 
-  document.getElementById('adRail')?.classList.remove('is-open');
+  document.getElementById('admRail')?.classList.remove('is-open');
 
   if (tab === 'clubs') {
     loadAdminClubs();
@@ -1699,8 +1699,8 @@ function bootAdminPortal() {
   });
 
   // Mobile rail toggle
-  document.getElementById('adMenuBtn')?.addEventListener('click', () => document.getElementById('adRail')?.classList.add('is-open'));
-  document.getElementById('adRailClose')?.addEventListener('click', () => document.getElementById('adRail')?.classList.remove('is-open'));
+  document.getElementById('admMenuBtn')?.addEventListener('click', () => document.getElementById('admRail')?.classList.add('is-open'));
+  document.getElementById('admRailClose')?.addEventListener('click', () => document.getElementById('admRail')?.classList.remove('is-open'));
 
   // Brand color pickers two-way sync + presets
   ['Surface', 'Ground', 'Primary', 'Accent', 'Gold'].forEach(key => {
@@ -1711,7 +1711,7 @@ function bootAdminPortal() {
       if (pk && /^#?[0-9a-f]{6}$/i.test(tx.value.trim())) pk.value = tx.value.trim().startsWith('#') ? tx.value.trim() : `#${tx.value.trim()}`;
     });
   });
-  document.querySelectorAll('#adBrandPresets .preset-chip').forEach(btn => {
+  document.querySelectorAll('#admBrandPresets .preset-chip').forEach(btn => {
     btn.addEventListener('click', () => {
       setPairColor('Surface', btn.dataset.surface, '#FFFFFF');
       setPairColor('Ground', btn.dataset.ground, '#F8F7F3');
@@ -1736,7 +1736,7 @@ function bootAdminPortal() {
   });
 
   // Backup / Restore / 1-Click CCWS Switch
-  document.getElementById('adBackupBtn')?.addEventListener('click', async () => {
+  document.getElementById('admBackupBtn')?.addEventListener('click', async () => {
     try {
       const tok = getToken('admin');
       const res = await fetch('/api/admin/backup', { headers: tok ? { Authorization: `Bearer ${tok}` } : {} });
@@ -1754,7 +1754,7 @@ function bootAdminPortal() {
       showToast({ title: 'Backup failed', subtitle: err.message, isError: true });
     }
   });
-  document.getElementById('adRestoreFile')?.addEventListener('change', async e => {
+  document.getElementById('admRestoreFile')?.addEventListener('change', async e => {
     const f = e.target.files?.[0];
     e.target.value = '';
     if (!f) return;
@@ -1771,7 +1771,7 @@ function bootAdminPortal() {
       showToast({ title: 'Restore failed', subtitle: err.message, isError: true });
     }
   });
-  document.getElementById('adResetCcwsBtn')?.addEventListener('click', async () => {
+  document.getElementById('admResetCcwsBtn')?.addEventListener('click', async () => {
     const ok = await openConfirmModal({ title: 'Switch back to CCWS', message: 'Restore the original Cambridge Court World School branding, crest, 7 clubs, 49 members, and 33 activities?', confirmLabel: 'Switch to CCWS' });
     if (!ok) return;
     try {
