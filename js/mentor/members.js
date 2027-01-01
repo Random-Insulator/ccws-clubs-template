@@ -330,6 +330,97 @@ function buildMonthOptions() {
   return opts;
 }
 
+function startLoadingTimer(el, label) {
+  const started = Date.now();
+  const update = () => {
+    if (!el || !el.isConnected) return;
+    const secs = ((Date.now() - started) / 1000).toFixed(1);
+    el.textContent = `${label} (${secs}s)`;
+  };
+  update();
+  const id = setInterval(update, 100);
+  return () => clearInterval(id);
+}
+
+function buildDirectWaUrl(phone, text) {
+  let digits = String(phone || '').replace(/[^0-9]/g, '');
+  if (digits.length === 10) digits = `91${digits}`;
+  const hasPhone = digits.length >= 11 && digits.length <= 15;
+  return hasPhone
+    ? `https://wa.me/${digits}?text=${encodeURIComponent(text || '')}`
+    : `https://wa.me/?text=${encodeURIComponent(text || '')}`;
+}
+
+async function openEditParentContactModal(encId, member, onSaved) {
+  const existing = document.getElementById('editParentContactModal');
+  if (existing) existing.remove();
+  const overlay = document.createElement('div');
+  overlay.id = 'editParentContactModal';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:1300;background:rgba(15,23,42,0.52);display:flex;align-items:center;justify-content:center;padding:16px;';
+  overlay.innerHTML = `
+    <div style="width:100%;max-width:440px;background:var(--surface,#fff);border:1px solid var(--line,#e2e8f0);border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(15,23,42,0.22);color:var(--ink,#0f172a);">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px;">
+        <div>
+          <h3 style="margin:0;font-size:1.05rem;font-weight:800;">Parent / Guardian Contact</h3>
+          <p style="margin:3px 0 0;font-size:0.8rem;color:var(--muted,#64748b);">${escHtml(member.name || member.enrollmentNo)} · Direct WhatsApp &amp; OTP email</p>
+        </div>
+        <button type="button" id="closeEpcModalBtn" aria-label="Close" style="border:1px solid var(--line,#e2e8f0);background:var(--bg,#f8fafc);width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:16px;">&times;</button>
+      </div>
+      <form id="epcForm">
+        <label for="epcPhoneInput" style="display:block;font-size:0.78rem;font-weight:700;margin-bottom:5px;">Parent WhatsApp / Phone</label>
+        <input id="epcPhoneInput" type="tel" value="${escHtml(member.parentPhone || '')}" placeholder="e.g. 9876543210 or +919876543210" style="width:100%;padding:9px 11px;border-radius:8px;border:1px solid var(--line-strong,#cbd5e1);background:var(--bg,#f8fafc);font-size:0.86rem;margin-bottom:12px;color:var(--ink,#0f172a);" />
+        <label for="epcEmailInput" style="display:block;font-size:0.78rem;font-weight:700;margin-bottom:5px;">Guardian Email (for OTP consent)</label>
+        <input id="epcEmailInput" type="email" value="${escHtml(member.guardianEmail || '')}" placeholder="e.g. parent@example.com" style="width:100%;padding:9px 11px;border-radius:8px;border:1px solid var(--line-strong,#cbd5e1);background:var(--bg,#f8fafc);font-size:0.86rem;margin-bottom:10px;color:var(--ink,#0f172a);" />
+        <div id="epcError" style="display:none;color:#b91c1c;font-size:0.8rem;font-weight:600;margin-bottom:10px;"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
+          <button type="button" class="saas-btn-secondary" id="epcCancelBtn">Cancel</button>
+          <button type="submit" class="saas-btn-primary" id="epcSaveBtn">Save Contact</button>
+        </div>
+      </form>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  const close = () => { document.removeEventListener('keydown', onEsc); overlay.remove(); };
+  const onEsc = (e) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onEsc);
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  overlay.querySelector('#closeEpcModalBtn')?.addEventListener('click', close);
+  overlay.querySelector('#epcCancelBtn')?.addEventListener('click', close);
+  overlay.querySelector('#epcForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const saveBtn = overlay.querySelector('#epcSaveBtn');
+    const errEl = overlay.querySelector('#epcError');
+    const parentPhone = overlay.querySelector('#epcPhoneInput')?.value.trim() || '';
+    const guardianEmail = overlay.querySelector('#epcEmailInput')?.value.trim() || '';
+    if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Saving…'; }
+    try {
+      const res = await apiRequest(`/api/mentor/members/${encId}/contact`, {
+        authScope: 'mentor',
+        method: 'PATCH',
+        body: { parentPhone, guardianEmail },
+        autoRedirectOn401: true
+      });
+      const updated = res?.member || { ...member, parentPhone, guardianEmail };
+      member.parentPhone = updated.parentPhone || '';
+      member.guardianEmail = updated.guardianEmail || '';
+      await loadMembers().catch(() => {});
+      close();
+      showToast({
+        title: 'Parent contact saved',
+        subtitle: updated.parentPhone ? `WhatsApp links now go directly to ${updated.parentPhone}.` : 'Contact details updated.'
+      });
+      if (typeof onSaved === 'function') onSaved(updated);
+    } catch (err) {
+      if (errEl) { errEl.textContent = err.message; errEl.style.display = 'block'; }
+    } finally {
+      if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Contact'; }
+    }
+  });
+}
+
 async function openParentProgressCard(encId, member, selectedMonth = '') {
   const existing = document.getElementById('parentProgressCardModal');
   if (existing) existing.remove();
@@ -341,9 +432,10 @@ async function openParentProgressCard(encId, member, selectedMonth = '') {
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
   overlay.style.cssText = 'position:fixed;inset:0;z-index:1200;background:rgba(15,23,42,0.52);display:flex;align-items:center;justify-content:center;padding:16px;';
-  overlay.innerHTML = '<div style="width:100%;max-width:460px;background:var(--surface,#fff);border:1px solid var(--line,#e2e8f0);border-radius:16px;padding:24px;box-shadow:0 24px 60px rgba(15,23,42,0.22);color:var(--ink,#0f172a);text-align:center;font-size:0.9rem;">Preparing WhatsApp progress card…</div>';
+  overlay.innerHTML = '<div style="width:100%;max-width:460px;background:var(--surface,#fff);border:1px solid var(--line,#e2e8f0);border-radius:16px;padding:24px;box-shadow:0 24px 60px rgba(15,23,42,0.22);color:var(--ink,#0f172a);text-align:center;font-size:0.9rem;"><div id="ppcLoadingText">Preparing WhatsApp progress card…</div></div>';
   document.body.appendChild(overlay);
-  const close = () => { document.removeEventListener('keydown', onEsc); overlay.remove(); };
+  const stopTimer = startLoadingTimer(overlay.querySelector('#ppcLoadingText'), 'Preparing WhatsApp progress card…');
+  const close = () => { stopTimer(); document.removeEventListener('keydown', onEsc); overlay.remove(); };
   const onEsc = (e) => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', onEsc);
   overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
@@ -352,7 +444,11 @@ async function openParentProgressCard(encId, member, selectedMonth = '') {
       authScope: 'mentor',
       autoRedirectOn401: true
     });
-    const safeUrl = /^https:\/\/wa\.me\//i.test(String(data.whatsappUrl || '')) ? data.whatsappUrl : '#';
+    stopTimer();
+    const curPhone = data.student?.parentPhone || member.parentPhone || '';
+    const safeUrl = curPhone
+      ? buildDirectWaUrl(curPhone, data.whatsappText || '')
+      : (/^https:\/\/wa\.me\//i.test(String(data.whatsappUrl || '')) ? data.whatsappUrl : '#');
     const monthOptions = buildMonthOptions()
       .map(o => `<option value="${o.val}" ${o.val === monthParam ? 'selected' : ''}>${escHtml(o.label)}</option>`).join('');
     overlay.innerHTML = `
@@ -363,6 +459,10 @@ async function openParentProgressCard(encId, member, selectedMonth = '') {
             <p style="margin:3px 0 0;font-size:0.8rem;color:var(--muted,#64748b);">${escHtml(member.name || member.enrollmentNo)} · ${escHtml(data.monthLabel || '')}</p>
           </div>
           <button type="button" id="closePpcModalBtn" aria-label="Close" style="border:1px solid var(--line,#e2e8f0);background:var(--bg,#f8fafc);width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:16px;">&times;</button>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-radius:9px;background:var(--bg,#f8fafc);border:1px solid var(--line,#e2e8f0);margin-bottom:10px;font-size:0.78rem;">
+          <span>${curPhone ? `Direct WhatsApp: <strong>${escHtml(curPhone)}</strong>` : '<span style="color:#92400e;">No parent number saved yet — tap Add to send directly</span>'}</span>
+          <button type="button" id="ppcEditPhoneBtn" style="border:1px solid var(--line-strong,#cbd5e1);background:var(--surface,#fff);padding:3px 8px;border-radius:6px;font-size:0.74rem;font-weight:700;cursor:pointer;color:var(--ink,#0f172a);">${curPhone ? 'Edit' : '+ Add Phone'}</button>
         </div>
         <select id="ppcMonthSelect" style="width:100%;margin-bottom:10px;padding:7px 10px;border-radius:8px;border:1px solid var(--line,#e2e8f0);background:var(--bg,#f8fafc);font-size:0.82rem;">${monthOptions}</select>
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">
@@ -382,11 +482,17 @@ async function openParentProgressCard(encId, member, selectedMonth = '') {
         <textarea id="ppcWaTextarea" readonly rows="7" style="width:100%;font-family:inherit;font-size:0.84rem;line-height:1.45;padding:10px 12px;border-radius:10px;border:1px solid var(--line,#e2e8f0);background:var(--bg,#f8fafc);color:var(--ink,#0f172a);resize:vertical;">${escHtml(data.whatsappText || '')}</textarea>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap;">
           <button type="button" class="saas-btn-secondary" id="ppcCopyBtn">Copy Text</button>
-          <a class="saas-btn-primary" href="${escHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;">Open WhatsApp ↗</a>
+          <a class="saas-btn-primary" href="${escHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;">${curPhone ? 'Send to Parent ↗' : 'Open WhatsApp ↗'}</a>
         </div>
       </div>
     `;
     overlay.querySelector('#closePpcModalBtn')?.addEventListener('click', close);
+    overlay.querySelector('#ppcEditPhoneBtn')?.addEventListener('click', () => {
+      openEditParentContactModal(encId, member, () => {
+        close();
+        openParentProgressCard(encId, member, monthParam);
+      });
+    });
     overlay.querySelector('#ppcMonthSelect')?.addEventListener('change', (e) => {
       close();
       openParentProgressCard(encId, member, e.target.value);
@@ -502,19 +608,21 @@ async function openBatchParentDigestModal(selectedMonth = '') {
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
   overlay.style.cssText = 'position:fixed;inset:0;z-index:1200;background:rgba(15,23,42,0.52);display:flex;align-items:center;justify-content:center;padding:16px;';
-  overlay.innerHTML = '<div style="width:100%;max-width:560px;background:var(--surface,#fff);border:1px solid var(--line,#e2e8f0);border-radius:16px;padding:24px;box-shadow:0 24px 60px rgba(15,23,42,0.22);color:var(--ink,#0f172a);text-align:center;font-size:0.9rem;">Loading Monthly Parent Digest…</div>';
+  overlay.innerHTML = '<div style="width:100%;max-width:560px;background:var(--surface,#fff);border:1px solid var(--line,#e2e8f0);border-radius:16px;padding:24px;box-shadow:0 24px 60px rgba(15,23,42,0.22);color:var(--ink,#0f172a);text-align:center;font-size:0.9rem;"><div id="bpdLoadingText">Loading Monthly Parent Digest…</div></div>';
   document.body.appendChild(overlay);
-  const close = () => { document.removeEventListener('keydown', onEsc); overlay.remove(); };
+  const stopTimer = startLoadingTimer(overlay.querySelector('#bpdLoadingText'), 'Loading Monthly Parent Digest…');
+  const close = () => { stopTimer(); document.removeEventListener('keydown', onEsc); overlay.remove(); };
   const onEsc = (e) => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', onEsc);
   overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
   try {
     const data = await apiRequest(`/api/mentor/progress-cards/batch?month=${encodeURIComponent(monthParam)}`, { authScope: 'mentor', autoRedirectOn401: true });
+    stopTimer();
     const safeDigestUrl = /^https:\/\/wa\.me\//i.test(String(data.digestWhatsappUrl || '')) ? data.digestWhatsappUrl : '#';
     const monthOptions = buildMonthOptions()
       .map(o => `<option value="${o.val}" ${o.val === monthParam ? 'selected' : ''}>${escHtml(o.label)}</option>`).join('');
     overlay.innerHTML = `
-      <div style="width:100%;max-width:560px;max-height:85vh;display:flex;flex-direction:column;background:var(--surface,#fff);border:1px solid var(--line,#e2e8f0);border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(15,23,42,0.22);color:var(--ink,#0f172a);">
+      <div style="width:100%;max-width:580px;max-height:85vh;display:flex;flex-direction:column;background:var(--surface,#fff);border:1px solid var(--line,#e2e8f0);border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(15,23,42,0.22);color:var(--ink,#0f172a);">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;">
           <div>
             <h3 style="margin:0;font-size:1.05rem;font-weight:800;">Monthly Parent Broadcast Digest</h3>
@@ -523,22 +631,29 @@ async function openBatchParentDigestModal(selectedMonth = '') {
           <button type="button" id="closeBpdModalBtn" aria-label="Close" style="border:1px solid var(--line,#e2e8f0);background:var(--bg,#f8fafc);width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:16px;">&times;</button>
         </div>
         <select id="bpdMonthSelect" style="width:100%;margin-bottom:10px;padding:7px 10px;border-radius:8px;border:1px solid var(--line,#e2e8f0);background:var(--bg,#f8fafc);font-size:0.82rem;">${monthOptions}</select>
-        <textarea readonly rows="6" style="width:100%;font-family:inherit;font-size:0.82rem;line-height:1.45;padding:10px 12px;border-radius:10px;border:1px solid var(--line,#e2e8f0);background:var(--bg,#f8fafc);color:var(--ink,#0f172a);margin-bottom:10px;">${escHtml(data.digestText || '')}</textarea>
+        <textarea readonly rows="5" style="width:100%;font-family:inherit;font-size:0.82rem;line-height:1.45;padding:10px 12px;border-radius:10px;border:1px solid var(--line,#e2e8f0);background:var(--bg,#f8fafc);color:var(--ink,#0f172a);margin-bottom:10px;">${escHtml(data.digestText || '')}</textarea>
         <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
           <button type="button" class="saas-btn-secondary" id="bpdCopyDigestBtn">Copy Club Digest</button>
           <a class="saas-btn-primary" href="${escHtml(safeDigestUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;">Broadcast on WhatsApp ↗</a>
         </div>
-        <div style="overflow:auto;border-top:1px solid var(--line,#e2e8f0);padding-top:10px;display:flex;flex-direction:column;gap:6px;">
-          ${(data.cards || []).map(c => {
-            const url = /^https:\/\/wa\.me\//i.test(String(c.whatsappUrl || '')) ? c.whatsappUrl : '#';
+        <div id="bpdCardsList" style="overflow:auto;border-top:1px solid var(--line,#e2e8f0);padding-top:10px;display:flex;flex-direction:column;gap:6px;">
+          ${(data.cards || []).map((c, idx) => {
+            const phone = String(c.student?.parentPhone || '').trim();
+            const url = phone
+              ? buildDirectWaUrl(phone, c.whatsappText || '')
+              : (/^https:\/\/wa\.me\//i.test(String(c.whatsappUrl || '')) ? c.whatsappUrl : '#');
             const bCount = Number(c.badgesCount ?? 0);
             return `
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--line,#e2e8f0);border-radius:9px;background:var(--bg,#f8fafc);">
-                <div style="min-width:0;">
+              <div data-bpd-idx="${idx}" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--line,#e2e8f0);border-radius:9px;background:var(--bg,#f8fafc);flex-wrap:wrap;">
+                <div style="min-width:0;flex:1;">
                   <strong style="font-size:0.83rem;">${escHtml(c.student?.name || c.student?.enrollmentNo)}</strong>
                   <span style="font-size:0.74rem;color:var(--muted,#64748b);margin-left:6px;">${c.attendancePct !== null ? `${c.attendancePct}%` : '—'} · ${bCount} badge${bCount === 1 ? '' : 's'}</span>
+                  <div style="font-size:0.72rem;color:${phone ? '#0f766e' : '#92400e'};margin-top:2px;">${phone ? `Parent: ${escHtml(phone)}` : 'No parent number yet'}</div>
                 </div>
-                <a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer" class="saas-btn-secondary" style="padding:4px 10px;font-size:0.74rem;text-decoration:none;">Send ↗</a>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <button type="button" class="bpd-edit-phone-btn" data-bpd-idx="${idx}" style="padding:4px 8px;font-size:0.72rem;font-weight:700;border:1px solid var(--line-strong,#cbd5e1);border-radius:7px;background:var(--surface,#fff);color:var(--ink,#0f172a);cursor:pointer;">${phone ? 'Edit' : '+ Phone'}</button>
+                  <a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer" class="saas-btn-secondary bpd-send-link" data-bpd-idx="${idx}" style="padding:4px 10px;font-size:0.74rem;text-decoration:none;${phone ? 'border-color:#86efac;background:#f0fdf4;color:#166534;font-weight:700;' : ''}">${phone ? 'Send Direct ↗' : 'Send ↗'}</a>
+                </div>
               </div>
             `;
           }).join('') || '<div class="empty-state" style="padding:12px;">No active students yet.</div>'}
@@ -555,6 +670,19 @@ async function openBatchParentDigestModal(selectedMonth = '') {
         await navigator.clipboard.writeText(data.digestText || '');
         showToast({ title: 'Club digest copied', subtitle: 'Ready to paste into your parent WhatsApp group.' });
       } catch {}
+    });
+    overlay.querySelectorAll('.bpd-edit-phone-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.bpdIdx);
+        const card = (data.cards || [])[idx];
+        if (!card?.student?.enrollmentNo) return;
+        const encId = encodeURIComponent(card.student.enrollmentNo);
+        const rosterMember = (appStore.get().rosterCache || []).find(m => m.enrollmentNo === card.student.enrollmentNo) || card.student;
+        openEditParentContactModal(encId, rosterMember, () => {
+          close();
+          openBatchParentDigestModal(monthParam);
+        });
+      });
     });
   } catch (err) {
     close();
@@ -586,6 +714,10 @@ export function toggleRowMenu(btn, encId) {
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/></svg>
         Award Badge
       </button>
+      <button type="button" class="row-menu-item" id="menuParentContactBtn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        Edit Parent Contact
+      </button>
       <button type="button" class="row-menu-item" id="menuParentCardBtn">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
         Parent Progress Card
@@ -610,6 +742,10 @@ export function toggleRowMenu(btn, encId) {
   menu.querySelector('#menuAwardBadgeBtn')?.addEventListener('click', () => {
     closeRowMenu();
     openBadgeDrawer(member.enrollmentNo);
+  });
+  menu.querySelector('#menuParentContactBtn')?.addEventListener('click', () => {
+    closeRowMenu();
+    openEditParentContactModal(encId, member);
   });
   menu.querySelector('#menuParentCardBtn')?.addEventListener('click', () => {
     closeRowMenu();

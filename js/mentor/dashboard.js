@@ -531,9 +531,11 @@ function initQuickLogDrawer() {
     clearQuickLogPhoto();
     const titleEl = document.getElementById('qlTitleInput');
     const noteEl = document.getElementById('qlNoteInput');
+    const tagEl = document.getElementById('qlTagSelect');
     const searchEl = document.getElementById('qlSearchInput');
     if (titleEl) titleEl.value = 'Weekly Club Session';
     if (noteEl) noteEl.value = '';
+    if (tagEl) tagEl.value = 'Session';
     if (searchEl) searchEl.value = '';
     renderQuickLogRoster();
   });
@@ -572,10 +574,11 @@ function initQuickLogDrawer() {
       if (quickLogPhotoFile && clubId) {
         try {
           const uploadFile = await compressQuickLogPhoto(quickLogPhotoFile);
+          const tagVal = document.getElementById('qlTagSelect')?.value || 'Session';
           const fd = new FormData();
           fd.append('title', title);
           fd.append('date', sessionDate);
-          fd.append('tag', 'Session');
+          fd.append('tag', tagVal);
           fd.append('desc', description || `${title} proof photo logged via 30s Quick Log.`);
           fd.append('images', uploadFile, uploadFile.name || 'session-proof.jpg');
           await apiRequest(`/api/upload/${clubId}`, {
@@ -602,6 +605,8 @@ function initQuickLogDrawer() {
         clearQuickLogPhoto();
         if (titleEl) titleEl.value = 'Weekly Club Session';
         if (noteEl) noteEl.value = '';
+        const tagResetEl = document.getElementById('qlTagSelect');
+        if (tagResetEl) tagResetEl.value = 'Session';
         if (searchEl) searchEl.value = '';
         if (dateEl) dateEl.value = todayIso();
         quickLogDrawerCtrl?.close();

@@ -118,10 +118,15 @@ app.use(cors({
     if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return callback(null, true);
     if (EXPLICIT_ALLOWED_ORIGINS.includes(origin)) return callback(null, true);
     if (process.env.VERCEL_URL && origin === `https://${process.env.VERCEL_URL}`) return callback(null, true);
-    if (process.env.VERCEL_PROJECT_PRODUCTION_URL && origin === `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`) {
-      return callback(null, true);
+    if (process.env.VERCEL_BRANCH_URL && origin === `https://${process.env.VERCEL_BRANCH_URL}`) return callback(null, true);
+    if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+      if (origin === `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`) return callback(null, true);
+      const prodSlug = String(process.env.VERCEL_PROJECT_PRODUCTION_URL).replace(/\.vercel\.app$/i, "");
+      if (prodSlug && origin.startsWith(`https://${prodSlug}-`) && origin.endsWith(".vercel.app")) {
+        return callback(null, true);
+      }
     }
-    return callback(new Error("Origin not allowed by CORS"), false);
+    return callback(null, false);
   },
   credentials: true
 }));
@@ -2378,6 +2383,49 @@ app.put("/api/mentor/members/:enrollmentNo/role", requireAuth, async (req, res) 
     });
 
     res.json({ member, message: `Updated ${enrollmentNo} to ${role.replace("_", " ")}.` });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Internal server error." });
+  }
+});
+
+// PATCH /api/mentor/members/:enrollmentNo/contact — update guardian phone & email for direct WhatsApp/OTP
+app.patch("/api/mentor/members/:enrollmentNo/contact", requireAuth, async (req, res) => {
+  try {
+    await connectDB();
+    const schoolId = req.mentor.schoolId || "ccws";
+    const clubId = req.mentor.clubId.toLowerCase();
+    const enrollmentNo = normalizeEnrollmentNo(decodeURIComponent(req.params.enrollmentNo));
+    const { parentPhone, guardianEmail } = req.body || {};
+    const cleanPhone = parentPhone !== undefined ? String(parentPhone || "").replace(/[^0-9+]/g, "").slice(0, 20) : undefined;
+    const cleanEmail = guardianEmail !== undefined ? String(guardianEmail || "").trim().slice(0, 140) : undefined;
+    if (cleanPhone && cleanPhone.replace(/[^0-9]/g, "").length < 10) {
+      return res.status(400).json({ error: "Please enter a valid 10-digit parent WhatsApp / phone number." });
+    }
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({ error: "Please enter a valid guardian email address." });
+    }
+    const updated = await db.members.updateContact({
+      schoolId,
+      clubId,
+      enrollmentNo,
+      parentPhone: cleanPhone,
+      guardianEmail: cleanEmail
+    });
+    if (!updated) return res.status(404).json({ error: "Member not found." });
+    await db.logAuditEvent({
+      schoolId,
+      clubId,
+      actorRole: "mentor",
+      actorId: req.mentor.mentorName || clubId,
+      actorLabel: req.mentor.mentorName || "Club Mentor",
+      action: "member.contact_updated",
+      targetType: "club_member",
+      targetId: enrollmentNo,
+      metadata: { hasPhone: Boolean(updated.parentPhone), hasEmail: Boolean(updated.guardianEmail) },
+      ipAddress: normalizeClientIp(req.ip || req.headers["x-forwarded-for"])
+    });
+    res.json({ member: updated });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Internal server error." });

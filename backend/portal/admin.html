@@ -35,7 +35,7 @@
     }
 
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { min-height: 100vh; max-width: 100vw; overflow-x: hidden; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.5; }
+    html, body { min-height: 100vh; max-width: 100vw; overflow-x: clip; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.5; }
     body.login-mode { display: flex; min-height: 100vh; }
     body.dash-mode { display: block; background: var(--bg); }
     button, input, select, textarea { font-family: inherit; }
@@ -124,8 +124,8 @@
     #dashboard { display: none; min-height: 100vh; }
     .ad-shell { display: flex; min-height: 100vh; }
     .ad-rail {
-      position: fixed; inset: 0 auto 0 0; width: var(--rail-w);
-      background: var(--navy); color: var(--brand-primary-ink, #f8fafc);
+      position: fixed; top: 0; left: 0; bottom: 0; height: 100vh; width: var(--rail-w);
+      background: var(--navy, #0f1c29); color: var(--brand-primary-ink, #f8fafc);
       display: flex; flex-direction: column; z-index: 60;
       border-right: 1px solid var(--line);
       transition: transform 220ms var(--ease);
@@ -166,7 +166,7 @@
     }
     .ad-rail-link:hover { background: rgba(255,255,255,0.12); color: #fff; }
 
-    .ad-main-wrap { flex: 1; margin-left: var(--rail-w); min-width: 0; overflow-x: hidden; display: flex; flex-direction: column; }
+    .ad-main-wrap { flex: 1; margin-left: var(--rail-w); min-width: 0; overflow-x: clip; display: flex; flex-direction: column; }
     .ad-topbar {
       position: sticky; top: 0; z-index: 40; height: 56px;
       background: var(--surface); border-bottom: 1px solid var(--line);
@@ -377,7 +377,7 @@
     .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 
     @keyframes spin { to { transform: rotate(360deg); } }
-    html[data-high-contrast="true"] { filter: contrast(1.18); }
+    html[data-high-contrast="true"] main.ad-content { filter: contrast(1.18); }
     .admin-sec { display: none; }
     .admin-sec.is-active { display: block; }
     .cc-dossier-sheet { background: #fff; color: #0f172a; }

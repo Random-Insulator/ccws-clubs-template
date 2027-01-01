@@ -1675,6 +1675,25 @@ const members = {
     return mapMemberRow(rows[0]);
   },
 
+  async updateContact({ schoolId = "ccws", clubId, enrollmentNo, parentPhone, guardianEmail }) {
+    const sql = getSql();
+    const existing = await this.findOne(clubId, enrollmentNo, schoolId);
+    if (!existing || existing.status === "revoked") return null;
+    const cleanPhone = parentPhone !== undefined
+      ? String(parentPhone || "").replace(/[^0-9+]/g, "").slice(0, 20)
+      : (existing.parentPhone || "");
+    const cleanEmail = guardianEmail !== undefined
+      ? String(guardianEmail || "").trim().slice(0, 140)
+      : (existing.guardianEmail || "");
+    const rows = await sql`
+      UPDATE club_members
+      SET parent_phone = ${cleanPhone}, guardian_email = ${cleanEmail}
+      WHERE school_id = ${schoolId} AND club_id = ${clubId} AND enrollment_no = ${enrollmentNo}
+      RETURNING *
+    `;
+    return mapMemberRow(rows[0]);
+  },
+
   async updateLastLogin(clubId, enrollmentNo, iso, schoolId = "ccws") {
     const sql = getSql();
     await sql`
