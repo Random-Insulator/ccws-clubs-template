@@ -450,7 +450,8 @@ function createParentRouter({ db, jwt, bcrypt, isProd = false, getJwtSecret, con
         try {
           const schoolCfg = await db.schoolConfig.get(schoolId).catch(() => null);
           const brandName = String(schoolCfg?.schoolName || "School Clubs").trim().slice(0, 60);
-          const fromAddr = process.env.MAIL_FROM || `${brandName} <onboarding@resend.dev>`;
+          const safeSenderLabel = brandName.replace(/[^a-zA-Z0-9 \-]/g, "").trim() || "School Clubs";
+          const fromAddr = process.env.MAIL_FROM || `${safeSenderLabel} <onboarding@resend.dev>`;
           const resp = await fetch("https://api.resend.com/emails", {
             method: "POST",
             headers: {
@@ -467,6 +468,25 @@ function createParentRouter({ db, jwt, bcrypt, isProd = false, getJwtSecret, con
           });
           delivered = resp.ok;
           deliveryChannel = "email";
+          if (!resp.ok) {
+            const errText = await resp.text().catch(() => "");
+            console.error("Resend OTP delivery rejected:", resp.status, errText.slice(0, 300));
+            if (resp.status === 401) {
+              return res.status(503).json({
+                error: "Email OTP API key is invalid or expired (Resend 401). Please update RESEND_API_KEY in Vercel."
+              });
+            }
+            if (resp.status === 403 && /testing emails|verify a domain/i.test(errText)) {
+              return res.status(503).json({
+                error: "Email OTP is in Resend test mode: without a verified domain (MAIL_FROM), Resend can only send OTPs to your own Resend account email."
+              });
+            }
+            if (resp.status === 403 || resp.status === 422) {
+              return res.status(503).json({
+                error: `Email OTP rejected by Resend (${resp.status}). Check sender/domain settings and Vercel logs.`
+              });
+            }
+          }
         } catch (mailErr) {
           console.error("OTP email delivery failed:", mailErr.message);
         }
